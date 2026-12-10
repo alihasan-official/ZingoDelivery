@@ -79,6 +79,29 @@ pending → confirmed → preparing → ready_for_pickup
 Stock reservation, release, delivery settlement, and COD reconciliation are
 `SECURITY DEFINER` RPCs. Direct table writes cannot bypass those guards.
 
+## Returns & refunds
+
+**Admin → Returns** reviews the `returns_refunds` ledger. Cancellations are
+recorded automatically; customer return requests carry an optional proof photo
+URL. Admins can:
+
+- Approve with a refund amount capped at the order total
+- Reject with an audit note
+- Mark an approved COD refund as handed back to the customer
+
+## Financial reports
+
+**Admin → Reports** aggregates delivered orders over Today, 7-day, 30-day, or
+custom ranges:
+
+- Product revenue, product COGS, delivery revenue, rider cost, packaging cost
+- Approved refunds and gross contribution
+- Own-stock vs supplier-stock units, revenue, COGS, and gross margin
+
+The same figures can be exported to CSV from the browser. Reports are computed
+from order and fulfillment snapshots, so later price edits do not rewrite
+history.
+
 ## Privacy boundary
 
 Customers never see supplier names, shops, phones, purchase costs, or whether
