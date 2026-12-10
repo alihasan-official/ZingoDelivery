@@ -1,0 +1,302 @@
+"use client";
+
+import { Loader2, Plus, Save } from "lucide-react";
+import Link from "next/link";
+import { useActionState, useState } from "react";
+
+import { createCategory, saveProduct } from "@/app/admin/products/actions";
+import FormFeedback from "@/components/admin/FormFeedback";
+import ImageUploader from "@/components/admin/products/ImageUploader";
+import SubmitButton from "@/components/admin/SubmitButton";
+import { emptyFormState } from "@/lib/forms/types";
+import {
+  adminButtonSecondary,
+  adminCard,
+  adminInput,
+  adminLabel,
+} from "@/lib/ui/admin";
+import type {
+  CategoryRow,
+  ProductRow,
+  ProductStatus,
+} from "@/types/database";
+
+const STATUS_OPTIONS: { value: ProductStatus; label: string }[] = [
+  { value: "draft", label: "Draft" },
+  { value: "published", label: "Published" },
+  { value: "out_of_stock", label: "Out of stock" },
+  { value: "unavailable", label: "Unavailable" },
+  { value: "discontinued", label: "Discontinued" },
+];
+
+export default function ProductForm({
+  mode,
+  product,
+  categories,
+}: {
+  mode: "create" | "edit";
+  product?: ProductRow;
+  categories: CategoryRow[];
+}) {
+  const [state, formAction] = useActionState(saveProduct, emptyFormState);
+
+  const [categoryOptions, setCategoryOptions] = useState(() =>
+    categories.map((category) => ({
+      id: category.id,
+      name: category.name,
+    })),
+  );
+  const [categoryId, setCategoryId] = useState(product?.category_id ?? "");
+  const [newCategory, setNewCategory] = useState("");
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [imageUrl, setImageUrl] = useState(product?.image_url ?? "");
+  const [isUploading, setIsUploading] = useState(false);
+
+  async function handleAddCategory() {
+    const name = newCategory.trim();
+    if (!name) {
+      setCategoryError("Type a category name first.");
+      return;
+    }
+
+    setCategoryError(null);
+    setIsAddingCategory(true);
+
+    try {
+      const result = await createCategory(name);
+      const created = result.category;
+
+      if (!created) {
+        setCategoryError(result.error ?? "Could not add the category.");
+        return;
+      }
+
+      setCategoryOptions((previous) =>
+        previous.some((option) => option.id === created.id)
+          ? previous
+          : [...previous, created],
+      );
+      setCategoryId(created.id);
+      setNewCategory("");
+    } catch {
+      setCategoryError("Could not add the category. Try again.");
+    } finally {
+      setIsAddingCategory(false);
+    }
+  }
+
+  return (
+    <form action={formAction} className="space-y-5">
+      {product && <input type="hidden" name="id" value={product.id} />}
+      <input type="hidden" name="slug" value={product?.slug ?? ""} />
+      <input type="hidden" name="image_url" value={imageUrl} />
+
+      <section className={`${adminCard} p-4 sm:p-5`}>
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">
+          Basics
+        </h2>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="product-name" className={adminLabel}>
+              Name
+            </label>
+            <input
+              id="product-name"
+              name="name"
+              required
+              maxLength={160}
+              defaultValue={product?.name ?? ""}
+              placeholder="e.g. Fresh Tomatoes"
+              className={adminInput}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="product-sku" className={adminLabel}>
+              SKU
+            </label>
+            <input
+              id="product-sku"
+              name="sku"
+              maxLength={60}
+              defaultValue={product?.sku ?? ""}
+              placeholder="e.g. VEG-TOM-01"
+              className={adminInput}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="product-category" className={adminLabel}>
+              Category
+            </label>
+            <select
+              id="product-category"
+              name="category_id"
+              value={categoryId}
+              onChange={(event) => setCategoryId(event.target.value)}
+              className={adminInput}
+            >
+              <option value="">No category</option>
+              {categoryOptions.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+
+            <div className="mt-2 flex gap-2">
+              <input
+                value={newCategory}
+                onChange={(event) => setNewCategory(event.target.value)}
+                maxLength={60}
+                placeholder="Quick-add category"
+                className={adminInput}
+                aria-label="New category name"
+              />
+              <button
+                type="button"
+                onClick={handleAddCategory}
+                disabled={isAddingCategory}
+                className={adminButtonSecondary}
+              >
+                {isAddingCategory ? (
+                  <Loader2
+                    size={15}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Plus size={15} aria-hidden="true" />
+                )}
+                Add
+              </button>
+            </div>
+
+            {categoryError && (
+              <p className="mt-1 text-xs font-medium text-red-600">
+                {categoryError}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="product-unit" className={adminLabel}>
+              Unit label
+            </label>
+            <input
+              id="product-unit"
+              name="unit_label"
+              maxLength={40}
+              defaultValue={product?.unit_label ?? "1 pc"}
+              placeholder="e.g. 1 kg, 500 ml, 1 pc"
+              className={adminInput}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className={`${adminCard} p-4 sm:p-5`}>
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">
+          Pricing &amp; visibility
+        </h2>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label htmlFor="product-price" className={adminLabel}>
+              Selling price (৳)
+            </label>
+            <input
+              id="product-price"
+              name="selling_price"
+              type="number"
+              required
+              min={0}
+              max={1_000_000}
+              step="0.01"
+              defaultValue={product?.selling_price ?? ""}
+              placeholder="0.00"
+              className={adminInput}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="product-status" className={adminLabel}>
+              Status
+            </label>
+            <select
+              id="product-status"
+              name="status"
+              defaultValue={product?.status ?? "draft"}
+              className={adminInput}
+            >
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="product-low-stock" className={adminLabel}>
+              Low stock threshold
+            </label>
+            <input
+              id="product-low-stock"
+              name="low_stock_threshold"
+              type="number"
+              min={0}
+              max={1_000_000}
+              step={1}
+              defaultValue={product?.low_stock_threshold ?? 5}
+              className={adminInput}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className={`${adminCard} p-4 sm:p-5`}>
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">
+          Media
+        </h2>
+        <ImageUploader
+          value={imageUrl}
+          onChange={setImageUrl}
+          onUploadingChange={setIsUploading}
+        />
+      </section>
+
+      <section className={`${adminCard} p-4 sm:p-5`}>
+        <label htmlFor="product-description" className={adminLabel}>
+          Description
+        </label>
+        <textarea
+          id="product-description"
+          name="description"
+          rows={4}
+          maxLength={4000}
+          defaultValue={product?.description ?? ""}
+          placeholder="What customers should know about this product."
+          className={adminInput}
+        />
+      </section>
+
+      <FormFeedback error={state.error} />
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Link href="/admin/products" className={adminButtonSecondary}>
+          Cancel
+        </Link>
+        <SubmitButton
+          pendingLabel={mode === "create" ? "Creating..." : "Saving..."}
+          disabled={isUploading}
+        >
+          <Save size={15} aria-hidden="true" />
+          {mode === "create" ? "Create product" : "Save product"}
+        </SubmitButton>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,245 @@
+"use server";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { requireAdmin } from "@/lib/auth/require-admin";
+import { isUuid, readDecimal, readInteger, readOptionalString, readString } from "@/lib/forms/parse";
+import type { FormState } from "@/lib/forms/types";
+import { friendlyDbError } from "@/lib/supabase/errors";
+import { slugify } from "@/lib/text/slug";
+import type { Database, ProductStatus } from "@/types/database";
+
+const PRODUCT_STATUSES: readonly ProductStatus[] = [
+  "draft",
+  "published",
+  "out_of_stock",
+  "unavailable",
+  "discontinued",
+];
+
+const MAX_NAME = 160;
+const MAX_SKU = 60;
+const MAX_UNIT = 40;
+const MAX_DESCRIPTION = 4000;
+const MAX_PRICE = 1_000_000;
+
+function parseStatus(value: string): ProductStatus | null {
+  return (PRODUCT_STATUSES as readonly string[]).includes(value)
+    ? (value as ProductStatus)
+    : null;
+}
+
+async function buildUniqueSlug(
+  supabase: SupabaseClient<Database>,
+  name: string,
+  ignoreId: string | null,
+): Promise<string> {
+  const base = slugify(name) || "product";
+  let candidate = base;
+
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const { data, error } = await supabase
+      .from("products")
+      .select("id")
+      .eq("slug", candidate)
+      .neq("id", ignoreId ?? "00000000-0000-0000-0000-000000000000")
+      .limit(1);
+
+    if (error) {
+      throw new Error(friendlyDbError(error));
+    }
+
+    if (!data || data.length === 0) {
+      return candidate;
+    }
+
+    candidate = `${base}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  return `${base}-${Date.now().toString(36)}`;
+}
+
+export async function saveProduct(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase } = await requireAdmin();
+
+  const id = readOptionalString(formData, "id");
+  if (id && !isUuid(id)) {
+    return { error: "Invalid product id.", success: null };
+  }
+
+  const name = readString(formData, "name");
+  if (name.length < 2 || name.length > MAX_NAME) {
+    return {
+      error: `Product name must be 2–${MAX_NAME} characters.`,
+      success: null,
+    };
+  }
+
+  const skuInput = readOptionalString(formData, "sku");
+  if (skuInput && skuInput.length > MAX_SKU) {
+    return { error: "SKU is too long.", success: null };
+  }
+
+  const unitLabel = readOptionalString(formData, "unit_label") ?? "1 pc";
+  if (unitLabel.length > MAX_UNIT) {
+    return { error: "Unit label is too long.", success: null };
+  }
+
+  const sellingPrice = readDecimal(formData, "selling_price");
+  if (
+    sellingPrice === null ||
+    sellingPrice < 0 ||
+    sellingPrice > MAX_PRICE
+  ) {
+    return { error: "Enter a valid selling price in BDT.", success: null };
+  }
+
+  const status = parseStatus(readString(formData, "status"));
+  if (!status) {
+    return { error: "Choose a valid product status.", success: null };
+  }
+
+  const lowStockThreshold = readInteger(formData, "low_stock_threshold");
+  if (
+    lowStockThreshold === null ||
+    lowStockThreshold < 0 ||
+    lowStockThreshold > 1_000_000
+  ) {
+    return {
+      error: "Low stock threshold must be a whole number of 0 or more.",
+      success: null,
+    };
+  }
+
+  const categoryId = readOptionalString(formData, "category_id");
+  if (categoryId && !isUuid(categoryId)) {
+    return { error: "Choose a valid category.", success: null };
+  }
+
+  const description = readString(formData, "description");
+  if (description.length > MAX_DESCRIPTION) {
+    return { error: "Description is too long.", success: null };
+  }
+
+  const imageUrl = readOptionalString(formData, "image_url");
+  if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
+    return { error: "Image URL must start with http or https.", success: null };
+  }
+
+  const existingSlug = readOptionalString(formData, "slug");
+  const slug = existingSlug || (await buildUniqueSlug(supabase, name, id));
+
+  const values = {
+    name,
+    sku: skuInput,
+    slug,
+    description: description || null,
+    category_id: categoryId,
+    image_url: imageUrl,
+    unit_label: unitLabel,
+    selling_price: sellingPrice,
+    status,
+    low_stock_threshold: lowStockThreshold,
+  };
+
+  if (id) {
+    const { error } = await supabase
+      .from("products")
+      .update(values)
+      .eq("id", id);
+
+    if (error) {
+      return { error: friendlyDbError(error), success: null };
+    }
+
+    revalidatePath("/admin/products");
+    revalidatePath(`/admin/products/${id}`);
+    revalidatePath("/");
+    redirect(`/admin/products/${id}?saved=1`);
+  }
+
+  const { data, error } = await supabase
+    .from("products")
+    .insert(values)
+    .select("id")
+    .single();
+
+  if (error) {
+    return { error: friendlyDbError(error), success: null };
+  }
+
+  revalidatePath("/admin/products");
+  revalidatePath("/");
+  redirect(`/admin/products/${data.id}?saved=1`);
+}
+
+export async function createCategory(
+  name: string,
+): Promise<{
+  error: string | null;
+  category: { id: string; name: string } | null;
+}> {
+  const { supabase } = await requireAdmin();
+  const trimmed = name.trim();
+
+  if (trimmed.length < 2 || trimmed.length > 60) {
+    return {
+      error: "Category name must be 2–60 characters.",
+      category: null,
+    };
+  }
+
+  const slug = slugify(trimmed);
+  if (!slug) {
+    return {
+      error: "Use letters or numbers in the category name.",
+      category: null,
+    };
+  }
+
+  const { data: existing } = await supabase
+    .from("categories")
+    .select("id")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (existing) {
+    return { error: "That category already exists.", category: null };
+  }
+
+  const { data: last } = await supabase
+    .from("categories")
+    .select("sort_order")
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const { data, error } = await supabase
+    .from("categories")
+    .insert({
+      name: trimmed,
+      slug,
+      sort_order: (last?.sort_order ?? 0) + 10,
+    })
+    .select("id, name")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") {
+      return {
+        error: "A category with that name already exists.",
+        category: null,
+      };
+    }
+
+    return { error: friendlyDbError(error), category: null };
+  }
+
+  revalidatePath("/admin/products", "layout");
+  return { error: null, category: { id: data.id, name: data.name } };
+}

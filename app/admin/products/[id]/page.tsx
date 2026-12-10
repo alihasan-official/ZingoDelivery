@@ -1,0 +1,101 @@
+import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import PageHeader from "@/components/admin/PageHeader";
+import ProductStatusPill from "@/components/admin/products/ProductStatusPill";
+import InventoryManager from "@/components/admin/products/InventoryManager";
+import ProductForm from "@/components/admin/products/ProductForm";
+import { requireAdmin } from "@/lib/auth/require-admin";
+import { isUuid } from "@/lib/forms/parse";
+import { adminButtonSecondary } from "@/lib/ui/admin";
+import { formatBdt } from "@/lib/utils/format";
+
+export const metadata: Metadata = { title: "Edit product · Zingo Admin" };
+
+export default async function EditProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string }>;
+}) {
+  const { id } = await params;
+  const { saved } = await searchParams;
+
+  if (!isUuid(id)) {
+    notFound();
+  }
+
+  const { supabase } = await requireAdmin();
+
+  const [
+    productResult,
+    categoriesResult,
+    sourcesResult,
+    suppliersResult,
+  ] = await Promise.all([
+    supabase.from("products").select("*").eq("id", id).maybeSingle(),
+    supabase
+      .from("categories")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true }),
+    supabase
+      .from("inventory_sources")
+      .select("*")
+      .eq("product_id", id)
+      .order("source_type", { ascending: true })
+      .order("purchase_cost", { ascending: true }),
+    supabase
+      .from("suppliers")
+      .select("id, name, is_active")
+      .order("name", { ascending: true }),
+  ]);
+
+  const product = productResult.data;
+
+  if (!product) {
+    notFound();
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Catalog"
+        title={product.name}
+        description={`${formatBdt(Number(product.selling_price))} · ${product.unit_label}`}
+        action={
+          <Link href="/admin/products" className={adminButtonSecondary}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            Back to products
+          </Link>
+        }
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <ProductStatusPill status={product.status} />
+        {saved === "1" && (
+          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-inset ring-emerald-200">
+            Saved
+          </span>
+        )}
+      </div>
+
+      <ProductForm
+        mode="edit"
+        product={product}
+        categories={categoriesResult.data ?? []}
+      />
+
+      <InventoryManager
+        productId={product.id}
+        sellingPrice={Number(product.selling_price)}
+        lowStockThreshold={product.low_stock_threshold}
+        sources={sourcesResult.data ?? []}
+        suppliers={suppliersResult.data ?? []}
+      />
+    </div>
+  );
+}
