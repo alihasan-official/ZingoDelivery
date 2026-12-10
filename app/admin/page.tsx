@@ -129,7 +129,7 @@ export default async function AdminDashboardPage() {
       label: "Pending Rider Cash",
       value: formatBdt(pendingCash),
       hint: `${formatNumber(pendingCashCount)} collection(s) awaiting deposit`,
-      href: "/admin/riders",
+      href: "/admin/cod",
       icon: Wallet,
       badge: "bg-red-50 text-red-600",
     },

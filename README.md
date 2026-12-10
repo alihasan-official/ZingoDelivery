@@ -1,27 +1,96 @@
-# ZingoDelivery
+# ZingoDelivery v3.0
 
-ZingoDelivery is a GitHub repository created for the ZingoDelivery project.
+Hybrid inventory & delivery platform for Chittagong City, Bangladesh. One
+Next.js codebase serves three role-based apps:
 
-> The repository is newly initialized and does not yet contain source files or documented setup instructions.
+| App | Route | Audience |
+| --- | --- | --- |
+| Storefront | `/` | Customers |
+| Admin panel | `/admin` | Admins |
+| Rider console | `/rider` | Riders |
 
-## Repository
+Cash on Delivery (COD) only. Currency is BDT (`৳`).
 
-- **Owner:** [alihasan-official](https://github.com/alihasan-official)
-- **Repository:** [ZingoDelivery](https://github.com/alihasan-official/ZingoDelivery)
-- **Visibility:** Public
+## Stack
 
-## Language
+- Next.js 15 (App Router), React 19, TypeScript (strict), Tailwind CSS v3
+- Supabase Postgres + Auth via `@supabase/ssr`
+- OpenStreetMap + Leaflet for pinning (loaded with `next/dynamic`, `ssr: false`)
+- OSRM for server-side driving distance, with a Haversine × 1.35 fallback
 
-No programming languages have been detected yet.
+## Local setup
 
-## Getting Started
+```bash
+npm install
+npm run dev
+```
 
-This repository is currently empty. Add project source files and update this README with installation, configuration, and usage instructions as development begins.
+Create `.env.local`:
 
-## Contributing
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-or-anon-key>
+# NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-key>   # also supported
+```
 
-Contributions are welcome once the project structure and contribution guidelines are established.
+Only the publishable/anon key belongs in the browser bundle. Never expose the
+service-role key.
 
-## License
+## Database migrations
 
-No license has been specified yet.
+Run these in the Supabase SQL Editor in order. All are idempotent.
+
+1. `supabase/migrations/001_zingo_schema.sql` — tables, RLS, atomic order/stock
+   RPCs, zones and categories seed data
+2. `supabase/migrations/002_product_images_storage.sql` — product image bucket
+   and admin-only storage policies
+3. `supabase/migrations/003_step6_fulfillment_cod_rider.sql` — admin user search,
+   rider pickup transition, COD deposit reconciliation
+
+After registering your account, promote it to admin:
+
+```sql
+UPDATE public.profiles SET role = 'admin'
+WHERE id = (SELECT id FROM auth.users ORDER BY created_at ASC LIMIT 1);
+```
+
+Riders are promoted from **Admin → Riders** (search by email, phone, or name)
+or with SQL:
+
+```sql
+UPDATE public.profiles SET role = 'rider', is_active = true
+WHERE phone = '01712345678';
+```
+
+## Order lifecycle
+
+```text
+pending → confirmed → preparing → ready_for_pickup
+        → out_for_delivery → delivered
+```
+
+- Admins confirm/prepare orders, progress split fulfillment tasks
+  (own stock first, then lowest-cost supplier stock), assign a rider, and
+  cancel anything not delivered.
+- Riders confirm pickup, then confirm delivery and collect cash.
+- COD deposits are reconciled in **Admin → COD desk**; partial deposits keep
+  the ledger open until the rider's handover is complete.
+
+Stock reservation, release, delivery settlement, and COD reconciliation are
+`SECURITY DEFINER` RPCs. Direct table writes cannot bypass those guards.
+
+## Privacy boundary
+
+Customers never see supplier names, shops, phones, purchase costs, or whether
+stock came from own inventory or a supplier. The storefront reads only
+`public_products_view`, which aggregates available stock and exposes no
+sourcing columns. The rider console reads assigned orders only and never reads
+fulfillment or supplier tables.
+
+## Scripts
+
+```bash
+npm run dev     # development server
+npm run build   # production build + type validation
+npm run start   # serve the production build
+```

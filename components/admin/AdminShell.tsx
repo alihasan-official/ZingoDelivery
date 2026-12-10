@@ -10,6 +10,7 @@ import {
   Package,
   RotateCcw,
   Store,
+  Wallet,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -22,7 +23,8 @@ const NAV_ITEMS = [
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/suppliers", label: "Suppliers", icon: Store },
   { href: "/admin/zones", label: "Zones", icon: MapPin },
-  { href: "/admin/riders", label: "Riders & COD", icon: Bike },
+  { href: "/admin/riders", label: "Riders", icon: Bike },
+  { href: "/admin/cod", label: "COD desk", icon: Wallet },
   { href: "/admin/returns", label: "Returns", icon: RotateCcw },
   { href: "/admin/reports", label: "Reports", icon: BarChart3 },
 ] as const;

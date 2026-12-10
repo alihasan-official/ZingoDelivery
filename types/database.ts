@@ -368,6 +368,15 @@ export type PublicProductViewRow = {
   available_stock: number;
 };
 
+export type AdminUserRow = {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  phone: string | null;
+  role: UserRole;
+  is_active: boolean;
+};
+
 export type PlaceCodOrderArgs = {
   p_customer_name: string;
   p_customer_phone: string;
@@ -472,6 +481,25 @@ export type Database = {
         Args: {
           p_order_id: string;
           p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_list_users: {
+        Args: {
+          p_search: string;
+        };
+        Returns: AdminUserRow[];
+      };
+      mark_order_picked_up: {
+        Args: {
+          p_order_id: string;
+        };
+        Returns: Json;
+      };
+      reconcile_cod_payment: {
+        Args: {
+          p_ledger_id: string;
+          p_deposited_amount?: number | null;
         };
         Returns: Json;
       };

@@ -1,24 +1,199 @@
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, Phone } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import ModulePreview from "@/components/admin/ModulePreview";
 import PageHeader from "@/components/admin/PageHeader";
+import OrderStatusPill from "@/components/storefront/OrderStatusPill";
+import { requireAdmin } from "@/lib/auth/require-admin";
+import { ORDER_STATUS } from "@/lib/orders/status";
+import { adminCard } from "@/lib/ui/admin";
+import { formatBdt, formatDhakaDateTime } from "@/lib/utils/format";
+import type { OrderStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "Orders · Zingo Admin" };
 
-export default function AdminOrdersPage() {
+const STATUS_TABS: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "preparing",
+  "ready_for_pickup",
+  "out_for_delivery",
+  "delivered",
+  "cancelled",
+];
+
+function parseStatus(value: string | undefined): OrderStatus | null {
+  return value && (STATUS_TABS as string[]).includes(value)
+    ? (value as OrderStatus)
+    : null;
+}
+
+const PAYMENT_LABEL: Record<string, string> = {
+  unpaid: "Unpaid",
+  collected_by_rider: "Collected",
+  deposited: "Deposited",
+};
+
+export default async function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status: statusParam } = await searchParams;
+  const selectedStatus = parseStatus(statusParam);
+  const { supabase } = await requireAdmin();
+
+  const [ordersResult, ridersResult] = await Promise.all([
+    supabase
+      .from("orders")
+      .select(
+        "id, order_number, customer_name, customer_phone, status, payment_status, total_payable, created_at, rider_id, zone_id",
+      )
+      .order("created_at", { ascending: false })
+      .limit(200),
+    supabase
+      .from("profiles")
+      .select("id, full_name, phone")
+      .eq("role", "rider")
+      .order("full_name", { ascending: true }),
+  ]);
+
+  const allOrders = ordersResult.data ?? [];
+  const riders = ridersResult.data ?? [];
+  const riderName = new Map(
+    riders.map((rider) => [
+      rider.id,
+      rider.full_name?.trim() || rider.phone || "Rider",
+    ]),
+  );
+
+  const counts = new Map<OrderStatus, number>();
+  for (const order of allOrders) {
+    counts.set(order.status, (counts.get(order.status) ?? 0) + 1);
+  }
+
+  const orders = selectedStatus
+    ? allOrders.filter((order) => order.status === selectedStatus)
+    : allOrders;
+
+  const loadError = Boolean(ordersResult.error) || Boolean(ridersResult.error);
+
   return (
     <div>
       <PageHeader
         eyebrow="Operations"
         title="Orders"
-        description="Confirm, prepare, and dispatch cash-on-delivery orders."
+        description="Confirm, source, pack, and dispatch cash-on-delivery orders."
       />
-      <ModulePreview
-        icon={ClipboardList}
-        title="Order desk is up next"
-        description="This module is scheduled for the next build step. Navigation, role checks, and database access are already wired."
-      />
+
+      {loadError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+        >
+          Orders could not be fully loaded. Refresh to retry.
+        </p>
+      )}
+
+      <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <Link
+          href="/admin/orders"
+          className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            selectedStatus === null
+              ? "border-slate-900 bg-slate-900 text-white"
+              : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
+          }`}
+        >
+          All · {allOrders.length}
+        </Link>
+        {STATUS_TABS.map((status) => {
+          const { label } = ORDER_STATUS[status];
+          const active = selectedStatus === status;
+          const count = counts.get(status) ?? 0;
+
+          return (
+            <Link
+              key={status}
+              href={`/admin/orders?status=${status}`}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : count > 0
+                    ? "border-slate-200 bg-white text-slate-700 hover:border-brand-300 hover:text-brand-700"
+                    : "border-slate-200 bg-slate-50 text-slate-400 hover:text-slate-600"
+              }`}
+            >
+              {label} · {count}
+            </Link>
+          );
+        })}
+      </div>
+
+      {orders.length === 0 ? (
+        <div className={`${adminCard} px-6 py-14 text-center`}>
+          <ClipboardList
+            size={28}
+            className="mx-auto text-slate-400"
+            aria-hidden="true"
+          />
+          <p className="mt-3 text-sm font-semibold text-slate-900">
+            {selectedStatus
+              ? `No ${ORDER_STATUS[selectedStatus].label.toLowerCase()} orders`
+              : "No orders yet"}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            New cash-on-delivery orders will appear here automatically.
+          </p>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {orders.map((order) => (
+            <li key={order.id}>
+              <Link
+                href={`/admin/orders/${order.id}`}
+                className={`${adminCard} block p-4 transition hover:border-brand-300 hover:shadow-md`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-black tracking-tight text-slate-900">
+                        {order.order_number}
+                      </span>
+                      <OrderStatusPill status={order.status} />
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 ring-1 ring-inset ring-slate-200">
+                        {PAYMENT_LABEL[order.payment_status] ??
+                          order.payment_status}
+                      </span>
+                    </div>
+
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                      <span className="font-semibold text-slate-700">
+                        {order.customer_name}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Phone size={11} aria-hidden="true" />
+                        {order.customer_phone}
+                      </span>
+                      <span>{formatDhakaDateTime(order.created_at)}</span>
+                    </p>
+                  </div>
+
+                  <div className="text-right">
+                    <p className="text-lg font-black text-slate-900">
+                      {formatBdt(Number(order.total_payable))}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {order.rider_id
+                        ? `Rider: ${riderName.get(order.rider_id) ?? "Assigned"}`
+                        : "No rider assigned"}
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

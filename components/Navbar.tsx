@@ -87,7 +87,7 @@ export default async function Navbar() {
             <NavLink href="/profile" label="Profile" icon={UserRound} />
           )}
 
-          <CartBadge />
+          {(role === null || role === "customer") && <CartBadge />}
 
           {displayName && (
             <span className="hidden max-w-[10rem] truncate text-xs font-medium text-slate-500 lg:block">
