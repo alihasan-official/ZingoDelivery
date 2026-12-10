@@ -1,0 +1,77 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import { homePathForRole } from "@/lib/auth/roles";
+import { updateSession } from "@/lib/supabase/middleware";
+
+const AUTH_ROUTES = new Set(["/login", "/register"]);
+const AUTHENTICATED_PREFIXES = ["/checkout", "/orders", "/profile"];
+
+function matchesPrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function redirectWithCookies(
+  request: NextRequest,
+  response: NextResponse,
+  pathname: string,
+): NextResponse {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = "";
+
+  const redirect = NextResponse.redirect(url);
+  response.cookies.getAll().forEach((cookie) => {
+    redirect.cookies.set(cookie);
+  });
+
+  return redirect;
+}
+
+export async function middleware(request: NextRequest) {
+  const { supabase, response, user } = await updateSession(request);
+  const { pathname } = request.nextUrl;
+
+  const isAuthRoute = AUTH_ROUTES.has(pathname);
+  const isAdminRoute = matchesPrefix(pathname, "/admin");
+  const isRiderRoute = matchesPrefix(pathname, "/rider");
+  const needsAuthenticatedUser = AUTHENTICATED_PREFIXES.some((prefix) =>
+    matchesPrefix(pathname, prefix),
+  );
+  const needsRole = isAdminRoute || isRiderRoute;
+
+  if (!user) {
+    if (needsRole || needsAuthenticatedUser) {
+      return redirectWithCookies(request, response, "/login");
+    }
+
+    return response;
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const role = profile?.role ?? "customer";
+  const home = homePathForRole(role);
+
+  if (isAuthRoute) {
+    return redirectWithCookies(request, response, home);
+  }
+
+  if (
+    (isAdminRoute && role !== "admin") ||
+    (isRiderRoute && role !== "rider")
+  ) {
+    return redirectWithCookies(request, response, home);
+  }
+
+  return response;
+}
+
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|manifest.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
+};

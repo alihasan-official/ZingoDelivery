@@ -1,0 +1,501 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type UserRole = "customer" | "admin" | "rider";
+
+export type ProductStatus =
+  | "draft"
+  | "published"
+  | "out_of_stock"
+  | "unavailable"
+  | "discontinued";
+
+export type InventorySourceType = "own" | "supplier";
+
+export type OrderStatus =
+  | "pending"
+  | "confirmed"
+  | "preparing"
+  | "ready_for_pickup"
+  | "out_for_delivery"
+  | "delivered"
+  | "cancelled";
+
+export type PaymentStatus = "unpaid" | "collected_by_rider" | "deposited";
+
+export type FulfillmentStatus = "pending" | "sourced" | "at_hub" | "packed";
+
+export type CodLedgerStatus = "pending_deposit" | "reconciled";
+
+export type ReturnRequestType = "cancellation" | "return";
+
+export type ReturnRequestStatus =
+  | "requested"
+  | "approved"
+  | "rejected"
+  | "refunded";
+
+export type ProfileRow = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  role: UserRole;
+  default_address: string | null;
+  default_zone_id: string | null;
+  is_active: boolean;
+  created_at: string;
+};
+
+export type ProfileInsert = {
+  id: string;
+  full_name?: string | null;
+  phone?: string | null;
+  role?: UserRole;
+  default_address?: string | null;
+  default_zone_id?: string | null;
+  is_active?: boolean;
+  created_at?: string;
+};
+
+export type ProfileUpdate = Partial<ProfileRow>;
+
+export type ZoneRow = {
+  id: string;
+  name: string;
+  areas_description: string | null;
+  is_open: boolean;
+  base_fee: number;
+  per_km_rate: number;
+  min_order_amount: number;
+  free_delivery_min: number | null;
+  hub_lat: number;
+  hub_lng: number;
+  created_at: string;
+};
+
+export type ZoneInsert = {
+  id?: string;
+  name: string;
+  areas_description?: string | null;
+  is_open?: boolean;
+  base_fee?: number;
+  per_km_rate?: number;
+  min_order_amount?: number;
+  free_delivery_min?: number | null;
+  hub_lat?: number;
+  hub_lng?: number;
+  created_at?: string;
+};
+
+export type ZoneUpdate = Partial<ZoneRow>;
+
+export type SupplierRow = {
+  id: string;
+  name: string;
+  phone: string | null;
+  area: string | null;
+  notes: string | null;
+  is_active: boolean;
+  created_at: string;
+};
+
+export type SupplierInsert = {
+  id?: string;
+  name: string;
+  phone?: string | null;
+  area?: string | null;
+  notes?: string | null;
+  is_active?: boolean;
+  created_at?: string;
+};
+
+export type SupplierUpdate = Partial<SupplierRow>;
+
+export type CategoryRow = {
+  id: string;
+  name: string;
+  slug: string;
+  sort_order: number;
+  is_active: boolean;
+};
+
+export type CategoryInsert = {
+  id?: string;
+  name: string;
+  slug: string;
+  sort_order?: number;
+  is_active?: boolean;
+};
+
+export type CategoryUpdate = Partial<CategoryRow>;
+
+export type ProductRow = {
+  id: string;
+  sku: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  category_id: string | null;
+  image_url: string | null;
+  unit_label: string;
+  selling_price: number;
+  status: ProductStatus;
+  low_stock_threshold: number;
+  created_at: string;
+};
+
+export type ProductInsert = {
+  id?: string;
+  sku?: string | null;
+  name: string;
+  slug: string;
+  description?: string | null;
+  category_id?: string | null;
+  image_url?: string | null;
+  unit_label?: string;
+  selling_price: number;
+  status?: ProductStatus;
+  low_stock_threshold?: number;
+  created_at?: string;
+};
+
+export type ProductUpdate = Partial<ProductRow>;
+
+export type InventorySourceRow = {
+  id: string;
+  product_id: string;
+  source_type: InventorySourceType;
+  supplier_id: string | null;
+  purchase_cost: number;
+  stock_qty: number;
+  reserved_qty: number;
+  updated_at: string;
+};
+
+export type InventorySourceInsert = {
+  id?: string;
+  product_id: string;
+  source_type: InventorySourceType;
+  supplier_id?: string | null;
+  purchase_cost: number;
+  stock_qty?: number;
+  reserved_qty?: number;
+  updated_at?: string;
+};
+
+export type InventorySourceUpdate = Partial<InventorySourceRow>;
+
+export type OrderRow = {
+  id: string;
+  order_number: string;
+  customer_id: string | null;
+  customer_name: string;
+  customer_phone: string;
+  zone_id: string | null;
+  delivery_address: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  distance_km: number;
+  distance_method: string;
+  subtotal: number;
+  zone_base_fee: number;
+  distance_surcharge: number;
+  total_payable: number;
+  status: OrderStatus;
+  payment_status: PaymentStatus;
+  rider_id: string | null;
+  rider_cost: number;
+  packaging_cost: number;
+  admin_notes: string | null;
+  created_at: string;
+  delivered_at: string | null;
+};
+
+export type OrderInsert = {
+  id?: string;
+  order_number: string;
+  customer_id?: string | null;
+  customer_name: string;
+  customer_phone: string;
+  zone_id?: string | null;
+  delivery_address: string;
+  delivery_lat?: number | null;
+  delivery_lng?: number | null;
+  distance_km?: number;
+  distance_method?: string;
+  subtotal: number;
+  zone_base_fee: number;
+  distance_surcharge: number;
+  total_payable: number;
+  status?: OrderStatus;
+  payment_status?: PaymentStatus;
+  rider_id?: string | null;
+  rider_cost?: number;
+  packaging_cost?: number;
+  admin_notes?: string | null;
+  created_at?: string;
+  delivered_at?: string | null;
+};
+
+export type OrderUpdate = Partial<OrderRow>;
+
+export type OrderItemRow = {
+  id: string;
+  order_id: string;
+  product_id: string | null;
+  product_name_snapshot: string;
+  quantity: number;
+  unit_price: number;
+};
+
+export type OrderItemInsert = {
+  id?: string;
+  order_id: string;
+  product_id?: string | null;
+  product_name_snapshot: string;
+  quantity: number;
+  unit_price: number;
+};
+
+export type OrderItemUpdate = Partial<OrderItemRow>;
+
+export type FulfillmentTaskRow = {
+  id: string;
+  order_id: string;
+  order_item_id: string;
+  inventory_source_id: string | null;
+  product_id: string | null;
+  source_type: InventorySourceType;
+  supplier_id: string | null;
+  quantity: number;
+  unit_purchase_cost: number;
+  status: FulfillmentStatus;
+  updated_at: string;
+};
+
+export type FulfillmentTaskInsert = {
+  id?: string;
+  order_id: string;
+  order_item_id: string;
+  inventory_source_id?: string | null;
+  product_id?: string | null;
+  source_type: InventorySourceType;
+  supplier_id?: string | null;
+  quantity: number;
+  unit_purchase_cost: number;
+  status?: FulfillmentStatus;
+  updated_at?: string;
+};
+
+export type FulfillmentTaskUpdate = Partial<FulfillmentTaskRow>;
+
+export type CodLedgerRow = {
+  id: string;
+  order_id: string;
+  rider_id: string | null;
+  expected_amount: number;
+  collected_amount: number;
+  deposited_amount: number;
+  status: CodLedgerStatus;
+  reconciled_by: string | null;
+  reconciled_at: string | null;
+  created_at: string;
+};
+
+export type CodLedgerInsert = {
+  id?: string;
+  order_id: string;
+  rider_id?: string | null;
+  expected_amount: number;
+  collected_amount: number;
+  deposited_amount?: number;
+  status?: CodLedgerStatus;
+  reconciled_by?: string | null;
+  reconciled_at?: string | null;
+  created_at?: string;
+};
+
+export type CodLedgerUpdate = Partial<CodLedgerRow>;
+
+export type ReturnRequestRow = {
+  id: string;
+  order_id: string;
+  customer_id: string | null;
+  type: ReturnRequestType;
+  reason: string;
+  proof_image_url: string | null;
+  status: ReturnRequestStatus;
+  refund_amount: number;
+  admin_decision_note: string | null;
+  created_at: string;
+};
+
+export type ReturnRequestInsert = {
+  id?: string;
+  order_id: string;
+  customer_id?: string | null;
+  type: ReturnRequestType;
+  reason: string;
+  proof_image_url?: string | null;
+  status?: ReturnRequestStatus;
+  refund_amount?: number;
+  admin_decision_note?: string | null;
+  created_at?: string;
+};
+
+export type ReturnRequestUpdate = Partial<ReturnRequestRow>;
+
+export type PublicProductViewRow = {
+  id: string;
+  sku: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  category_slug: string | null;
+  image_url: string | null;
+  unit_label: string;
+  selling_price: number;
+  status: ProductStatus;
+  low_stock_threshold: number;
+  created_at: string;
+  available_stock: number;
+};
+
+export type PlaceCodOrderArgs = {
+  p_customer_name: string;
+  p_customer_phone: string;
+  p_zone_id: string;
+  p_delivery_address: string;
+  p_items: Json;
+  p_delivery_lat?: number | null;
+  p_delivery_lng?: number | null;
+  p_distance_km?: number;
+  p_distance_method?: string;
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: ProfileRow;
+        Insert: ProfileInsert;
+        Update: ProfileUpdate;
+        Relationships: [];
+      };
+      zones: {
+        Row: ZoneRow;
+        Insert: ZoneInsert;
+        Update: ZoneUpdate;
+        Relationships: [];
+      };
+      suppliers: {
+        Row: SupplierRow;
+        Insert: SupplierInsert;
+        Update: SupplierUpdate;
+        Relationships: [];
+      };
+      categories: {
+        Row: CategoryRow;
+        Insert: CategoryInsert;
+        Update: CategoryUpdate;
+        Relationships: [];
+      };
+      products: {
+        Row: ProductRow;
+        Insert: ProductInsert;
+        Update: ProductUpdate;
+        Relationships: [];
+      };
+      inventory_sources: {
+        Row: InventorySourceRow;
+        Insert: InventorySourceInsert;
+        Update: InventorySourceUpdate;
+        Relationships: [];
+      };
+      orders: {
+        Row: OrderRow;
+        Insert: OrderInsert;
+        Update: OrderUpdate;
+        Relationships: [];
+      };
+      order_items: {
+        Row: OrderItemRow;
+        Insert: OrderItemInsert;
+        Update: OrderItemUpdate;
+        Relationships: [];
+      };
+      fulfillment_tasks: {
+        Row: FulfillmentTaskRow;
+        Insert: FulfillmentTaskInsert;
+        Update: FulfillmentTaskUpdate;
+        Relationships: [];
+      };
+      cod_ledger: {
+        Row: CodLedgerRow;
+        Insert: CodLedgerInsert;
+        Update: CodLedgerUpdate;
+        Relationships: [];
+      };
+      returns_refunds: {
+        Row: ReturnRequestRow;
+        Insert: ReturnRequestInsert;
+        Update: ReturnRequestUpdate;
+        Relationships: [];
+      };
+    };
+    Views: {
+      public_products_view: {
+        Row: PublicProductViewRow;
+        Relationships: [];
+      };
+    };
+    Functions: {
+      place_cod_order: {
+        Args: PlaceCodOrderArgs;
+        Returns: Json;
+      };
+      complete_rider_delivery: {
+        Args: {
+          p_order_id: string;
+          p_collected_amount: number;
+        };
+        Returns: Json;
+      };
+      cancel_order_and_release_stock: {
+        Args: {
+          p_order_id: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      is_admin: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      haversine_km: {
+        Args: {
+          p_lat1: number;
+          p_lng1: number;
+          p_lat2: number;
+          p_lng2: number;
+        };
+        Returns: number;
+      };
+    };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
+
+export type Tables<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Row"];
+
+export type Views<T extends keyof Database["public"]["Views"]> =
+  Database["public"]["Views"][T]["Row"];

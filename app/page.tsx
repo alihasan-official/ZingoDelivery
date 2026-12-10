@@ -31,7 +31,7 @@ const foundations = [
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center gap-10 px-5 py-12">
+    <main className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-3xl flex-col justify-center gap-10 px-5 py-12">
       <header className="space-y-4">
         <span className="inline-flex items-center gap-2 rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-700">
           <ShieldCheck size={14} aria-hidden="true" />
