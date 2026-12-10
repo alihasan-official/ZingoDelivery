@@ -1,0 +1,242 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { requireUser } from "@/lib/auth/require-user";
+import { getDrivingDistanceKm } from "@/lib/delivery/osrm";
+import { isUuid, readDecimal, readString } from "@/lib/forms/parse";
+import type { FormState } from "@/lib/forms/types";
+import { friendlyDbError } from "@/lib/supabase/errors";
+import { normalizeBdPhone } from "@/lib/validation/phone";
+import type { Json } from "@/types/database";
+
+type OrderItemInput = { product_id: string; quantity: number };
+
+function parseItems(raw: string): OrderItemInput[] | null {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+
+  if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 50) {
+    return null;
+  }
+
+  const items: OrderItemInput[] = [];
+
+  for (const entry of parsed) {
+    if (typeof entry !== "object" || entry === null) {
+      return null;
+    }
+
+    const record = entry as Record<string, unknown>;
+    const productId = record.product_id;
+    const quantity = record.quantity;
+
+    if (typeof productId !== "string" || !isUuid(productId)) {
+      return null;
+    }
+
+    if (
+      typeof quantity !== "number" ||
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > 999
+    ) {
+      return null;
+    }
+
+    const existing = items.find((item) => item.product_id === productId);
+
+    if (existing) {
+      existing.quantity = Math.min(999, existing.quantity + quantity);
+    } else {
+      items.push({ product_id: productId, quantity });
+    }
+  }
+
+  return items;
+}
+
+function orderErrorMessage(message: string | undefined): string {
+  if (!message) {
+    return "The order could not be placed. Please try again.";
+  }
+
+  if (/active customer profile|authentication required/i.test(message)) {
+    return "Your session expired. Log in again and retry checkout.";
+  }
+
+  if (/zone is currently closed/i.test(message)) {
+    return "That delivery zone just closed. Pick another open zone.";
+  }
+
+  if (/insufficient stock/i.test(message)) {
+    return `${message}. Update your cart and try again.`;
+  }
+
+  if (/not available/i.test(message)) {
+    return `${message}. It may have gone out of stock — refresh your cart.`;
+  }
+
+  if (/minimum order/i.test(message)) {
+    return message;
+  }
+
+  return message.length <= 180
+    ? message
+    : "The order could not be placed. Please try again.";
+}
+
+function readOrderId(result: Json): string | null {
+  if (typeof result !== "object" || result === null || Array.isArray(result)) {
+    return null;
+  }
+
+  const value = result.order_id;
+  return typeof value === "string" && isUuid(value) ? value : null;
+}
+
+export async function placeOrder(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase } = await requireUser();
+
+  const customerName = readString(formData, "customer_name");
+  const phoneInput = readString(formData, "customer_phone");
+  const address = readString(formData, "delivery_address");
+  const zoneId = readString(formData, "zone_id");
+  const items = parseItems(readString(formData, "items"));
+
+  if (customerName.length < 2 || customerName.length > 120) {
+    return { error: "Enter the recipient's full name.", success: null };
+  }
+
+  const phone = normalizeBdPhone(phoneInput);
+  if (!phone) {
+    return {
+      error: "Enter a valid Bangladeshi mobile number (e.g. 01712345678).",
+      success: null,
+    };
+  }
+
+  if (address.length < 5 || address.length > 500) {
+    return {
+      error: "Enter a delivery address between 5 and 500 characters.",
+      success: null,
+    };
+  }
+
+  if (!isUuid(zoneId)) {
+    return { error: "Choose a delivery zone.", success: null };
+  }
+
+  if (!items) {
+    return {
+      error: "Your cart is empty or contains invalid quantities.",
+      success: null,
+    };
+  }
+
+  const latRaw = readString(formData, "delivery_lat");
+  const lngRaw = readString(formData, "delivery_lng");
+  const hasLat = latRaw !== "";
+  const hasLng = lngRaw !== "";
+
+  if (hasLat !== hasLng) {
+    return {
+      error: "Pin your delivery point on the map, or clear the location.",
+      success: null,
+    };
+  }
+
+  let deliveryLat: number | null = null;
+  let deliveryLng: number | null = null;
+
+  if (hasLat && hasLng) {
+    deliveryLat = readDecimal(formData, "delivery_lat");
+    deliveryLng = readDecimal(formData, "delivery_lng");
+
+    if (
+      deliveryLat === null ||
+      deliveryLng === null ||
+      deliveryLat < -90 ||
+      deliveryLat > 90 ||
+      deliveryLng < -180 ||
+      deliveryLng > 180
+    ) {
+      return {
+        error: "The pinned delivery location is invalid. Tap the map again.",
+        success: null,
+      };
+    }
+  }
+
+  const { data: zone, error: zoneError } = await supabase
+    .from("zones")
+    .select("id, is_open, hub_lat, hub_lng")
+    .eq("id", zoneId)
+    .maybeSingle();
+
+  if (zoneError) {
+    return { error: friendlyDbError(zoneError), success: null };
+  }
+
+  if (!zone || !zone.is_open) {
+    return {
+      error: "That delivery zone is closed. Choose another open zone.",
+      success: null,
+    };
+  }
+
+  let distanceKm = 0;
+  let distanceMethod: "osrm" | "haversine" = "osrm";
+
+  if (deliveryLat !== null && deliveryLng !== null) {
+    const distance = await getDrivingDistanceKm(
+      Number(zone.hub_lat),
+      Number(zone.hub_lng),
+      deliveryLat,
+      deliveryLng,
+    );
+
+    distanceKm = distance.distanceKm;
+    distanceMethod = distance.method;
+  }
+
+  const { data: result, error } = await supabase.rpc("place_cod_order", {
+    p_customer_name: customerName,
+    p_customer_phone: phone,
+    p_zone_id: zoneId,
+    p_delivery_address: address,
+    p_items: items,
+    p_delivery_lat: deliveryLat,
+    p_delivery_lng: deliveryLng,
+    p_distance_km: distanceKm,
+    p_distance_method: distanceMethod,
+  });
+
+  if (error) {
+    return { error: orderErrorMessage(error.message), success: null };
+  }
+
+  const orderId = readOrderId(result);
+
+  if (!orderId) {
+    return {
+      error: "The order was placed but we could not open it. Check My Orders.",
+      success: null,
+    };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/orders");
+  revalidatePath("/admin");
+
+  redirect(`/orders/${orderId}?placed=1`);
+}

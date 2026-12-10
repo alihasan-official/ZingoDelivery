@@ -2,7 +2,6 @@ import {
   Bike,
   LayoutDashboard,
   Package,
-  ShoppingCart,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -11,6 +10,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types/database";
 
+import CartBadge from "./CartBadge";
 import LogoutButton from "./LogoutButton";
 
 function NavLink({
@@ -30,21 +30,6 @@ function NavLink({
       <Icon size={16} aria-hidden="true" />
       <span className="hidden sm:inline">{label}</span>
     </Link>
-  );
-}
-
-function CartPlaceholder() {
-  return (
-    <span
-      aria-label="Cart, 0 items, coming soon"
-      title="Cart coming soon"
-      className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600"
-    >
-      <ShoppingCart size={18} aria-hidden="true" />
-      <span className="absolute right-0 top-0 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold leading-none text-white">
-        0
-      </span>
-    </span>
   );
 }
 
@@ -102,7 +87,7 @@ export default async function Navbar() {
             <NavLink href="/profile" label="Profile" icon={UserRound} />
           )}
 
-          <CartPlaceholder />
+          <CartBadge />
 
           {displayName && (
             <span className="hidden max-w-[10rem] truncate text-xs font-medium text-slate-500 lg:block">
