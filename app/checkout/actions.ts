@@ -148,9 +148,9 @@ export async function placeOrder(
   const hasLat = latRaw !== "";
   const hasLng = lngRaw !== "";
 
-  if (hasLat !== hasLng) {
+  if (!hasLat || !hasLng) {
     return {
-      error: "Pin your delivery point on the map, or clear the location.",
+      error: "Pin your delivery location on the map to place the order.",
       success: null,
     };
   }

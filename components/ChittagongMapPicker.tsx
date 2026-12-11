@@ -5,6 +5,8 @@ import {
   Loader2,
   LocateFixed,
   MapPin,
+  Maximize2,
+  Minimize2,
   Search,
   X,
 } from "lucide-react";
@@ -88,6 +90,7 @@ export default function ChittagongMapPicker({
   const mapRef = useRef<L.Map | null>(null);
   const pinRef = useRef<L.Marker | null>(null);
   const hubMarkerRef = useRef<L.Marker | null>(null);
+  const accuracyCircleRef = useRef<L.Circle | null>(null);
   const onChangeRef = useRef(onChange);
   const onAddressRef = useRef(onAddressSelect);
   const onLocatingRef = useRef(onLocatingChange);
@@ -102,6 +105,8 @@ export default function ChittagongMapPicker({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [accuracy, setAccuracy] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -216,6 +221,31 @@ export default function ChittagongMapPicker({
     }
   }, [hub]);
 
+  // Show the GPS accuracy radius around the pin so precision is visible.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) {
+      return;
+    }
+
+    accuracyCircleRef.current?.remove();
+    accuracyCircleRef.current = null;
+
+    if (value && accuracy && accuracy > 0) {
+      accuracyCircleRef.current = L.circle([value.lat, value.lng], {
+        radius: accuracy,
+        color: "#059669",
+        weight: 1,
+        fillOpacity: 0.08,
+      }).addTo(map);
+    }
+  }, [value, accuracy]);
+
+  const toggleExpanded = useCallback(() => {
+    setExpanded((current) => !current);
+    window.setTimeout(() => mapRef.current?.invalidateSize(), 80);
+  }, []);
+
   async function runSearch() {
     const trimmed = query.trim();
 
@@ -281,6 +311,7 @@ export default function ChittagongMapPicker({
     }
 
     commitPoint(point, true);
+    setAccuracy(null);
     setQuery(result.display_name);
     setResults([]);
     setResultsOpen(false);
@@ -290,6 +321,7 @@ export default function ChittagongMapPicker({
 
   function chooseArea(point: MapPoint) {
     commitPoint(point, true);
+    setAccuracy(null);
     setGeoError(null);
   }
 
@@ -311,6 +343,9 @@ export default function ChittagongMapPicker({
           },
           true,
         );
+        setAccuracy(
+          position.coords.accuracy > 0 ? position.coords.accuracy : null,
+        );
         setLocatingState(false);
       },
       () => {
@@ -319,12 +354,13 @@ export default function ChittagongMapPicker({
         );
         setLocatingState(false);
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     );
   }
 
   const clearPin = () => {
     onChangeRef.current(null);
+    setAccuracy(null);
     setGeoError(null);
   };
 
@@ -371,14 +407,30 @@ export default function ChittagongMapPicker({
             <button
               type="submit"
               disabled={searching}
-              className="btn btn-sm btn-dark shrink-0 px-3"
+              className="btn btn-sm btn-dark min-h-11 shrink-0 px-3"
             >
               {searching ? (
                 <Loader2 size={14} className="animate-spin" aria-hidden="true" />
               ) : (
                 <Search size={14} aria-hidden="true" />
               )}
-              Search
+              <span className="hidden min-[380px]:inline">Search</span>
+            </button>
+            <button
+              type="button"
+              onClick={useCurrentLocation}
+              disabled={locating}
+              aria-label="Use my GPS location"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
+            >
+              {locating ? (
+                <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <LocateFixed size={14} aria-hidden="true" />
+              )}
+              <span className="hidden min-[380px]:inline">
+                {locating ? "Locating" : "GPS"}
+              </span>
             </button>
           </form>
 
@@ -416,54 +468,46 @@ export default function ChittagongMapPicker({
             </p>
           )}
 
-          <div className="hide-scrollbar mt-1.5 flex gap-1.5 overflow-x-auto pb-0.5">
-            {CHITTAGONG_AREAS.map((area) => (
-              <button
-                key={area.name}
-                type="button"
-                onClick={() => chooseArea(area)}
-                className="chip min-h-9 shrink-0 touch-manipulation px-2.5 py-1.5 text-[11px]"
-              >
-                {area.name}
-              </button>
-            ))}
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <div className="hide-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5">
+              {CHITTAGONG_AREAS.map((area) => (
+                <button
+                  key={area.name}
+                  type="button"
+                  onClick={() => chooseArea(area)}
+                  className="chip min-h-9 shrink-0 touch-manipulation px-2.5 py-1.5 text-[11px]"
+                >
+                  {area.name}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={toggleExpanded}
+              aria-expanded={expanded}
+              aria-label={expanded ? "Shrink map" : "Expand map"}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2.5 text-[11px] font-bold text-muted transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300"
+            >
+              {expanded ? (
+                <Minimize2 size={12} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={12} aria-hidden="true" />
+              )}
+              {expanded ? "Shrink" : "Expand"}
+            </button>
           </div>
         </div>
 
         <div className="relative">
           <div
             ref={containerRef}
-            className="h-[220px] w-full overflow-hidden bg-surface-2 sm:h-[260px]"
+            className={`w-full overflow-hidden bg-surface-2 transition-[height] duration-200 ${
+              expanded ? "h-[55dvh] min-h-[280px]" : "h-[220px] sm:h-[260px]"
+            }`}
           />
 
           <div className="glass pointer-events-none absolute left-2 top-2 z-[500] rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted shadow-sm">
             Chittagong City
-          </div>
-
-          <div className="absolute right-2 top-2 z-[500] flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={useCurrentLocation}
-              disabled={locating}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-2 text-[11px] font-bold text-brand-700 shadow-md backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
-            >
-              {locating ? (
-                <Loader2 size={13} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <LocateFixed size={13} aria-hidden="true" />
-              )}
-              {locating ? "Locating…" : "Use My GPS"}
-            </button>
-            {value && (
-              <button
-                type="button"
-                onClick={clearPin}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface/95 text-subtle shadow-md backdrop-blur transition hover:text-red-600 dark:hover:text-red-400"
-                aria-label="Clear pinned location"
-              >
-                <X size={13} />
-              </button>
-            )}
           </div>
 
           <div className="glass pointer-events-none absolute inset-x-2 bottom-2 z-[500] truncate rounded-xl px-3 py-1.5 text-[10px] font-medium text-muted shadow-sm">
@@ -472,13 +516,24 @@ export default function ChittagongMapPicker({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-line px-3 py-1.5">
-          <p className="text-[11px] text-subtle">
+          <p className="min-w-0 flex-1 truncate text-[11px] text-subtle">
             {value
-              ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`
-              : "No pin yet — search an area or tap the map."}
+              ? `Pinned ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}${
+                  accuracy ? ` · ±${Math.round(accuracy)} m` : ""
+                }`
+              : "No pin yet — search, GPS or tap the map."}
           </p>
+          {value && (
+            <button
+              type="button"
+              onClick={clearPin}
+              className="inline-flex min-h-9 shrink-0 items-center px-2 text-[11px] font-bold text-subtle transition hover:text-red-600 dark:hover:text-red-400"
+            >
+              Clear
+            </button>
+          )}
           {geoError && (
-            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+            <p className="w-full text-[11px] font-medium text-amber-700 dark:text-amber-400">
               {geoError}
             </p>
           )}
