@@ -99,7 +99,7 @@ export default function CheckoutForm({
 
   if (items.length === 0) {
     return (
-      <div className="container-page flex min-h-[calc(100vh-4rem)] max-w-md flex-col items-center justify-center py-16 text-center">
+      <div className="container-page flex min-h-[calc(100dvh-4rem)] max-w-md flex-col items-center justify-center py-16 text-center">
         <span className="icon-tile h-16 w-16 rounded-3xl">
           <ShoppingBag size={28} aria-hidden="true" />
         </span>
@@ -117,7 +117,7 @@ export default function CheckoutForm({
 
   if (zones.length === 0) {
     return (
-      <div className="container-page flex min-h-[calc(100vh-4rem)] max-w-md flex-col items-center justify-center py-16 text-center">
+      <div className="container-page flex min-h-[calc(100dvh-4rem)] max-w-md flex-col items-center justify-center py-16 text-center">
         <span className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
           <MapPin size={28} aria-hidden="true" />
         </span>

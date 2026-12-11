@@ -29,7 +29,7 @@ export default async function ProfilePage({
     .order("name", { ascending: true });
 
   return (
-    <main className="min-h-[calc(100vh-4rem)] bg-canvas pb-16">
+    <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-16">
       <div className="container-page max-w-3xl py-7 sm:py-10">
         <div className="mb-6">
           <p className="eyebrow">Account</p>

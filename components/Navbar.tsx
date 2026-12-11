@@ -61,7 +61,7 @@ export default async function Navbar() {
   }
 
   return (
-    <header className="glass-nav sticky top-0 z-50">
+    <header className="glass-nav safe-top sticky top-0 z-50">
       <div className="container-page flex h-16 items-center gap-2">
         <Link
           href="/"
@@ -84,7 +84,7 @@ export default async function Navbar() {
           </span>
         </Link>
 
-        <nav className="ml-auto flex items-center gap-1 sm:gap-1.5">
+        <nav className="ml-auto flex items-center gap-2 sm:gap-1.5">
           <div className="hidden items-center gap-0.5 md:flex">
             <NavLink href="/" label="Shop" icon={Store} />
             <NavLink href="/orders" label="My orders" icon={ReceiptText} />
@@ -102,7 +102,7 @@ export default async function Navbar() {
             href="/orders"
             aria-label="My orders and tracking"
             title="My orders"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 transition hover:bg-brand-100 hover:text-brand-800 md:hidden dark:bg-brand-950/50 dark:text-brand-300 dark:ring-brand-900 dark:hover:bg-brand-950"
+            className="hit-area inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 transition hover:bg-brand-100 hover:text-brand-800 md:hidden dark:bg-brand-950/50 dark:text-brand-300 dark:ring-brand-900 dark:hover:bg-brand-950"
           >
             <ReceiptText size={16} aria-hidden="true" />
           </Link>
@@ -116,7 +116,7 @@ export default async function Navbar() {
                 href="/profile"
                 aria-label="Profile"
                 title="Profile"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300 sm:h-10 sm:w-10"
+                className="hit-area inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300"
               >
                 <UserRound size={16} aria-hidden="true" />
               </Link>
@@ -130,7 +130,7 @@ export default async function Navbar() {
                 href="/login"
                 aria-label="Log in"
                 title="Log in"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300 sm:hidden"
+                className="hit-area inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300 sm:hidden"
               >
                 <UserRound size={16} aria-hidden="true" />
               </Link>

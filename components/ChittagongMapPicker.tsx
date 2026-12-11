@@ -445,7 +445,7 @@ export default function ChittagongMapPicker({
               type="button"
               onClick={useCurrentLocation}
               disabled={locating}
-              className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-2 text-[11px] font-bold text-brand-700 shadow-md backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-2 text-[11px] font-bold text-brand-700 shadow-md backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
             >
               {locating ? (
                 <Loader2 size={13} className="animate-spin" aria-hidden="true" />
@@ -458,7 +458,7 @@ export default function ChittagongMapPicker({
               <button
                 type="button"
                 onClick={clearPin}
-                className="rounded-full border border-line bg-surface/95 p-2 text-subtle shadow-md backdrop-blur transition hover:text-red-600 dark:hover:text-red-400"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface/95 text-subtle shadow-md backdrop-blur transition hover:text-red-600 dark:hover:text-red-400"
                 aria-label="Clear pinned location"
               >
                 <X size={13} />

@@ -33,7 +33,7 @@ export default function QuantityStepper({
       </button>
 
       <span
-        className="min-w-[2rem] text-center text-sm font-bold text-content"
+        className={`${size === "sm" ? "min-w-[1.25rem]" : "min-w-[2rem]"} text-center text-sm font-bold text-content`}
         aria-live="polite"
       >
         {isReady ? quantity : 0}

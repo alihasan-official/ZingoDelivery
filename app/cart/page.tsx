@@ -25,7 +25,7 @@ export default function CartPage() {
 
   if (items.length === 0) {
     return (
-      <main className="container-page flex min-h-[calc(100vh-4rem)] max-w-md flex-col items-center justify-center py-16 text-center">
+      <main className="container-page flex min-h-[calc(100dvh-4rem)] max-w-md flex-col items-center justify-center py-16 text-center">
         <span className="icon-tile h-16 w-16 rounded-3xl">
           <ShoppingBag size={28} aria-hidden="true" />
         </span>
@@ -73,7 +73,7 @@ export default function CartPage() {
             >
               <Link
                 href={`/products/${item.slug}`}
-                className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-2"
+                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-2 sm:h-20 sm:w-20"
               >
                 {item.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -114,7 +114,7 @@ export default function CartPage() {
                   </button>
                 </div>
 
-                <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
                   <QuantityStepper product={item} size="sm" />
                   <p className="text-base font-black tracking-tight text-content">
                     {formatBdt(item.price * item.quantity)}

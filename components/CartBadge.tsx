@@ -14,7 +14,7 @@ export default function CartBadge() {
       href="/cart"
       aria-label={`Cart, ${count} item${count === 1 ? "" : "s"}`}
       title="View cart"
-      className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300 sm:h-10 sm:w-10"
+      className="hit-area relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300"
     >
       <ShoppingBag size={16} aria-hidden="true" />
       {count > 0 && (

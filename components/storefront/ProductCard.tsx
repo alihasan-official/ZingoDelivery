@@ -50,10 +50,10 @@ export default function ProductCard({
         )}
       </Link>
 
-      <div className="flex flex-1 flex-col gap-2.5 p-3.5">
+      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:p-3.5">
         <div className="min-w-0 flex-1">
           {product.category_name && (
-            <p className="truncate text-[9px] font-bold uppercase tracking-[0.16em] text-brand-700 dark:text-brand-300">
+            <p className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700 dark:text-brand-300">
               {product.category_name}
             </p>
           )}

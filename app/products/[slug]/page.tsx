@@ -70,7 +70,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   const outOfStock = available <= 0;
 
   return (
-    <main className="min-h-[calc(100vh-4rem)] bg-canvas pb-16">
+    <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-16">
       <div className="container-page pt-6">
         <nav className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-subtle">
           <Link

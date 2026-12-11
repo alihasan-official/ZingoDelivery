@@ -28,7 +28,7 @@ export default function LogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={isPending}
-      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-muted shadow-sm transition hover:border-brand-300 hover:text-content disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-brand-700"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-muted shadow-sm transition hover:border-brand-300 hover:text-content disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-brand-700"
     >
       <LogOut size={15} aria-hidden="true" />
       <span>{isPending ? "Signing out..." : "Log out"}</span>

@@ -568,7 +568,7 @@ export default function OrderTrackingHero({
                 {tracking?.rider_phone && (
                   <a
                     href={`tel:${tracking.rider_phone}`}
-                    className="btn btn-sm btn-primary shrink-0 px-3.5"
+                    className="btn btn-md btn-primary shrink-0 px-4"
                   >
                     <Phone size={15} aria-hidden="true" />
                     <span className="hidden sm:inline">Call Rider</span>

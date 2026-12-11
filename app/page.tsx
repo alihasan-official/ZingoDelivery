@@ -124,7 +124,7 @@ export default async function StorefrontHome({
   const base = { q: search, category, sort };
 
   return (
-    <main className="min-h-[calc(100vh-4rem)] bg-canvas pb-32">
+    <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-36 sm:pb-32">
       <section className="relative overflow-hidden border-b border-line/70">
         <div
           aria-hidden="true"
@@ -144,13 +144,13 @@ export default async function StorefrontHome({
 
             <h1 className="display-1 mt-5 text-content">
               Fresh groceries,{" "}
-              <span className="relative inline-block whitespace-nowrap text-brand-600 dark:text-brand-400">
+              <span className="relative inline-block text-brand-600 dark:text-brand-400">
                 delivered with care.
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 240 10"
                   preserveAspectRatio="none"
-                  className="absolute -bottom-1.5 left-0 h-2.5 w-full text-brand-300 dark:text-brand-700"
+                  className="absolute -bottom-1.5 left-0 hidden h-2.5 w-full text-brand-300 dark:text-brand-700 sm:block"
                 >
                   <path
                     d="M2 7c40-5 82-6 120-3s76 4 116 1"
@@ -183,7 +183,7 @@ export default async function StorefrontHome({
                 maxLength={80}
                 placeholder="Search rice, oil, eggs…"
                 aria-label="Search products"
-                className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-content outline-none placeholder:text-subtle sm:text-base"
+                className="min-w-0 flex-1 bg-transparent px-1 py-2 text-base text-content outline-none placeholder:text-subtle"
               />
               {category && (
                 <input type="hidden" name="category" value={category} />
@@ -391,7 +391,7 @@ export default async function StorefrontHome({
               <Link
                 key={key}
                 href={buildHref(base, { sort: key })}
-                className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex min-h-10 items-center rounded-full px-3 py-1.5 text-xs font-bold transition ${
                   sort === key
                     ? "bg-content text-surface shadow-sm"
                     : "text-muted hover:bg-surface-2 hover:text-content"

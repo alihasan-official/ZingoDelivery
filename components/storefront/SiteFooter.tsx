@@ -2,7 +2,7 @@ import { Leaf, MapPin, ShieldCheck, Wallet } from "lucide-react";
 import Link from "next/link";
 
 const linkClass =
-  "text-muted transition hover:text-brand-700 dark:hover:text-brand-300";
+  "inline-block py-1 text-muted transition hover:text-brand-700 dark:hover:text-brand-300";
 
 export default function SiteFooter() {
   return (
