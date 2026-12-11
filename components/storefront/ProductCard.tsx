@@ -11,20 +11,27 @@ export default function ProductCard({
   product: PublicProductViewRow;
 }) {
   const available = Math.max(0, product.available_stock);
+  const outOfStock = available <= 0;
+  const lowStock = !outOfStock && available <= 5;
 
   return (
     <article className="card card-hover group flex flex-col overflow-hidden">
       <Link
         href={`/products/${product.slug}`}
+        tabIndex={-1}
+        aria-hidden="true"
         className="relative block aspect-square overflow-hidden bg-surface-2"
       >
         {product.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={product.image_url}
-            alt={product.name}
+            alt=""
             loading="lazy"
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+            decoding="async"
+            className={`h-full w-full object-cover transition duration-500 [@media(hover:hover)]:group-hover:scale-[1.04] ${
+              outOfStock ? "opacity-60 grayscale" : ""
+            }`}
           />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-subtle">
@@ -34,23 +41,23 @@ export default function ProductCard({
 
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ink/25 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ink/20 to-transparent"
         />
 
-        {available > 0 && available <= 5 && (
+        {lowStock && (
           <span className="badge absolute left-2.5 top-2.5 bg-amber-400/95 text-amber-950 shadow-sm">
             Only {available} left
           </span>
         )}
 
-        {available <= 0 && (
-          <span className="absolute inset-x-0 bottom-0 bg-ink/70 px-2 py-2 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
+        {outOfStock && (
+          <span className="absolute inset-x-0 bottom-0 bg-ink/75 px-2 py-2 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
             Out of stock
           </span>
         )}
       </Link>
 
-      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:p-3.5">
+      <div className="flex flex-1 flex-col p-3 sm:p-3.5">
         <div className="min-w-0 flex-1">
           {product.category_name && (
             <p className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700 dark:text-brand-300">
@@ -59,29 +66,44 @@ export default function ProductCard({
           )}
           <Link
             href={`/products/${product.slug}`}
-            className="mt-1 line-clamp-2 block text-sm font-bold leading-snug text-content hover:text-brand-700 dark:hover:text-brand-300"
+            className="mt-1 line-clamp-2 block text-sm font-bold leading-snug text-content transition hover:text-brand-700 dark:hover:text-brand-300"
           >
             {product.name}
           </Link>
-          <p className="mt-1 text-xs text-subtle">{product.unit_label}</p>
+          <p className="mt-1 text-[11px] font-medium text-subtle">
+            {product.unit_label}
+          </p>
         </div>
 
-        <p className="text-lg font-black tracking-tight text-content">
-          {formatBdt(Number(product.selling_price))}
-        </p>
+        <div className="mt-2.5 flex items-baseline justify-between gap-2">
+          <p className="text-lg font-black tracking-tight text-content">
+            {formatBdt(Number(product.selling_price))}
+          </p>
+          {!outOfStock && available > 5 && (
+            <span className="hidden items-center gap-1 text-[10px] font-semibold text-brand-700 dark:text-brand-300 min-[380px]:inline-flex">
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-brand-500"
+                aria-hidden="true"
+              />
+              In stock
+            </span>
+          )}
+        </div>
 
-        <AddToCart
-          product={{
-            id: product.id,
-            name: product.name,
-            slug: product.slug,
-            price: Number(product.selling_price),
-            imageUrl: product.image_url,
-            unitLabel: product.unit_label,
-            maxStock: available,
-          }}
-          compact
-        />
+        <div className="mt-2.5">
+          <AddToCart
+            product={{
+              id: product.id,
+              name: product.name,
+              slug: product.slug,
+              price: Number(product.selling_price),
+              imageUrl: product.image_url,
+              unitLabel: product.unit_label,
+              maxStock: available,
+            }}
+            compact
+          />
+        </div>
       </div>
     </article>
   );

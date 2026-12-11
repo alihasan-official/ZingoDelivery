@@ -1,7 +1,15 @@
 "use client";
 
-import { ArrowRight, Package, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  Package,
+  ShieldCheck,
+  ShoppingBag,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import QuantityStepper from "@/components/cart/QuantityStepper";
 import { useCart } from "@/context/CartContext";
@@ -9,15 +17,26 @@ import { formatBdt } from "@/lib/utils/format";
 
 export default function CartPage() {
   const { items, isReady, subtotal, itemCount, remove, clear } = useCart();
+  const [confirmingClear, setConfirmingClear] = useState(false);
 
   if (!isReady) {
     return (
-      <main className="container-page max-w-5xl py-10">
-        <div className="skeleton h-8 w-40" />
-        <div className="mt-5 space-y-3">
-          {[0, 1].map((row) => (
-            <div key={row} className="skeleton h-24" />
-          ))}
+      <main className="container-page max-w-5xl py-6 pb-20 sm:py-10">
+        <div className="mb-6 flex items-end justify-between gap-3">
+          <div>
+            <div className="skeleton h-2.5 w-20" />
+            <div className="skeleton mt-3 h-8 w-40" />
+            <div className="skeleton mt-2 h-3 w-32" />
+          </div>
+          <div className="skeleton h-8 w-20" />
+        </div>
+        <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+          <div className="space-y-3">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="skeleton h-28 rounded-3xl" />
+            ))}
+          </div>
+          <div className="skeleton h-72 rounded-3xl" />
         </div>
       </main>
     );
@@ -37,6 +56,10 @@ export default function CartPage() {
           Start shopping
           <ArrowRight size={15} aria-hidden="true" />
         </Link>
+        <p className="mt-5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-subtle">
+          <Wallet size={13} aria-hidden="true" />
+          Cash on delivery · No card needed
+        </p>
       </main>
     );
   }
@@ -51,88 +74,127 @@ export default function CartPage() {
             {itemCount} item{itemCount === 1 ? "" : "s"} ready for checkout
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm("Remove all items from your cart?")) {
-              clear();
-            }
-          }}
-          className="text-xs font-bold text-subtle transition hover:text-red-600 dark:hover:text-red-400"
-        >
-          Clear cart
-        </button>
+
+        {confirmingClear ? (
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-muted">
+              Clear cart?
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                clear();
+                setConfirmingClear(false);
+              }}
+              className="inline-flex min-h-10 items-center rounded-full bg-red-600 px-3.5 text-xs font-bold text-white transition hover:bg-red-700"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingClear(false)}
+              className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3.5 text-xs font-bold text-muted transition hover:text-content"
+            >
+              Keep
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmingClear(true)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-xs font-bold text-subtle transition hover:text-red-600 dark:hover:text-red-400"
+          >
+            <Trash2 size={14} aria-hidden="true" />
+            Clear cart
+          </button>
+        )}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <ul className="space-y-3">
-          {items.map((item) => (
-            <li
-              key={item.id}
-              className="card flex gap-3.5 rounded-3xl p-3.5 sm:p-4"
-            >
-              <Link
-                href={`/products/${item.slug}`}
-                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-2 sm:h-20 sm:w-20"
+          {items.map((item) => {
+            const atCap = item.quantity >= item.maxStock;
+
+            return (
+              <li
+                key={item.id}
+                className="card flex gap-3 rounded-3xl p-3 sm:gap-4 sm:p-4"
               >
-                {item.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={item.imageUrl}
-                    alt={item.name}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <Package
-                    size={22}
-                    className="text-subtle"
-                    aria-hidden="true"
-                  />
-                )}
-              </Link>
+                <Link
+                  href={`/products/${item.slug}`}
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-2 sm:h-24 sm:w-24"
+                >
+                  {item.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.imageUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Package
+                      size={22}
+                      className="text-subtle"
+                      aria-hidden="true"
+                    />
+                  )}
+                </Link>
 
-              <div className="flex min-w-0 flex-1 flex-col">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <Link
-                      href={`/products/${item.slug}`}
-                      className="line-clamp-2 text-sm font-bold text-content transition hover:text-brand-700 dark:hover:text-brand-300"
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        href={`/products/${item.slug}`}
+                        className="line-clamp-2 text-sm font-bold text-content transition hover:text-brand-700 dark:hover:text-brand-300 sm:text-base"
+                      >
+                        {item.name}
+                      </Link>
+                      <p className="mt-1 text-xs text-subtle">
+                        {item.unitLabel} · {formatBdt(item.price)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => remove(item.id)}
+                      aria-label={`Remove ${item.name} from cart`}
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                     >
-                      {item.name}
-                    </Link>
-                    <p className="mt-1 text-xs text-subtle">
-                      {item.unitLabel} · {formatBdt(item.price)}
-                    </p>
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => remove(item.id)}
-                    aria-label={`Remove ${item.name}`}
-                    className="rounded-full p-1.5 text-subtle transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                  >
-                    <Trash2 size={15} aria-hidden="true" />
-                  </button>
-                </div>
 
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
-                  <QuantityStepper product={item} size="sm" />
-                  <p className="text-base font-black tracking-tight text-content">
-                    {formatBdt(item.price * item.quantity)}
-                  </p>
-                </div>
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
+                    <QuantityStepper product={item} size="sm" />
+                    <div className="text-right">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-subtle">
+                        Line total
+                      </p>
+                      <p className="text-base font-black tracking-tight text-content">
+                        {formatBdt(item.price * item.quantity)}
+                      </p>
+                    </div>
+                  </div>
 
-                {item.quantity >= item.maxStock && (
-                  <p className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                    Only {item.maxStock} available
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
+                  {atCap && (
+                    <p className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                      Only {item.maxStock} available
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
 
         <aside className="card h-fit rounded-3xl p-5 lg:sticky lg:top-24">
-          <h2 className="eyebrow">Order summary</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="eyebrow">Order summary</h2>
+            <span className="badge bg-surface-2 text-muted">
+              {itemCount} item{itemCount === 1 ? "" : "s"}
+            </span>
+          </div>
 
           <dl className="mt-4 space-y-2.5 text-sm">
             <div className="flex items-center justify-between">
@@ -147,7 +209,10 @@ export default function CartPage() {
             </div>
             <div className="flex items-center justify-between border-t border-line pt-3">
               <dt className="font-bold text-content">Total for goods</dt>
-              <dd className="text-xl font-black tracking-tight text-content">
+              <dd
+                aria-live="polite"
+                className="text-xl font-black tracking-tight text-content"
+              >
                 {formatBdt(subtotal)}
               </dd>
             </div>
@@ -161,14 +226,30 @@ export default function CartPage() {
             <ArrowRight size={15} aria-hidden="true" />
           </Link>
 
-          <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-[11px] leading-relaxed text-subtle">
+          <div className="alert alert-info mt-4 text-[11px]">
+            <Wallet size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>
+              Pay cash when your order arrives. Zone minimums and delivery fees
+              apply.
+            </span>
+          </div>
+
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[11px] leading-relaxed text-subtle">
             <ShieldCheck
               size={13}
-              className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400"
+              className="shrink-0 text-brand-600 dark:text-brand-400"
               aria-hidden="true"
             />
-            Cash on delivery only. Zone minimums and delivery fees apply.
+            Your cart is saved on this device.
           </p>
+
+          <Link
+            href="/"
+            className="mt-2 flex min-h-10 items-center justify-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+          >
+            Continue shopping
+            <ArrowRight size={13} aria-hidden="true" />
+          </Link>
         </aside>
       </div>
     </main>

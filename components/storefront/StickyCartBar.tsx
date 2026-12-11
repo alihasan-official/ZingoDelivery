@@ -17,7 +17,7 @@ export default function StickyCartBar() {
     <div className="safe-bottom fixed inset-x-3 bottom-0 z-40 sm:inset-x-auto sm:left-1/2 sm:w-[30rem] sm:-translate-x-1/2">
       <Link
         href="/checkout"
-        className="flex items-center gap-3 rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 p-3.5 text-white shadow-lift ring-1 ring-white/15 transition hover:brightness-105 active:scale-[0.99]"
+        className="flex touch-manipulation items-center gap-3 rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 p-3.5 text-white shadow-lift ring-1 ring-white/15 transition hover:brightness-105 active:scale-[0.99]"
       >
         <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
           <ShoppingBag size={19} aria-hidden="true" />

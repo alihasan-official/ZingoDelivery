@@ -1,9 +1,16 @@
-import { ArrowLeft, MapPin, Package, ShieldCheck, Wallet } from "lucide-react";
+import {
+  ChevronRight,
+  MapPin,
+  Package,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import AddToCart from "@/components/storefront/AddToCart";
+import ProductBuyBar from "@/components/storefront/ProductBuyBar";
 import ProductCard from "@/components/storefront/ProductCard";
 import SiteFooter from "@/components/storefront/SiteFooter";
 import { createClient } from "@/lib/supabase/server";
@@ -42,6 +49,24 @@ export async function generateMetadata({
   };
 }
 
+const TRUST_POINTS = [
+  {
+    icon: Wallet,
+    title: "Cash on delivery",
+    body: "Pay the rider in BDT when it arrives.",
+  },
+  {
+    icon: MapPin,
+    title: "Chittagong delivery",
+    body: "Delivered across open zones by local riders.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "No hidden fees",
+    body: "Prices are locked at checkout.",
+  },
+];
+
 export default async function ProductPage({ params }: { params: Params }) {
   const { slug } = await params;
   const supabase = await createClient();
@@ -68,21 +93,37 @@ export default async function ProductPage({ params }: { params: Params }) {
   const related = relatedRows ?? [];
   const available = Math.max(0, product.available_stock);
   const outOfStock = available <= 0;
+  const lowStock = !outOfStock && available <= product.low_stock_threshold;
+  const cartProduct = {
+    id: product.id,
+    name: product.name,
+    slug: product.slug,
+    price: Number(product.selling_price),
+    imageUrl: product.image_url,
+    unitLabel: product.unit_label,
+    maxStock: available,
+  };
 
   return (
-    <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-16">
-      <div className="container-page pt-6">
-        <nav className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-subtle">
+    <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-28 lg:pb-16">
+      <div className="container-page pt-5 sm:pt-6">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-subtle"
+        >
           <Link
             href="/"
-            className="inline-flex items-center gap-1 font-semibold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+            className="inline-flex items-center font-semibold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
           >
-            <ArrowLeft size={13} aria-hidden="true" />
             Shop
           </Link>
           {product.category_name && product.category_slug && (
             <>
-              <span aria-hidden="true">/</span>
+              <ChevronRight
+                size={13}
+                className="shrink-0 text-line"
+                aria-hidden="true"
+              />
               <Link
                 href={`/?category=${encodeURIComponent(product.category_slug)}`}
                 className="transition hover:text-brand-700 dark:hover:text-brand-300"
@@ -91,40 +132,51 @@ export default async function ProductPage({ params }: { params: Params }) {
               </Link>
             </>
           )}
-          <span aria-hidden="true">/</span>
+          <ChevronRight
+            size={13}
+            className="shrink-0 text-line"
+            aria-hidden="true"
+          />
           <span className="truncate text-muted">{product.name}</span>
         </nav>
 
-        <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
-          <div className="relative aspect-square overflow-hidden rounded-4xl border border-line bg-surface-2 shadow-soft">
+        <div className="mt-5 grid gap-6 lg:grid-cols-2 lg:gap-10">
+          <div className="relative aspect-square self-start overflow-hidden rounded-4xl border border-line bg-surface-2 shadow-soft lg:sticky lg:top-24">
             {product.image_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={product.image_url}
                 alt={product.name}
-                className="h-full w-full object-cover"
+                className={`h-full w-full object-cover ${
+                  outOfStock ? "opacity-70 grayscale" : ""
+                }`}
               />
             ) : (
               <span className="flex h-full w-full items-center justify-center text-subtle">
                 <Package size={56} aria-hidden="true" />
               </span>
             )}
+
             {outOfStock && (
               <span className="badge absolute left-4 top-4 bg-ink/80 text-white backdrop-blur">
                 Out of stock
               </span>
             )}
+            {lowStock && (
+              <span className="badge absolute left-4 top-4 bg-amber-400/95 text-amber-950 shadow-sm">
+                Only {available} left
+              </span>
+            )}
           </div>
 
-          <div className="flex flex-col">
+          <div className="flex min-w-0 flex-col">
             {product.category_name && (
               <p className="eyebrow">{product.category_name}</p>
             )}
             <h1 className="display-2 mt-2 text-content">{product.name}</h1>
-
             <p className="mt-2 text-sm text-subtle">{product.unit_label}</p>
 
-            <div className="mt-5 flex flex-wrap items-end gap-3">
+            <div className="mt-5 flex flex-wrap items-end gap-x-3 gap-y-2">
               <p className="text-4xl font-black tracking-tighter text-content">
                 {formatBdt(Number(product.selling_price))}
               </p>
@@ -132,7 +184,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                 className={`badge ring-1 ring-inset ${
                   outOfStock
                     ? "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-900"
-                    : available <= product.low_stock_threshold
+                    : lowStock
                       ? "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-900"
                       : "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900"
                 }`}
@@ -144,17 +196,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             </div>
 
             <div className="mt-6">
-              <AddToCart
-                product={{
-                  id: product.id,
-                  name: product.name,
-                  slug: product.slug,
-                  price: Number(product.selling_price),
-                  imageUrl: product.image_url,
-                  unitLabel: product.unit_label,
-                  maxStock: available,
-                }}
-              />
+              <AddToCart product={cartProduct} />
             </div>
 
             {product.description && (
@@ -166,25 +208,25 @@ export default async function ProductPage({ params }: { params: Params }) {
               </section>
             )}
 
-            <ul className="mt-5 space-y-3 rounded-3xl border border-line bg-surface-2/60 p-4 text-sm text-muted">
-              <li className="flex items-start gap-2.5">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-600 shadow-sm dark:text-brand-400">
-                  <Wallet size={15} aria-hidden="true" />
-                </span>
-                Cash on delivery — pay the rider in BDT when it arrives.
-              </li>
-              <li className="flex items-start gap-2.5">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-600 shadow-sm dark:text-brand-400">
-                  <MapPin size={15} aria-hidden="true" />
-                </span>
-                Delivered across open Chittagong zones.
-              </li>
-              <li className="flex items-start gap-2.5">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-600 shadow-sm dark:text-brand-400">
-                  <ShieldCheck size={15} aria-hidden="true" />
-                </span>
-                Prices locked at checkout. No hidden fees.
-              </li>
+            <ul className="mt-5 space-y-2.5">
+              {TRUST_POINTS.map(({ icon: Icon, title, body }) => (
+                <li
+                  key={title}
+                  className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2/60 px-3.5 py-3"
+                >
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-600 shadow-sm dark:text-brand-400">
+                    <Icon size={15} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-content">
+                      {title}
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                      {body}
+                    </span>
+                  </span>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
@@ -204,6 +246,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         )}
       </div>
 
+      <ProductBuyBar product={cartProduct} />
       <SiteFooter />
     </main>
   );

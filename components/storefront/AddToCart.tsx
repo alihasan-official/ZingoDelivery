@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, ShoppingBag } from "lucide-react";
+import { Loader2, Plus, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 
 import QuantityStepper from "@/components/cart/QuantityStepper";
@@ -32,11 +32,13 @@ export default function AddToCart({
   if (!isReady) {
     return (
       <span
-        className={`inline-flex animate-pulse items-center justify-center rounded-full bg-surface-2 px-3 font-semibold text-subtle ${
+        aria-label="Loading cart"
+        className={`inline-flex items-center justify-center rounded-full bg-surface-2 text-subtle ${
           compact ? "min-h-[44px] w-full text-xs" : "h-11 w-28 text-sm"
         }`}
       >
-        &nbsp;
+        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+        <span className="sr-only">Loading cart…</span>
       </span>
     );
   }
@@ -61,6 +63,7 @@ export default function AddToCart({
     <button
       type="button"
       onClick={() => addItem(product, 1)}
+      aria-label={`Add ${product.name} to cart`}
       className={`btn btn-primary ${
         compact ? "min-h-[44px] w-full px-3 text-xs" : "btn-lg"
       }`}
