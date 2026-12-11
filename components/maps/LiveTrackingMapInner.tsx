@@ -45,6 +45,7 @@ export default function LiveTrackingMapInner({
   const customerRef = useRef<L.Marker | null>(null);
   const riderRef = useRef<L.Marker | null>(null);
   const routeRef = useRef<L.Polyline | null>(null);
+  const routeCasingRef = useRef<L.Polyline | null>(null);
   const hasFitRef = useRef(false);
   const initialHubRef = useRef(hub);
   const dataRef = useRef<MapData>({ hub, customer, rider, route });
@@ -94,6 +95,7 @@ export default function LiveTrackingMapInner({
       customerRef.current = null;
       riderRef.current = null;
       routeRef.current = null;
+      routeCasingRef.current = null;
     };
   }, [recenter]);
 
@@ -201,11 +203,14 @@ export default function LiveTrackingMapInner({
     if (!route || route.length < 2) {
       routeRef.current?.remove();
       routeRef.current = null;
+      routeCasingRef.current?.remove();
+      routeCasingRef.current = null;
       return;
     }
 
-    if (routeRef.current) {
+    if (routeRef.current && routeCasingRef.current) {
       routeRef.current.setLatLngs(route);
+      routeCasingRef.current.setLatLngs(route);
       routeRef.current.setStyle({
         color: routeFallback ? "#94a3b8" : "#0d9488",
         dashArray: routeFallback ? "6 8" : undefined,
@@ -213,10 +218,19 @@ export default function LiveTrackingMapInner({
       return;
     }
 
+    const casing = L.polyline(route, {
+      color: "#ffffff",
+      weight: 9,
+      opacity: 0.9,
+      lineCap: "round",
+      lineJoin: "round",
+    }).addTo(map);
+    routeCasingRef.current = casing;
+
     const line = L.polyline(route, {
       color: routeFallback ? "#94a3b8" : "#0d9488",
       weight: 5,
-      opacity: 0.85,
+      opacity: 0.9,
       dashArray: routeFallback ? "6 8" : undefined,
       lineCap: "round",
       lineJoin: "round",

@@ -17,15 +17,11 @@ export const CHITTAGONG_BOUNDS = {
 /** Nominatim viewbox: left,top,right,bottom (lon,lat,lon,lat). */
 export const CHITTAGONG_SEARCH_VIEWBOX = "91.70,22.45,91.90,22.22";
 
-export const MAP_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
-
 export const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-const VOYAGER_TILES =
-  "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
-const OSM_TILES = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+/** Standard OpenStreetMap raster tiles. No API key, no watermark. */
+const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 export type QuickArea = MapPoint & { name: string };
 
@@ -57,32 +53,14 @@ export function isValidPoint(point: MapPoint | null | undefined): point is MapPo
 }
 
 /**
- * Adds the CartoDB Voyager basemap and transparently falls back to the public
- * OpenStreetMap tiles if Carto is unreachable. No API key required.
+ * Adds the standard OpenStreetMap basemap. No API key is required and no
+ * vendor watermark is injected into the tiles.
  */
 export function addChittagongBaseLayer(map: L.Map): L.TileLayer {
-  let switched = false;
-
-  const layer = L.tileLayer(VOYAGER_TILES, {
-    subdomains: "abcd",
+  return L.tileLayer(OSM_TILES, {
     maxZoom: 19,
-    attribution: MAP_ATTRIBUTION,
+    attribution: OSM_ATTRIBUTION,
   }).addTo(map);
-
-  layer.on("tileerror", () => {
-    if (switched) {
-      return;
-    }
-
-    switched = true;
-    map.removeLayer(layer);
-    L.tileLayer(OSM_TILES, {
-      maxZoom: 19,
-      attribution: OSM_ATTRIBUTION,
-    }).addTo(map);
-  });
-
-  return layer;
 }
 
 export function createMap(map: HTMLElement, center: MapPoint): L.Map {
