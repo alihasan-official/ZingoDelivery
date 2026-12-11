@@ -11,6 +11,7 @@ import {
   readString,
 } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
+import { syncProductStatusFromStock } from "@/lib/products/sync-status";
 import { friendlyDbError } from "@/lib/supabase/errors";
 
 const MAX_COST = 1_000_000;
@@ -110,8 +111,12 @@ export async function saveInventorySource(
       return { error: friendlyDbError(error), success: null };
     }
 
+    await syncProductStatusFromStock(supabase, productId);
+
     revalidatePath(`/admin/products/${productId}`);
     revalidatePath("/admin/products");
+    revalidatePath("/admin");
+    revalidatePath("/");
     return { error: null, success: "Inventory source updated." };
   }
 
@@ -121,8 +126,12 @@ export async function saveInventorySource(
     return { error: friendlyDbError(error), success: null };
   }
 
+  await syncProductStatusFromStock(supabase, productId);
+
   revalidatePath(`/admin/products/${productId}`);
   revalidatePath("/admin/products");
+  revalidatePath("/admin");
+  revalidatePath("/");
   return { error: null, success: "Inventory source added." };
 }
 
@@ -156,7 +165,11 @@ export async function deleteInventorySource(
     return { error: friendlyDbError(error), success: null };
   }
 
+  await syncProductStatusFromStock(supabase, productId);
+
   revalidatePath(`/admin/products/${productId}`);
   revalidatePath("/admin/products");
+  revalidatePath("/admin");
+  revalidatePath("/");
   return { error: null, success: "Inventory source deleted." };
 }

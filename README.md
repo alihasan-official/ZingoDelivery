@@ -46,6 +46,8 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
    and admin-only storage policies
 3. `supabase/migrations/003_step6_fulfillment_cod_rider.sql` — admin user search,
    rider pickup transition, COD deposit reconciliation
+4. `supabase/migrations/004_product_status_visibility.sql` — sold-out products
+   stay visible on the storefront and status follows live stock
 
 After registering your account, promote it to admin:
 
@@ -78,6 +80,23 @@ pending → confirmed → preparing → ready_for_pickup
 
 Stock reservation, release, delivery settlement, and COD reconciliation are
 `SECURITY DEFINER` RPCs. Direct table writes cannot bypass those guards.
+
+## Product status
+
+Product visibility is driven by a small status model:
+
+| Status | Storefront |
+| --- | --- |
+| `draft` | Hidden |
+| `published` | Visible; automatically shows **Out of stock** when available stock is zero |
+| `out_of_stock` | Visible as sold out |
+| `unavailable` | Hidden |
+| `discontinued` | Hidden |
+
+Stock changes (adding, editing, or deleting inventory sources) keep a published
+product's status in sync: zero available switches it to `out_of_stock`, and new
+stock switches it back to `published`. The admin catalog shows the effective
+status with filters and counts, so a zero-stock product never reads as live.
 
 ## Returns & refunds
 

@@ -10,33 +10,34 @@ import ImageUploader from "@/components/admin/products/ImageUploader";
 import SubmitButton from "@/components/admin/SubmitButton";
 import { emptyFormState } from "@/lib/forms/types";
 import {
+  manualStatusFor,
+  type ManualProductStatus,
+} from "@/lib/products/status";
+import {
   adminButtonSecondary,
   adminCard,
   adminInput,
   adminLabel,
 } from "@/lib/ui/admin";
-import type {
-  CategoryRow,
-  ProductRow,
-  ProductStatus,
-} from "@/types/database";
+import type { CategoryRow, ProductRow } from "@/types/database";
 
-const STATUS_OPTIONS: { value: ProductStatus; label: string }[] = [
-  { value: "draft", label: "Draft" },
-  { value: "published", label: "Published" },
-  { value: "out_of_stock", label: "Out of stock" },
-  { value: "unavailable", label: "Unavailable" },
-  { value: "discontinued", label: "Discontinued" },
+const STATUS_OPTIONS: { value: ManualProductStatus; label: string }[] = [
+  { value: "draft", label: "Draft — hidden from storefront" },
+  { value: "published", label: "Published — visible on storefront" },
+  { value: "unavailable", label: "Unavailable — hidden from storefront" },
+  { value: "discontinued", label: "Discontinued — hidden from storefront" },
 ];
 
 export default function ProductForm({
   mode,
   product,
   categories,
+  availableStock = 0,
 }: {
   mode: "create" | "edit";
   product?: ProductRow;
   categories: CategoryRow[];
+  availableStock?: number;
 }) {
   const [state, formAction] = useActionState(saveProduct, emptyFormState);
 
@@ -52,6 +53,7 @@ export default function ProductForm({
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [imageUrl, setImageUrl] = useState(product?.image_url ?? "");
   const [isUploading, setIsUploading] = useState(false);
+  const initialStatus = product ? manualStatusFor(product.status) : "draft";
 
   async function handleAddCategory() {
     const name = newCategory.trim();
@@ -228,7 +230,7 @@ export default function ProductForm({
             <select
               id="product-status"
               name="status"
-              defaultValue={product?.status ?? "draft"}
+              defaultValue={initialStatus}
               className={adminInput}
             >
               {STATUS_OPTIONS.map((option) => (
@@ -237,6 +239,14 @@ export default function ProductForm({
                 </option>
               ))}
             </select>
+            <p className="mt-1 text-[11px] leading-snug text-slate-500">
+              Published products switch to <strong>Out of stock</strong>{" "}
+              automatically when available stock hits zero, and return to
+              Published when stock is added.{" "}
+              {product
+                ? `${Math.max(0, availableStock)} available right now.`
+                : "Add a stock source after creating the product."}
+            </p>
           </div>
 
           <div>

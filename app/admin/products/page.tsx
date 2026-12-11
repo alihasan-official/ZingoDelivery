@@ -5,12 +5,50 @@ import Link from "next/link";
 import PageHeader from "@/components/admin/PageHeader";
 import ProductStatusPill from "@/components/admin/products/ProductStatusPill";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import {
+  effectiveProductStatus,
+  isStorefrontVisible,
+} from "@/lib/products/status";
 import { adminButton, adminButtonSecondary, adminCard } from "@/lib/ui/admin";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
+import type { ProductRow, ProductStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "Products · Zingo Admin" };
 
-export default async function AdminProductsPage() {
+type StatusFilter = "all" | ProductStatus;
+
+const FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "published", label: "Live" },
+  { value: "out_of_stock", label: "Out of stock" },
+  { value: "draft", label: "Draft" },
+  { value: "unavailable", label: "Unavailable" },
+  { value: "discontinued", label: "Discontinued" },
+];
+
+function parseFilter(value: string | undefined): StatusFilter {
+  return value === "published" ||
+    value === "out_of_stock" ||
+    value === "draft" ||
+    value === "unavailable" ||
+    value === "discontinued"
+    ? value
+    : "all";
+}
+
+type ProductRowView = {
+  product: ProductRow;
+  available: number;
+  status: ProductStatus;
+};
+
+export default async function AdminProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status } = await searchParams;
+  const filter = parseFilter(status);
   const { supabase } = await requireAdmin();
 
   const [productsResult, categoriesResult, sourcesResult] = await Promise.all([
@@ -33,7 +71,7 @@ export default async function AdminProductsPage() {
   );
 
   const availableByProduct = new Map<string, number>();
-  const sourcesByProduct = new Map<string, number>();
+  const sourceCountByProduct = new Map<string, number>();
 
   for (const source of sourcesResult.data ?? []) {
     const available = source.stock_qty - source.reserved_qty;
@@ -41,20 +79,48 @@ export default async function AdminProductsPage() {
       source.product_id,
       (availableByProduct.get(source.product_id) ?? 0) + available,
     );
-    sourcesByProduct.set(
+    sourceCountByProduct.set(
       source.product_id,
-      (sourcesByProduct.get(source.product_id) ?? 0) + 1,
+      (sourceCountByProduct.get(source.product_id) ?? 0) + 1,
     );
   }
 
-  const publishedCount = products.filter(
-    (product) => product.status === "published",
+  const rows: ProductRowView[] = products.map((product) => {
+    const available = Math.max(0, availableByProduct.get(product.id) ?? 0);
+
+    return {
+      product,
+      available,
+      status: effectiveProductStatus(product.status, available),
+    };
+  });
+
+  const counts: Record<StatusFilter, number> = {
+    all: rows.length,
+    published: 0,
+    out_of_stock: 0,
+    draft: 0,
+    unavailable: 0,
+    discontinued: 0,
+  };
+
+  for (const row of rows) {
+    counts[row.status] += 1;
+  }
+
+  const liveCount = counts.published;
+  const outOfStockCount = counts.out_of_stock;
+  const lowStockCount = rows.filter(
+    (row) =>
+      row.status === "published" &&
+      row.available <= row.product.low_stock_threshold,
   ).length;
-  const lowStockProducts = products.filter(
-    (product) =>
-      (availableByProduct.get(product.id) ?? 0) <=
-      product.low_stock_threshold,
+  const hiddenCount = rows.filter(
+    (row) => !isStorefrontVisible(row.status),
   ).length;
+
+  const visibleRows =
+    filter === "all" ? rows : rows.filter((row) => row.status === filter);
 
   const loadFailed =
     Boolean(productsResult.error) ||
@@ -84,21 +150,29 @@ export default async function AdminProductsPage() {
         </p>
       )}
 
-      <div className="mb-4 grid grid-cols-3 gap-3">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className={`${adminCard} p-3`}>
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
             Total
           </p>
           <p className="text-xl font-black text-slate-900">
-            {formatNumber(products.length)}
+            {formatNumber(rows.length)}
           </p>
         </div>
         <div className={`${adminCard} p-3`}>
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-            Published
+            Live
           </p>
           <p className="text-xl font-black text-emerald-700">
-            {formatNumber(publishedCount)}
+            {formatNumber(liveCount)}
+          </p>
+        </div>
+        <div className={`${adminCard} p-3`}>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Out of stock
+          </p>
+          <p className="text-xl font-black text-amber-700">
+            {formatNumber(outOfStockCount)}
           </p>
         </div>
         <div className={`${adminCard} p-3`}>
@@ -106,12 +180,39 @@ export default async function AdminProductsPage() {
             Low stock
           </p>
           <p className="text-xl font-black text-red-600">
-            {formatNumber(lowStockProducts)}
+            {formatNumber(lowStockCount)}
+          </p>
+          <p className="text-[11px] text-slate-500">
+            {formatNumber(hiddenCount)} hidden
           </p>
         </div>
       </div>
 
-      {products.length === 0 ? (
+      <div className="mb-4 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {FILTERS.map((tab) => {
+          const active = filter === tab.value;
+          const href =
+            tab.value === "all"
+              ? "/admin/products"
+              : `/admin/products?status=${tab.value}`;
+
+          return (
+            <Link
+              key={tab.value}
+              href={href}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? "border-slate-900 bg-slate-900 text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
+              }`}
+            >
+              {tab.label} · {counts[tab.value]}
+            </Link>
+          );
+        })}
+      </div>
+
+      {visibleRows.length === 0 ? (
         <div className={`${adminCard} px-6 py-12 text-center`}>
           <Package
             size={28}
@@ -119,25 +220,27 @@ export default async function AdminProductsPage() {
             aria-hidden="true"
           />
           <p className="mt-3 text-sm font-semibold text-slate-900">
-            No products yet
+            {rows.length === 0 ? "No products yet" : "Nothing in this bucket"}
           </p>
           <p className="mt-1 text-sm text-slate-600">
-            Add your first product, then attach own-warehouse or supplier stock.
+            {rows.length === 0
+              ? "Add your first product, then attach own-warehouse or supplier stock."
+              : "Switch tabs to see the rest of the catalog."}
           </p>
-          <Link
-            href="/admin/products/new"
-            className={`${adminButton} mt-4`}
-          >
-            <Plus size={16} aria-hidden="true" />
-            Add product
-          </Link>
+          {rows.length === 0 && (
+            <Link href="/admin/products/new" className={`${adminButton} mt-4`}>
+              <Plus size={16} aria-hidden="true" />
+              Add product
+            </Link>
+          )}
         </div>
       ) : (
         <ul className="space-y-3">
-          {products.map((product) => {
-            const available = availableByProduct.get(product.id) ?? 0;
-            const sourceCount = sourcesByProduct.get(product.id) ?? 0;
-            const lowStock = available <= product.low_stock_threshold;
+          {visibleRows.map(({ product, available, status: effective }) => {
+            const sourceCount = sourceCountByProduct.get(product.id) ?? 0;
+            const lowStock =
+              effective === "published" &&
+              available <= product.low_stock_threshold;
             const categoryName = product.category_id
               ? categoryNames.get(product.category_id)
               : null;
@@ -171,7 +274,7 @@ export default async function AdminProductsPage() {
                       >
                         {product.name}
                       </Link>
-                      <ProductStatusPill status={product.status} />
+                      <ProductStatusPill status={effective} />
                       {lowStock && (
                         <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-600 ring-1 ring-inset ring-red-200">
                           Low stock
@@ -190,7 +293,7 @@ export default async function AdminProductsPage() {
                       </span>
                       <span
                         className={
-                          lowStock
+                          lowStock || effective === "out_of_stock"
                             ? "font-semibold text-red-600"
                             : "text-slate-500"
                         }

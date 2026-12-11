@@ -14,6 +14,7 @@ import Link from "next/link";
 
 import PageHeader from "@/components/admin/PageHeader";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { effectiveProductStatus } from "@/lib/products/status";
 import { adminCard } from "@/lib/ui/admin";
 import { formatBdt, formatNumber, startOfTodayDhakaIso } from "@/lib/utils/format";
 
@@ -35,7 +36,6 @@ export default async function AdminDashboardPage() {
   const [
     todayOrders,
     pendingTasks,
-    publishedProducts,
     sourceRows,
     productRows,
     codRows,
@@ -49,13 +49,9 @@ export default async function AdminDashboardPage() {
       .select("*", { count: "exact", head: true })
       .in("status", ["pending", "sourced", "at_hub"]),
     supabase
-      .from("products")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "published"),
-    supabase
       .from("inventory_sources")
       .select("product_id, stock_qty, reserved_qty"),
-    supabase.from("products").select("id, low_stock_threshold"),
+    supabase.from("products").select("id, status, low_stock_threshold"),
     supabase
       .from("cod_ledger")
       .select("collected_amount, deposited_amount")
@@ -65,25 +61,38 @@ export default async function AdminDashboardPage() {
   const loadError =
     todayOrders.error ??
     pendingTasks.error ??
-    publishedProducts.error ??
     sourceRows.error ??
     productRows.error ??
     codRows.error;
 
-  const thresholdByProduct = new Map(
-    (productRows.data ?? []).map((product) => [
-      product.id,
-      product.low_stock_threshold,
-    ]),
-  );
+  const availableByProduct = new Map<string, number>();
 
-  const lowStockCount = (sourceRows.data ?? []).filter((source) => {
-    const threshold = thresholdByProduct.get(source.product_id);
-    if (threshold === undefined) {
-      return false;
-    }
+  for (const source of sourceRows.data ?? []) {
+    availableByProduct.set(
+      source.product_id,
+      (availableByProduct.get(source.product_id) ?? 0) +
+        source.stock_qty -
+        source.reserved_qty,
+    );
+  }
 
-    return source.stock_qty - source.reserved_qty <= threshold;
+  const products = productRows.data ?? [];
+  const liveProducts = products.filter(
+    (product) =>
+      effectiveProductStatus(
+        product.status,
+        Math.max(0, availableByProduct.get(product.id) ?? 0),
+      ) === "published",
+  ).length;
+
+  const lowStockCount = products.filter((product) => {
+    const available = Math.max(0, availableByProduct.get(product.id) ?? 0);
+    const status = effectiveProductStatus(product.status, available);
+
+    return (
+      (status === "published" || status === "out_of_stock") &&
+      available <= product.low_stock_threshold
+    );
   }).length;
 
   const pendingCash = (codRows.data ?? []).reduce(
@@ -110,9 +119,9 @@ export default async function AdminDashboardPage() {
       badge: "bg-sky-50 text-sky-600",
     },
     {
-      label: "Published Products",
-      value: formatNumber(publishedProducts.count ?? 0),
-      hint: "Live on the storefront",
+      label: "Live Products",
+      value: formatNumber(liveProducts),
+      hint: "Published with stock on hand",
       href: "/admin/products",
       icon: Package,
       badge: "bg-emerald-50 text-emerald-600",
@@ -120,7 +129,7 @@ export default async function AdminDashboardPage() {
     {
       label: "Low Stock Alerts",
       value: formatNumber(lowStockCount),
-      hint: "Sources at or below threshold",
+      hint: "Visible products at or below threshold",
       href: "/admin/products",
       icon: AlertTriangle,
       badge: "bg-amber-50 text-amber-600",

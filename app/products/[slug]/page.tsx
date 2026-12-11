@@ -141,7 +141,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                 }`}
               >
                 {outOfStock
-                  ? "Unavailable"
+                  ? "Out of stock"
                   : `${formatNumber(available)} in stock`}
               </span>
             </div>

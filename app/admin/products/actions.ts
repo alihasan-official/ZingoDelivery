@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { isUuid, readDecimal, readInteger, readOptionalString, readString } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
+import { syncProductStatusFromStock } from "@/lib/products/sync-status";
 import { friendlyDbError } from "@/lib/supabase/errors";
 import { slugify } from "@/lib/text/slug";
 import type { Database, ProductStatus } from "@/types/database";
@@ -157,6 +158,8 @@ export async function saveProduct(
       return { error: friendlyDbError(error), success: null };
     }
 
+    await syncProductStatusFromStock(supabase, id);
+
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${id}`);
     revalidatePath("/");
@@ -172,6 +175,8 @@ export async function saveProduct(
   if (error) {
     return { error: friendlyDbError(error), success: null };
   }
+
+  await syncProductStatusFromStock(supabase, data.id);
 
   revalidatePath("/admin/products");
   revalidatePath("/");

@@ -9,6 +9,7 @@ import InventoryManager from "@/components/admin/products/InventoryManager";
 import ProductForm from "@/components/admin/products/ProductForm";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { isUuid } from "@/lib/forms/parse";
+import { effectiveProductStatus } from "@/lib/products/status";
 import { adminButtonSecondary } from "@/lib/ui/admin";
 import { formatBdt } from "@/lib/utils/format";
 
@@ -60,6 +61,19 @@ export default async function EditProductPage({
     notFound();
   }
 
+  const sources = sourcesResult.data ?? [];
+  const availableStock = Math.max(
+    0,
+    sources.reduce(
+      (sum, source) => sum + source.stock_qty - source.reserved_qty,
+      0,
+    ),
+  );
+  const effectiveStatus = effectiveProductStatus(
+    product.status,
+    availableStock,
+  );
+
   return (
     <div>
       <PageHeader
@@ -75,7 +89,10 @@ export default async function EditProductPage({
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <ProductStatusPill status={product.status} />
+        <ProductStatusPill status={effectiveStatus} />
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 ring-1 ring-inset ring-slate-200">
+          {availableStock} available
+        </span>
         {saved === "1" && (
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-inset ring-emerald-200">
             Saved
@@ -87,13 +104,14 @@ export default async function EditProductPage({
         mode="edit"
         product={product}
         categories={categoriesResult.data ?? []}
+        availableStock={availableStock}
       />
 
       <InventoryManager
         productId={product.id}
         sellingPrice={Number(product.selling_price)}
         lowStockThreshold={product.low_stock_threshold}
-        sources={sourcesResult.data ?? []}
+        sources={sources}
         suppliers={suppliersResult.data ?? []}
       />
     </div>
