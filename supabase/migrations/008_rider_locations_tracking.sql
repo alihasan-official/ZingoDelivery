@@ -44,6 +44,70 @@ CREATE TABLE IF NOT EXISTS public.rider_locations (
   sequence_number BIGINT NOT NULL DEFAULT 0 CHECK (sequence_number >= 0)
 );
 
+-- Converge a pre-existing rider_locations table to the expected shape. This
+-- covers databases where an earlier draft of this migration (or a manual
+-- Table Editor creation) left a table with different column names, e.g.
+-- lat/lng instead of latitude/longitude. On a fresh install every statement
+-- below is a no-op.
+ALTER TABLE public.rider_locations ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+ALTER TABLE public.rider_locations ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+ALTER TABLE public.rider_locations ADD COLUMN IF NOT EXISTS accuracy_meters DOUBLE PRECISION;
+ALTER TABLE public.rider_locations ADD COLUMN IF NOT EXISTS heading_degrees DOUBLE PRECISION;
+ALTER TABLE public.rider_locations ADD COLUMN IF NOT EXISTS speed_mps DOUBLE PRECISION;
+ALTER TABLE public.rider_locations ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
+ALTER TABLE public.rider_locations ADD COLUMN IF NOT EXISTS session_id UUID;
+ALTER TABLE public.rider_locations ADD COLUMN IF NOT EXISTS sequence_number BIGINT NOT NULL DEFAULT 0;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'rider_locations'
+      AND column_name = 'lat'
+  ) THEN
+    UPDATE public.rider_locations
+    SET latitude = lat
+    WHERE latitude IS NULL AND lat IS NOT NULL;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'rider_locations'
+      AND column_name = 'lng'
+  ) THEN
+    UPDATE public.rider_locations
+    SET longitude = lng
+    WHERE longitude IS NULL AND lng IS NOT NULL;
+  END IF;
+END $$;
+
+ALTER TABLE public.rider_locations DROP COLUMN IF EXISTS lat;
+ALTER TABLE public.rider_locations DROP COLUMN IF EXISTS lng;
+
+UPDATE public.rider_locations
+SET updated_at = clock_timestamp()
+WHERE updated_at IS NULL;
+
+-- Rows that ended up with no coordinates in either naming scheme can never
+-- be a usable location; remove those placeholders before enforcing NOT NULL.
+DELETE FROM public.rider_locations
+WHERE latitude IS NULL OR longitude IS NULL;
+
+ALTER TABLE public.rider_locations
+  ALTER COLUMN updated_at SET DEFAULT clock_timestamp(),
+  ALTER COLUMN updated_at SET NOT NULL,
+  ALTER COLUMN latitude SET NOT NULL,
+  ALTER COLUMN longitude SET NOT NULL,
+  ALTER COLUMN sequence_number SET DEFAULT 0,
+  ALTER COLUMN sequence_number SET NOT NULL;
+
+-- Guarantee the unique rider index that the heartbeat upsert relies on, even
+-- if the pre-existing table was created without a primary key.
+CREATE UNIQUE INDEX IF NOT EXISTS rider_locations_rider_id_uidx
+  ON public.rider_locations (rider_id);
+
 -- The primary key already enforces one row per rider. Remove the redundant
 -- exclusion constraint from the earlier draft if present, and add the range
 -- constraints to a pre-existing table created by that draft.
