@@ -4,6 +4,12 @@ import L from "leaflet";
 
 export type MapPoint = { lat: number; lng: number };
 
+/** A pickup stop that has usable map coordinates. */
+export type RiderRouteStop = MapPoint & {
+  label: string;
+  kind: "hub" | "supplier";
+};
+
 export const CHITTAGONG_CENTER: MapPoint = { lat: 22.3569, lng: 91.7832 };
 
 /** Generous box around Chittagong City used to keep the map local. */
@@ -133,6 +139,26 @@ export function createCustomerPinIcon(): L.DivIcon {
     iconSize: [36, 46],
     iconAnchor: [18, 45],
     popupAnchor: [0, -40],
+  });
+}
+
+/** Amber pin used for a partner dokan (supplier) pickup stop. */
+export function createDokanPinIcon(): L.DivIcon {
+  return L.divIcon({
+    className: "zingo-marker",
+    html: `<span class="zingo-marker-inner">
+      <span class="zingo-marker-pin zingo-marker-pin-amber">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 10h16"/>
+          <path d="M5 10V6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5V10"/>
+          <path d="M4 10v9h16v-9"/>
+          <path d="M9 19v-5h6v5"/>
+        </svg>
+      </span>
+    </span>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+    popupAnchor: [0, -18],
   });
 }
 

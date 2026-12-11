@@ -45,6 +45,8 @@ function extractStops(payload: Json, orderId: string): RiderPickupStop[] {
         label: typeof s.label === "string" ? s.label : kind === "hub" ? "Zingo Central Hub" : "Supplier pickup",
         area: typeof s.area === "string" ? s.area : null,
         phone: typeof s.phone === "string" ? s.phone : null,
+        lat: typeof s.lat === "number" ? s.lat : null,
+        lng: typeof s.lng === "number" ? s.lng : null,
         items: itemsRaw.flatMap((it) => {
           if (!isObject(it)) return [];
           return [{ name: typeof it.name === "string" ? it.name : "", quantity: typeof it.quantity === "number" ? it.quantity : 0 }];
@@ -108,7 +110,11 @@ export default async function RiderOrderPage({
   const total = Number(order.total_payable);
   const delivered = order.status === "delivered";
   const cancelled = order.status === "cancelled";
-  const canPickup = order.status === "ready_for_pickup";
+  const canPickup =
+    order.status === "pending" ||
+    order.status === "confirmed" ||
+    order.status === "preparing" ||
+    order.status === "ready_for_pickup";
   const canDeliver = order.status === "out_for_delivery";
   const mapsHref =
     order.delivery_lat !== null && order.delivery_lng !== null

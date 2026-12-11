@@ -100,6 +100,8 @@ export type SupplierRow = {
   phone: string | null;
   area: string | null;
   notes: string | null;
+  lat: number | null;
+  lng: number | null;
   is_active: boolean;
   created_at: string;
 };
@@ -110,6 +112,8 @@ export type SupplierInsert = {
   phone?: string | null;
   area?: string | null;
   notes?: string | null;
+  lat?: number | null;
+  lng?: number | null;
   is_active?: boolean;
   created_at?: string;
 };
@@ -393,6 +397,8 @@ export type RiderPickupStop = {
   label: string;
   area: string | null;
   phone: string | null;
+  lat: number | null;
+  lng: number | null;
   items: RiderPickupItem[];
 };
 
@@ -409,6 +415,8 @@ export type RiderPoolOrder = {
   delivery_lat: number | null;
   delivery_lng: number | null;
   zone_name: string;
+  hub_lat: number | null;
+  hub_lng: number | null;
   item_count: number;
   pickup_stops: RiderPickupStop[];
   items: RiderPickupItem[];
@@ -427,6 +435,8 @@ export type RiderActiveOrder = {
   delivery_lat: number | null;
   delivery_lng: number | null;
   zone_name: string;
+  hub_lat: number | null;
+  hub_lng: number | null;
   pickup_stops: RiderPickupStop[];
   items: RiderPickupItem[];
 };

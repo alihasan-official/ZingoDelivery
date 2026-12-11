@@ -79,7 +79,47 @@ export default function SupplierForm({
           />
         </div>
 
+        <div>
+          <label htmlFor="supplier-lat" className={adminLabel}>
+            Latitude (optional)
+          </label>
+          <input
+            id="supplier-lat"
+            name="lat"
+            type="number"
+            step="any"
+            inputMode="decimal"
+            min={-90}
+            max={90}
+            defaultValue={supplier?.lat ?? ""}
+            placeholder="22.3569"
+            className={adminInput}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="supplier-lng" className={adminLabel}>
+            Longitude (optional)
+          </label>
+          <input
+            id="supplier-lng"
+            name="lng"
+            type="number"
+            step="any"
+            inputMode="decimal"
+            min={-180}
+            max={180}
+            defaultValue={supplier?.lng ?? ""}
+            placeholder="91.7832"
+            className={adminInput}
+          />
+        </div>
+
         <div className="sm:col-span-2">
+          <p className="mb-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            Add the dokan map pin so riders get a real road route to this pickup
+            stop. Leave both blank to use the area name only.
+          </p>
           <label htmlFor="supplier-notes" className={adminLabel}>
             Notes
           </label>
