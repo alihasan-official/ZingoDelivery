@@ -22,6 +22,12 @@ export type LiveTrackingMapInnerProps = {
   riderStale: boolean;
   route: [number, number][] | null;
   routeFallback: boolean;
+  /** Height / rounding classes for the Leaflet surface. */
+  mapClassName?: string;
+  /** Position classes for the floating re-center pill. */
+  recenterClassName?: string;
+  /** Show the small "Live" pill (disabled when a parent renders its own). */
+  showLiveBadge?: boolean;
 };
 
 type MapData = {
@@ -38,6 +44,9 @@ export default function LiveTrackingMapInner({
   riderStale,
   route,
   routeFallback,
+  mapClassName = "h-56 w-full overflow-hidden rounded-2xl bg-slate-100 sm:h-64",
+  recenterClassName = "bottom-2 right-2",
+  showLiveBadge = true,
 }: LiveTrackingMapInnerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -212,7 +221,7 @@ export default function LiveTrackingMapInner({
       routeRef.current.setLatLngs(route);
       routeCasingRef.current.setLatLngs(route);
       routeRef.current.setStyle({
-        color: routeFallback ? "#94a3b8" : "#0d9488",
+        color: routeFallback ? "#fb923c" : "#f97316",
         dashArray: routeFallback ? "6 8" : undefined,
       });
       return;
@@ -220,43 +229,46 @@ export default function LiveTrackingMapInner({
 
     const casing = L.polyline(route, {
       color: "#ffffff",
-      weight: 9,
-      opacity: 0.9,
+      weight: 10,
+      opacity: 0.95,
       lineCap: "round",
       lineJoin: "round",
     }).addTo(map);
     routeCasingRef.current = casing;
 
     const line = L.polyline(route, {
-      color: routeFallback ? "#94a3b8" : "#0d9488",
+      color: routeFallback ? "#fb923c" : "#f97316",
       weight: 5,
-      opacity: 0.9,
+      opacity: 0.95,
       dashArray: routeFallback ? "6 8" : undefined,
       lineCap: "round",
       lineJoin: "round",
+      className: "zingo-route-line",
     }).addTo(map);
     routeRef.current = line;
   }, [route, routeFallback]);
 
   return (
-    <div className="relative">
-      <div
-        ref={containerRef}
-        className="h-56 w-full overflow-hidden rounded-2xl bg-slate-100 sm:h-64"
-      />
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className={mapClassName} />
 
-      <div className="pointer-events-none absolute left-2 top-2 z-[500] inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm backdrop-blur">
-        <span className="zingo-live-pulse text-emerald-500" aria-hidden="true" />
-        Live
-      </div>
+      {showLiveBadge && (
+        <div className="pointer-events-none absolute left-2 top-2 z-[500] inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm backdrop-blur">
+          <span
+            className="zingo-live-pulse text-emerald-500"
+            aria-hidden="true"
+          />
+          Live
+        </div>
+      )}
 
       <button
         type="button"
         onClick={recenter}
-        className="absolute bottom-2 right-2 z-[500] inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-2 text-[11px] font-bold text-slate-700 shadow-sm backdrop-blur hover:bg-white"
+        className={`absolute z-[500] inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-3 py-2 text-[11px] font-bold text-slate-700 shadow-md backdrop-blur transition hover:bg-white hover:text-brand-700 ${recenterClassName}`}
       >
         <LocateFixed size={13} aria-hidden="true" />
-        Recenter
+        Re-center
       </button>
     </div>
   );

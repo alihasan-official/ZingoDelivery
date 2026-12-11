@@ -27,14 +27,15 @@ export type QuickArea = MapPoint & { name: string };
 
 /** Common Chittagong neighbourhoods used as one-tap pin shortcuts. */
 export const CHITTAGONG_AREAS: QuickArea[] = [
-  { name: "GEC Circle", lat: 22.3591, lng: 91.8215 },
+  { name: "GEC", lat: 22.3591, lng: 91.8215 },
   { name: "Agrabad", lat: 22.3272, lng: 91.8026 },
-  { name: "Chawkbazar", lat: 22.3416, lng: 91.8354 },
-  { name: "Muradpur", lat: 22.3636, lng: 91.8343 },
-  { name: "Khulshi", lat: 22.3599, lng: 91.7996 },
   { name: "Nasirabad", lat: 22.3747, lng: 91.8154 },
   { name: "Halishahar", lat: 22.3374, lng: 91.7822 },
   { name: "Pahartali", lat: 22.3654, lng: 91.779 },
+  { name: "Bahaddarhat", lat: 22.3376, lng: 91.8468 },
+  { name: "Chawkbazar", lat: 22.3416, lng: 91.8354 },
+  { name: "Muradpur", lat: 22.3636, lng: 91.8343 },
+  { name: "Khulshi", lat: 22.3599, lng: 91.7996 },
   { name: "Chandgaon", lat: 22.3833, lng: 91.8333 },
   { name: "Patenga", lat: 22.2386, lng: 91.7898 },
 ];

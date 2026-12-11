@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import ProductCard from "@/components/storefront/ProductCard";
+import StickyCartBar from "@/components/storefront/StickyCartBar";
 import { createClient } from "@/lib/supabase/server";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 
@@ -121,7 +122,7 @@ export default async function StorefrontHome({
   const base = { q: search, category, sort };
 
   return (
-    <main className="min-h-[calc(100vh-3.5rem)] bg-slate-50 pb-16">
+    <main className="min-h-[calc(100vh-3.5rem)] bg-slate-50 pb-32">
       <section className="border-b border-brand-100 bg-gradient-to-b from-brand-50 via-white to-slate-50">
         <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-10 sm:pt-14">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-brand-700 shadow-sm">
@@ -302,6 +303,8 @@ export default async function StorefrontHome({
           </div>
         )}
       </div>
+
+      <StickyCartBar />
     </main>
   );
 }

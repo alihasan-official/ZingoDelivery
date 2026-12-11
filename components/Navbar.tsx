@@ -1,7 +1,7 @@
 import {
   Bike,
   LayoutDashboard,
-  Package,
+  MapPin,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -25,7 +25,7 @@ function NavLink({
   return (
     <Link
       href={href}
-      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
     >
       <Icon size={16} aria-hidden="true" />
       <span className="hidden sm:inline">{label}</span>
@@ -40,22 +40,22 @@ export default async function Navbar() {
   } = await supabase.auth.getUser();
 
   let role: UserRole | null = null;
-  let displayName: string | null = null;
+  let isActive = false;
 
   if (user) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("full_name, role")
+      .select("role, is_active")
       .eq("id", user.id)
       .maybeSingle();
 
     role = profile?.role ?? "customer";
-    displayName = profile?.full_name?.trim() || user.email || null;
+    isActive = profile?.is_active ?? false;
   }
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4">
+      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-3 sm:px-4">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
             <Bike size={18} aria-hidden="true" />
@@ -66,52 +66,46 @@ export default async function Navbar() {
           </span>
         </Link>
 
-        <nav className="ml-auto flex items-center gap-0.5 sm:gap-1">
-          {role === "admin" && (
-            <NavLink
-              href="/admin"
-              label="Dashboard"
-              icon={LayoutDashboard}
-            />
+        <nav className="ml-auto flex items-center gap-1">
+          {role === "admin" && isActive && (
+            <NavLink href="/admin" label="Admin" icon={LayoutDashboard} />
           )}
 
-          {role === "rider" && (
-            <NavLink href="/rider" label="Deliveries" icon={Bike} />
+          {role === "rider" && isActive && (
+            <NavLink href="/rider" label="Rider" icon={Bike} />
           )}
 
-          {user && role === "customer" && (
-            <NavLink href="/orders" label="Orders" icon={Package} />
-          )}
+          <Link
+            href="/orders"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200 transition hover:bg-brand-100 hover:text-brand-800 sm:text-sm"
+          >
+            <MapPin size={15} aria-hidden="true" />
+            Track Order
+          </Link>
 
-          {user && (
-            <NavLink href="/profile" label="Profile" icon={UserRound} />
-          )}
-
-          {(role === null || role === "customer") && <CartBadge />}
-
-          {displayName && (
-            <span className="hidden max-w-[10rem] truncate text-xs font-medium text-slate-500 lg:block">
-              {displayName}
-            </span>
-          )}
+          <CartBadge />
 
           {user ? (
-            <LogoutButton />
-          ) : (
             <>
               <Link
-                href="/register"
-                className="hidden rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:inline-flex"
+                href="/profile"
+                aria-label="Profile"
+                title="Profile"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
               >
-                Register
+                <UserRound size={18} aria-hidden="true" />
               </Link>
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
-              >
-                Log in
-              </Link>
+              <span className="hidden sm:inline-flex">
+                <LogoutButton />
+              </span>
             </>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+            >
+              Log in
+            </Link>
           )}
         </nav>
       </div>

@@ -21,7 +21,7 @@ export default function AddToCart({
     return (
       <span
         className={`inline-flex items-center justify-center rounded-xl bg-slate-100 px-3 font-semibold text-slate-500 ${
-          compact ? "h-9 text-xs" : "h-11 text-sm"
+          compact ? "min-h-[44px] w-full text-xs" : "h-11 text-sm"
         }`}
       >
         Out of stock
@@ -33,7 +33,7 @@ export default function AddToCart({
     return (
       <span
         className={`inline-flex animate-pulse items-center justify-center rounded-xl bg-slate-100 px-3 font-semibold text-slate-400 ${
-          compact ? "h-9 w-20 text-xs" : "h-11 w-28 text-sm"
+          compact ? "min-h-[44px] w-full text-xs" : "h-11 w-28 text-sm"
         }`}
       >
         &nbsp;
@@ -43,7 +43,7 @@ export default function AddToCart({
 
   if (quantity > 0) {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex w-full items-center gap-2">
         <QuantityStepper product={product} size={compact ? "sm" : "md"} />
         {!compact && (
           <Link
@@ -62,11 +62,11 @@ export default function AddToCart({
       type="button"
       onClick={() => addItem(product, 1)}
       className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 font-semibold text-white shadow-sm transition hover:bg-brand-700 active:scale-[0.98] ${
-        compact ? "h-9 px-3 text-xs" : "h-11 px-4 text-sm"
+        compact ? "min-h-[44px] w-full px-3 text-xs" : "h-11 px-4 text-sm"
       }`}
     >
       {compact ? (
-        <Plus size={15} aria-hidden="true" />
+        <Plus size={16} aria-hidden="true" />
       ) : (
         <ShoppingBag size={16} aria-hidden="true" />
       )}

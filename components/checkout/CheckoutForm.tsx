@@ -196,7 +196,7 @@ export default function CheckoutForm({
                   maxLength={120}
                   defaultValue={defaults.name}
                   autoComplete="name"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
                 />
               </div>
 
@@ -216,7 +216,7 @@ export default function CheckoutForm({
                   defaultValue={defaults.phone}
                   autoComplete="tel"
                   placeholder="01712345678"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
                 />
               </div>
             </div>
@@ -240,7 +240,7 @@ export default function CheckoutForm({
                 required
                 value={zoneId}
                 onChange={(event) => setZoneId(event.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
               >
                 {zones.map((entry) => (
                   <option key={entry.id} value={entry.id}>
@@ -281,7 +281,7 @@ export default function CheckoutForm({
                 onChange={(event) => setAddress(event.target.value)}
                 autoComplete="street-address"
                 placeholder="House, road, landmark, area…"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
               />
             </div>
 
@@ -404,10 +404,11 @@ export default function CheckoutForm({
               <SubmitButton
                 pendingLabel="Placing order…"
                 disabled={belowMinimum || locating}
-                className="w-full"
+                className="min-h-[52px] w-full rounded-2xl text-base font-black"
               >
-                <ShieldCheck size={16} aria-hidden="true" />
-                Place COD order
+                <ShieldCheck size={17} aria-hidden="true" />
+                Place COD Order
+                {totalFrom !== null ? ` — ${formatBdt(totalFrom)}` : ""}
               </SubmitButton>
             </div>
 

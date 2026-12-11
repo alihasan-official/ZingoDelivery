@@ -60,23 +60,22 @@ export default function ProductCard({
           <p className="mt-0.5 text-xs text-slate-500">{product.unit_label}</p>
         </div>
 
-        <div className="flex items-end justify-between gap-2">
-          <p className="text-base font-black tracking-tight text-slate-900">
-            {formatBdt(Number(product.selling_price))}
-          </p>
-          <AddToCart
-            product={{
-              id: product.id,
-              name: product.name,
-              slug: product.slug,
-              price: Number(product.selling_price),
-              imageUrl: product.image_url,
-              unitLabel: product.unit_label,
-              maxStock: available,
-            }}
-            compact
-          />
-        </div>
+        <p className="text-lg font-black tracking-tight text-slate-900">
+          {formatBdt(Number(product.selling_price))}
+        </p>
+
+        <AddToCart
+          product={{
+            id: product.id,
+            name: product.name,
+            slug: product.slug,
+            price: Number(product.selling_price),
+            imageUrl: product.image_url,
+            unitLabel: product.unit_label,
+            maxStock: available,
+          }}
+          compact
+        />
       </div>
     </article>
   );

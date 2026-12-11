@@ -82,3 +82,98 @@ export async function cancelOrder(
   revalidatePath("/admin");
   redirect(`/orders/${orderId}?cancelled=1`);
 }
+
+export async function requestReturn(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase, user } = await requireUser();
+  const orderId = readString(formData, "order_id");
+  const reason = readString(formData, "reason");
+
+  if (!isUuid(orderId)) {
+    return { error: "Invalid order.", success: null };
+  }
+
+  if (reason.length < 5 || reason.length > 500) {
+    return {
+      error: "Describe the issue in 5–500 characters.",
+      success: null,
+    };
+  }
+
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .select("id, status")
+    .eq("id", orderId)
+    .eq("customer_id", user.id)
+    .maybeSingle();
+
+  if (orderError) {
+    return {
+      error: "The return request could not be checked. Please try again.",
+      success: null,
+    };
+  }
+
+  if (!order) {
+    return {
+      error: "That order was not found on your account.",
+      success: null,
+    };
+  }
+
+  if (order.status !== "delivered") {
+    return {
+      error: "Returns can only be requested after an order is delivered.",
+      success: null,
+    };
+  }
+
+  const { data: existing, error: existingError } = await supabase
+    .from("returns_refunds")
+    .select("id, status")
+    .eq("order_id", orderId)
+    .eq("type", "return")
+    .in("status", ["requested", "approved"])
+    .limit(1)
+    .maybeSingle();
+
+  if (existingError) {
+    return {
+      error: "The return request could not be checked. Please try again.",
+      success: null,
+    };
+  }
+
+  if (existing) {
+    return {
+      error: "A return request is already open for this order.",
+      success: null,
+    };
+  }
+
+  const { error: insertError } = await supabase.from("returns_refunds").insert({
+    order_id: orderId,
+    customer_id: user.id,
+    type: "return",
+    reason,
+    status: "requested",
+    refund_amount: 0,
+  });
+
+  if (insertError) {
+    return {
+      error: "The return request could not be saved. Please try again.",
+      success: null,
+    };
+  }
+
+  revalidatePath("/orders");
+  revalidatePath(`/orders/${orderId}`);
+
+  return {
+    error: null,
+    success: "Return requested. Our team will review it within 24 hours.",
+  };
+}

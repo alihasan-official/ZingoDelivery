@@ -166,6 +166,10 @@
   image-rendering: auto;
 }
 
+.leaflet-container path.zingo-route-line {
+  filter: drop-shadow(0 0 5px rgba(249, 115, 22, 0.55));
+}
+
 .leaflet-container .leaflet-control-attribution {
   background: rgba(255, 255, 255, 0.86);
   color: #64748b;

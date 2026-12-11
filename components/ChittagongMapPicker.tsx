@@ -349,7 +349,7 @@ export default function ChittagongMapPicker({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search area, road or landmark in Chittagong"
-                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-8 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-8 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
                 aria-label="Search for a location in Chittagong"
               />
               {query.length > 0 && (
@@ -445,20 +445,20 @@ export default function ChittagongMapPicker({
               type="button"
               onClick={useCurrentLocation}
               disabled={locating}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-2 text-[11px] font-bold text-slate-700 shadow-sm backdrop-blur hover:bg-white disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/95 px-3 py-2 text-[11px] font-bold text-emerald-700 shadow-md backdrop-blur transition hover:bg-emerald-100 disabled:opacity-60"
             >
               {locating ? (
                 <Loader2 size={13} className="animate-spin" aria-hidden="true" />
               ) : (
                 <LocateFixed size={13} aria-hidden="true" />
               )}
-              {locating ? "Locating…" : "My location"}
+              {locating ? "Locating…" : "Use My GPS"}
             </button>
             {value && (
               <button
                 type="button"
                 onClick={clearPin}
-                className="rounded-xl border border-slate-200 bg-white/95 p-2 text-slate-500 shadow-sm backdrop-blur hover:bg-white hover:text-red-600"
+                className="rounded-full border border-slate-200 bg-white/95 p-2 text-slate-500 shadow-md backdrop-blur hover:bg-white hover:text-red-600"
                 aria-label="Clear pinned location"
               >
                 <X size={13} />

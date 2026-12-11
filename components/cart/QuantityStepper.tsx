@@ -15,7 +15,7 @@ export default function QuantityStepper({
   const quantity = quantityOf(product.id);
   const outOfStock = product.maxStock <= 0;
   const atCap = quantity >= product.maxStock;
-  const buttonSize = size === "sm" ? "h-7 w-7" : "h-9 w-9";
+  const buttonSize = size === "sm" ? "h-11 w-11" : "h-12 w-12";
 
   return (
     <div

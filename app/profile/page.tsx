@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import FormFeedback from "@/components/admin/FormFeedback";
+import LogoutButton from "@/components/LogoutButton";
 import ProfileForm from "@/components/profile/ProfileForm";
 import { requireUser } from "@/lib/auth/require-user";
 
@@ -79,6 +80,10 @@ export default async function ProfilePage({
             <strong className="capitalize text-slate-900">{profile.role}</strong>
           </span>
         </div>
+      </div>
+
+      <div className="mt-4">
+        <LogoutButton />
       </div>
     </main>
   );

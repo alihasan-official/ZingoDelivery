@@ -1,6 +1,6 @@
 "use client";
 
-import { XCircle } from "lucide-react";
+import { ChevronDown, XCircle } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { cancelOrder } from "@/app/orders/actions";
@@ -20,52 +20,69 @@ export default function CancelOrderForm({
   const [reason, setReason] = useState("");
 
   return (
-    <form
-      action={formAction}
-      onSubmit={(event) => {
-        if (
-          !window.confirm(
-            `Cancel order ${orderNumber}? Reserved stock will be released.`,
-          )
-        ) {
-          event.preventDefault();
-        }
-      }}
-      className="rounded-2xl border border-red-200 bg-red-50/60 p-4"
-    >
-      <input type="hidden" name="order_id" value={orderId} />
-
-      <p className="text-sm font-bold text-red-800">Cancel this order</p>
-      <p className="mt-0.5 text-xs text-red-700">
-        You can cancel while the order is still pending. This releases the
-        reserved stock immediately.
-      </p>
-
-      <div className="mt-2">
-        <label htmlFor="cancel-reason" className={adminLabel}>
-          Reason
-        </label>
-        <input
-          id="cancel-reason"
-          name="reason"
-          required
-          minLength={3}
-          maxLength={300}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          placeholder="e.g. Ordered by mistake"
-          className={adminInput}
+    <details className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-slate-900 [&::-webkit-details-marker]:hidden">
+        <span className="inline-flex items-center gap-2">
+          <XCircle size={16} className="text-red-600" aria-hidden="true" />
+          Cancel this order
+        </span>
+        <ChevronDown
+          size={16}
+          className="text-slate-400 transition group-open:rotate-180"
+          aria-hidden="true"
         />
-      </div>
+      </summary>
 
-      <FormFeedback error={state.error} />
+      <form
+        action={formAction}
+        onSubmit={(event) => {
+          if (
+            !window.confirm(
+              `Cancel order ${orderNumber}? Reserved stock will be released.`,
+            )
+          ) {
+            event.preventDefault();
+          }
+        }}
+        className="border-t border-slate-100 p-4"
+      >
+        <input type="hidden" name="order_id" value={orderId} />
 
-      <div className="mt-3 flex justify-end">
-        <SubmitButton variant="danger" pendingLabel="Cancelling…">
-          <XCircle size={15} aria-hidden="true" />
-          Cancel order
-        </SubmitButton>
-      </div>
-    </form>
+        <p className="text-xs text-slate-600">
+          You can cancel while the order is still pending. This releases the
+          reserved stock immediately.
+        </p>
+
+        <div className="mt-3">
+          <label htmlFor="cancel-reason" className={adminLabel}>
+            Reason
+          </label>
+          <input
+            id="cancel-reason"
+            name="reason"
+            required
+            minLength={3}
+            maxLength={300}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="e.g. Ordered by mistake"
+            className={adminInput}
+          />
+        </div>
+
+        <FormFeedback error={state.error} />
+
+        <div className="mt-3">
+          <SubmitButton
+            variant="danger"
+            pendingLabel="Cancelling…"
+            className="min-h-[44px] w-full rounded-xl"
+          >
+            <XCircle size={15} aria-hidden="true" />
+            Cancel order
+          </SubmitButton>
+        </div>
+      </form>
+    </details>
   );
 }
