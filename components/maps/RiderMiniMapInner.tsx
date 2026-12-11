@@ -1,6 +1,7 @@
 "use client";
 
 import L from "leaflet";
+import { LocateFixed } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import {
@@ -12,21 +13,37 @@ import {
   isValidPoint,
   type MapPoint,
 } from "@/components/map/mapConfig";
+import { haversineKm } from "@/lib/delivery/geo";
+
+const FOLLOW_THRESHOLD_KM = 0.15;
 
 export default function RiderMiniMapInner({
   rider,
   customer,
+  route,
+  routeFallback = false,
+  follow = true,
 }: {
   rider: MapPoint;
   customer: MapPoint | null;
+  route: [number, number][] | null;
+  routeFallback?: boolean;
+  follow?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const riderRef = useRef<L.Marker | null>(null);
   const customerRef = useRef<L.Marker | null>(null);
-  const lineRef = useRef<L.Polyline | null>(null);
+  const routeRef = useRef<L.Polyline | null>(null);
+  const casingRef = useRef<L.Polyline | null>(null);
   const hasFitRef = useRef(false);
+  const lastFollowRef = useRef<MapPoint | null>(null);
   const initialRiderRef = useRef(rider);
+  const dataRef = useRef({ rider, customer });
+
+  useEffect(() => {
+    dataRef.current = { rider, customer };
+  }, [rider, customer]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -47,10 +64,12 @@ export default function RiderMiniMapInner({
       mapRef.current = null;
       riderRef.current = null;
       customerRef.current = null;
-      lineRef.current = null;
+      routeRef.current = null;
+      casingRef.current = null;
     };
   }, []);
 
+  // Rider marker follows the live GPS fix and keeps itself in view.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) {
@@ -69,10 +88,28 @@ export default function RiderMiniMapInner({
 
     if (!hasFitRef.current) {
       hasFitRef.current = true;
+      lastFollowRef.current = rider;
       fitMapToPoints(map, [rider, customer].filter(isValidPoint));
+      return;
     }
-  }, [rider, customer]);
 
+    if (!follow) {
+      return;
+    }
+
+    const last = lastFollowRef.current;
+
+    if (
+      !last ||
+      haversineKm(last.lat, last.lng, rider.lat, rider.lng) >
+        FOLLOW_THRESHOLD_KM
+    ) {
+      lastFollowRef.current = rider;
+      map.panTo([rider.lat, rider.lng], { animate: true, duration: 0.6 });
+    }
+  }, [rider, customer, follow]);
+
+  // Customer drop-off pin.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) {
@@ -82,8 +119,6 @@ export default function RiderMiniMapInner({
     if (!customer) {
       customerRef.current?.remove();
       customerRef.current = null;
-      lineRef.current?.remove();
-      lineRef.current = null;
       return;
     }
 
@@ -98,36 +133,82 @@ export default function RiderMiniMapInner({
       marker.bindTooltip("Drop-off", { direction: "top", offset: [0, -38] });
       customerRef.current = marker;
     }
+  }, [customer]);
 
-    const line: [number, number][] = [
-      [rider.lat, rider.lng],
-      [customer.lat, customer.lng],
-    ];
-
-    if (lineRef.current) {
-      lineRef.current.setLatLngs(line);
-    } else {
-      lineRef.current = L.polyline(line, {
-        color: "#0d9488",
-        weight: 4,
-        opacity: 0.75,
-        dashArray: "5 7",
-        lineCap: "round",
-      }).addTo(map);
+  // OSRM road route, with the straight-line fallback when routing fails.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) {
+      return;
     }
-  }, [rider, customer]);
+
+    if (!route || route.length < 2) {
+      routeRef.current?.remove();
+      routeRef.current = null;
+      casingRef.current?.remove();
+      casingRef.current = null;
+      return;
+    }
+
+    const color = routeFallback ? "#f59e0b" : "#059669";
+    const dashArray = routeFallback ? "6 8" : undefined;
+
+    if (routeRef.current && casingRef.current) {
+      routeRef.current.setLatLngs(route);
+      casingRef.current.setLatLngs(route);
+      routeRef.current.setStyle({ color, dashArray });
+      return;
+    }
+
+    casingRef.current = L.polyline(route, {
+      color: "#ffffff",
+      weight: 8,
+      opacity: 0.9,
+      lineCap: "round",
+      lineJoin: "round",
+    }).addTo(map);
+
+    routeRef.current = L.polyline(route, {
+      color,
+      weight: 4,
+      opacity: 0.95,
+      dashArray,
+      lineCap: "round",
+      lineJoin: "round",
+    }).addTo(map);
+  }, [route, routeFallback]);
 
   return (
     <div className="relative overflow-hidden rounded-xl border border-slate-200">
       <div
         ref={containerRef}
-        className="h-40 w-full bg-slate-100"
-        aria-label="Mini map showing your live position and the drop-off point"
+        className="h-44 w-full bg-slate-100"
+        aria-label="Mini map showing your live position, road route, and the drop-off point"
       />
       <span className="pointer-events-none absolute left-2 top-2 z-[500] inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm backdrop-blur">
         <span className="zingo-live-pulse text-emerald-500" aria-hidden="true" />
         Live GPS
       </span>
+      <button
+        type="button"
+        onClick={() => {
+          const map = mapRef.current;
+          if (!map) {
+            return;
+          }
+
+          const data = dataRef.current;
+          lastFollowRef.current = data.rider;
+          fitMapToPoints(
+            map,
+            [data.rider, data.customer].filter(isValidPoint),
+          );
+        }}
+        className="absolute bottom-2 right-2 z-[500] inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/90 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm backdrop-blur transition hover:bg-white"
+      >
+        <LocateFixed size={12} aria-hidden="true" />
+        Center
+      </button>
     </div>
   );
 }

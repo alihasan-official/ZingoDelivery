@@ -9,11 +9,11 @@ import {
   Wallet,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { MapPoint } from "@/components/map/mapConfig";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
-import { haversineKm } from "@/lib/delivery/geo";
+import { useOsrmRoute, type OsrmRoute } from "@/lib/hooks/use-osrm-route";
 import { parseLiveOrderTracking } from "@/lib/orders/tracking";
 import { createClient } from "@/lib/supabase/client";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
@@ -41,24 +41,6 @@ const ACTIVE_STATUSES: OrderStatus[] = [
   "out_for_delivery",
 ];
 
-type RouteResult = {
-  geometry: [number, number][];
-  distanceKm: number;
-  etaMin: number;
-  source: "osrm" | "fallback";
-};
-
-type OsrmCoordinate = [number, number];
-
-type OsrmResponse = {
-  code?: string;
-  routes?: {
-    distance?: number;
-    duration?: number;
-    geometry?: { coordinates?: OsrmCoordinate[] };
-  }[];
-};
-
 function stageIndex(status: OrderStatus): number {
   switch (status) {
     case "pending":
@@ -73,87 +55,6 @@ function stageIndex(status: OrderStatus): number {
       return 3;
     default:
       return -1;
-  }
-}
-
-function fallbackRoute(from: MapPoint, to: MapPoint): RouteResult {
-  const distanceKm = haversineKm(from.lat, from.lng, to.lat, to.lng) * 1.35;
-
-  return {
-    geometry: [
-      [from.lat, from.lng],
-      [to.lat, to.lng],
-    ],
-    distanceKm,
-    etaMin: Math.max(1, Math.round((distanceKm / 22) * 60)),
-    source: "fallback",
-  };
-}
-
-async function fetchRoute(from: MapPoint, to: MapPoint): Promise<RouteResult> {
-  const fallback = fallbackRoute(from, to);
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 3500);
-
-  try {
-    const url =
-      `https://router.project-osrm.org/route/v1/driving/` +
-      `${from.lng},${from.lat};${to.lng},${to.lat}` +
-      "?overview=full&geometries=geojson&alternatives=false&steps=false";
-
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      return fallback;
-    }
-
-    const data = (await response.json()) as OsrmResponse;
-    const route = data.code === "Ok" ? data.routes?.[0] : undefined;
-    const coordinates = route?.geometry?.coordinates;
-
-    if (!Array.isArray(coordinates) || coordinates.length < 2) {
-      return fallback;
-    }
-
-    const geometry: [number, number][] = [];
-
-    for (const coordinate of coordinates) {
-      if (
-        Array.isArray(coordinate) &&
-        typeof coordinate[0] === "number" &&
-        typeof coordinate[1] === "number"
-      ) {
-        geometry.push([coordinate[1], coordinate[0]]);
-      }
-    }
-
-    if (geometry.length < 2) {
-      return fallback;
-    }
-
-    const distanceKm =
-      typeof route?.distance === "number" && route.distance > 0
-        ? route.distance / 1000
-        : fallback.distanceKm;
-    const etaMin =
-      typeof route?.duration === "number" && route.duration > 0
-        ? route.duration / 60
-        : fallback.etaMin;
-
-    return {
-      geometry,
-      distanceKm,
-      etaMin: Math.max(1, Math.round(etaMin)),
-      source: "osrm",
-    };
-  } catch {
-    return fallback;
-  } finally {
-    window.clearTimeout(timer);
   }
 }
 
@@ -183,7 +84,7 @@ function agoLabel(iso: string | null): string | null {
 
 function headlineFor(
   tracking: LiveOrderTracking,
-  route: RouteResult | null,
+  route: OsrmRoute | null,
   riderAssigned: boolean,
 ): { title: string; detail: string } {
   switch (tracking.status) {
@@ -255,13 +156,6 @@ export default function OrderTrackingHero({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [routeState, setRouteState] = useState<RouteResult | null>(null);
-  const routeCacheRef = useRef<{
-    from: MapPoint;
-    to: MapPoint;
-    at: number;
-    result: RouteResult;
-  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -366,56 +260,12 @@ export default function OrderTrackingHero({
       120_000;
 
   const fromPoint = riderPoint ?? hubPoint;
+  const routeState = useOsrmRoute(fromPoint, customerPoint);
   const active = tracking !== null && ACTIVE_STATUSES.includes(tracking.status);
   const currentStage = tracking ? stageIndex(tracking.status) : -1;
   const headline = tracking
     ? headlineFor(tracking, routeState, riderAssigned)
     : { title: "Connecting live tracking", detail: "Loading your delivery status…" };
-
-  useEffect(() => {
-    if (!fromPoint || !customerPoint) {
-      setRouteState(null);
-      return;
-    }
-
-    const now = Date.now();
-    const cache = routeCacheRef.current;
-
-    if (
-      cache &&
-      cache.to.lat === customerPoint.lat &&
-      cache.to.lng === customerPoint.lng &&
-      haversineKm(
-        cache.from.lat,
-        cache.from.lng,
-        fromPoint.lat,
-        fromPoint.lng,
-      ) < 0.08 &&
-      now - cache.at < 15_000
-    ) {
-      setRouteState(cache.result);
-      return;
-    }
-
-    let cancelled = false;
-    void fetchRoute(fromPoint, customerPoint).then((result) => {
-      if (cancelled) {
-        return;
-      }
-
-      routeCacheRef.current = {
-        from: fromPoint,
-        to: customerPoint,
-        at: Date.now(),
-        result,
-      };
-      setRouteState(result);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [fromPoint, customerPoint]);
 
   return (
     <div className="relative">

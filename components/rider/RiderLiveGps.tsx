@@ -2,9 +2,11 @@
 
 import {
   Bike,
+  Clock3,
   Loader2,
   MapPin,
   Navigation,
+  Route,
   Satellite,
   ShieldAlert,
 } from "lucide-react";
@@ -12,7 +14,9 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MapPoint } from "@/components/map/mapConfig";
+import { useOsrmRoute } from "@/lib/hooks/use-osrm-route";
 import { createClient } from "@/lib/supabase/client";
+import { formatNumber } from "@/lib/utils/format";
 import type { RiderActiveOrder } from "@/types/database";
 
 const RiderMiniMapInner = dynamic(
@@ -20,7 +24,7 @@ const RiderMiniMapInner = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-40 w-full animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
+      <div className="h-44 w-full animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
     ),
   },
 );
@@ -59,6 +63,7 @@ export default function RiderLiveGps({
   const fixRef = useRef<RiderFix | null>(null);
   const ordersRef = useRef<RiderActiveOrder[]>(orders);
   const pushInFlightRef = useRef(false);
+  const lastPushAtRef = useRef(0);
   const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
 
   useEffect(() => {
@@ -67,11 +72,21 @@ export default function RiderLiveGps({
 
   const pushLocation = useCallback(async () => {
     const current = fixRef.current;
-    const activeOrders = ordersRef.current;
+    const activeOrders = ordersRef.current.filter((order) =>
+      ["confirmed", "preparing", "ready_for_pickup", "out_for_delivery"].includes(
+        order.status,
+      ),
+    );
 
     if (!current || activeOrders.length === 0 || pushInFlightRef.current) {
       return;
     }
+
+    const now = Date.now();
+    if (now - lastPushAtRef.current < 4000) {
+      return;
+    }
+    lastPushAtRef.current = now;
 
     pushInFlightRef.current = true;
     setPushing(true);
@@ -167,6 +182,13 @@ export default function RiderLiveGps({
     return () => window.clearInterval(id);
   }, [orders.length, pushLocation]);
 
+  // Share the first fix immediately instead of waiting for the next tick.
+  useEffect(() => {
+    if (fix) {
+      void pushLocation();
+    }
+  }, [fix, pushLocation]);
+
   const activeOrders = useMemo(
     () => orders.filter((order) => order.status === "out_for_delivery"),
     [orders],
@@ -179,10 +201,6 @@ export default function RiderLiveGps({
     return withDropOff ?? orders[0] ?? null;
   }, [orders]);
 
-  if (orders.length === 0) {
-    return null;
-  }
-
   const customerPoint: MapPoint | null =
     mapTarget &&
     mapTarget.delivery_lat !== null &&
@@ -191,6 +209,11 @@ export default function RiderLiveGps({
       : null;
 
   const riderPoint: MapPoint | null = fix ? { lat: fix.lat, lng: fix.lng } : null;
+  const route = useOsrmRoute(riderPoint, customerPoint);
+
+  if (orders.length === 0) {
+    return null;
+  }
 
   const stateCopy: Record<GpsState, string> = {
     starting: "Starting GPS…",
@@ -264,7 +287,34 @@ export default function RiderLiveGps({
 
       {mapTarget && riderPoint && (
         <div className="mt-3">
-          <RiderMiniMapInner rider={riderPoint} customer={customerPoint} />
+          <RiderMiniMapInner
+            rider={riderPoint}
+            customer={customerPoint}
+            route={route?.geometry ?? null}
+            routeFallback={route?.source === "fallback"}
+          />
+
+          {route && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white">
+                <Clock3 size={11} aria-hidden="true" />
+                {route.etaMin} min
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                <Route size={11} aria-hidden="true" />
+                {formatNumber(route.distanceKm)} km
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ${
+                  route.source === "osrm"
+                    ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                    : "bg-amber-50 text-amber-700 ring-amber-200"
+                }`}
+              >
+                {route.source === "osrm" ? "OSRM route" : "Approx route"}
+              </span>
+            </div>
+          )}
         </div>
       )}
 

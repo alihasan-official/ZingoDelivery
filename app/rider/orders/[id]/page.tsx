@@ -16,11 +16,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
+import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
 import { requireRider } from "@/lib/auth/require-rider";
 import { isUuid } from "@/lib/forms/parse";
 import { formatBdt, formatDhakaDateTime, formatNumber } from "@/lib/utils/format";
-import type { Json, RiderPickupStop } from "@/types/database";
+import type { Json, RiderActiveOrder, RiderPickupStop } from "@/types/database";
 
 export const metadata: Metadata = { title: "Delivery · Zingo Rider" };
 
@@ -115,6 +116,34 @@ export default async function RiderOrderPage({
       ? `https://www.google.com/maps/search/?api=1&query=${order.delivery_lat},${order.delivery_lng}`
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.delivery_address)}`;
 
+  const gpsEligible =
+    order.status === "confirmed" ||
+    order.status === "preparing" ||
+    order.status === "ready_for_pickup" ||
+    order.status === "out_for_delivery";
+
+  const liveOrder: RiderActiveOrder | null = gpsEligible
+    ? {
+        id: order.id,
+        order_number: order.order_number,
+        status: order.status,
+        created_at: order.created_at,
+        total_payable: total,
+        distance_km: Number(order.distance_km),
+        delivery_address: order.delivery_address,
+        customer_name: order.customer_name,
+        customer_phone: order.customer_phone,
+        delivery_lat: order.delivery_lat,
+        delivery_lng: order.delivery_lng,
+        zone_name: zone?.name ?? "Zone",
+        pickup_stops: pickupStops,
+        items: items.map((item) => ({
+          name: item.product_name_snapshot,
+          quantity: item.quantity,
+        })),
+      }
+    : null;
+
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-6 pb-16">
       <Link
@@ -144,6 +173,12 @@ export default async function RiderOrderPage({
           <p className="text-xl font-black text-emerald-900">{formatBdt(total)}</p>
         </div>
       </div>
+
+      {liveOrder && (
+        <div className="mt-4">
+          <RiderLiveGps orders={[liveOrder]} />
+        </div>
+      )}
 
       {pickupStops.length > 0 && !delivered && !cancelled && (
         <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

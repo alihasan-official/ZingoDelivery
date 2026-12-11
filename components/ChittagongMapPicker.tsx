@@ -433,7 +433,7 @@ export default function ChittagongMapPicker({
         <div className="relative">
           <div
             ref={containerRef}
-            className="h-64 w-full overflow-hidden bg-surface-2 sm:h-72"
+            className="h-56 w-full overflow-hidden bg-surface-2 sm:h-72"
           />
 
           <div className="glass pointer-events-none absolute left-2 top-2 z-[500] rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted shadow-sm">

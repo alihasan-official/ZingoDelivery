@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   Info,
   MapPin,
   Package,
@@ -71,6 +72,7 @@ export default function CheckoutForm({
   const [point, setPoint] = useState<MapPoint | null>(null);
   const [address, setAddress] = useState(defaults.address);
   const [locating, setLocating] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const zone = zones.find((entry) => entry.id === zoneId) ?? null;
 
@@ -122,6 +124,30 @@ export default function CheckoutForm({
   const payload = JSON.stringify(
     items.map((item) => ({ product_id: item.id, quantity: item.quantity })),
   );
+
+  // Hide the fixed submit bar while the on-screen keyboard is open so it
+  // never covers the field being edited.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) {
+      return;
+    }
+
+    const update = () => {
+      const overlap =
+        window.innerHeight - viewport.height - viewport.offsetTop;
+      setKeyboardOpen(overlap > 120);
+    };
+
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
 
   useEffect(() => {
     if (state.error) {
@@ -214,6 +240,68 @@ export default function CheckoutForm({
 
       <div className="grid gap-5 lg:grid-cols-[1fr_350px]">
         <div className="space-y-4">
+          <details className="card group overflow-hidden lg:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+              <ShoppingBag
+                size={15}
+                className="shrink-0 text-brand-600 dark:text-brand-400"
+                aria-hidden="true"
+              />
+              <span className="text-sm font-bold text-content">
+                Review order
+              </span>
+              <span className="ml-auto text-sm font-black text-content">
+                {formatBdt(subtotal)}
+              </span>
+              <ChevronDown
+                size={16}
+                className="shrink-0 text-subtle transition group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="border-t border-line px-4 py-3">
+              <ul className="space-y-2">
+                {items.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="min-w-0 truncate text-muted">
+                      {item.quantity} × {item.name}
+                    </span>
+                    <span className="shrink-0 font-bold text-content">
+                      {formatBdt(item.price * item.quantity)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <dl className="mt-3 space-y-1.5 border-t border-line pt-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted">Subtotal</dt>
+                  <dd className="font-semibold text-content">
+                    {formatBdt(subtotal)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted">Delivery</dt>
+                  <dd className="font-semibold text-content">
+                    {freeDelivery
+                      ? "Free"
+                      : deliveryFrom !== null
+                        ? `${formatBdt(deliveryFrom)}+`
+                        : "—"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="font-bold text-content">Pay on delivery</dt>
+                  <dd className="font-black text-content">
+                    {totalFrom !== null ? `${formatBdt(totalFrom)}+` : "—"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </details>
+
           <section className="card overflow-hidden">
             <StepHeader step={1} title="Recipient" icon={UserRound} />
             <div className="p-4 sm:p-6">
@@ -535,7 +623,11 @@ export default function CheckoutForm({
         </aside>
       </div>
 
-      <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-3 pt-2.5 backdrop-blur-xl lg:hidden">
+      <div
+        className={`safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-3 pt-2.5 backdrop-blur-xl lg:hidden ${
+          keyboardOpen ? "hidden" : ""
+        }`}
+      >
         <div className="mx-auto flex max-w-6xl items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-subtle">
@@ -544,11 +636,15 @@ export default function CheckoutForm({
             <p className="truncate text-lg font-black leading-tight text-content">
               {totalFrom !== null ? `${formatBdt(totalFrom)}+` : "Choose a zone"}
             </p>
-            {belowMinimum && (
+            {belowMinimum ? (
               <p className="truncate text-[10px] font-semibold text-amber-700 dark:text-amber-400">
                 Add {formatBdt(shortfall)} to meet the minimum
               </p>
-            )}
+            ) : state.error ? (
+              <p className="truncate text-[10px] font-semibold text-red-600 dark:text-red-400">
+                {state.error}
+              </p>
+            ) : null}
           </div>
           <SubmitButton
             pendingLabel="Placing…"
