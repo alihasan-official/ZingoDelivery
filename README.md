@@ -48,6 +48,8 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
    rider pickup transition, COD deposit reconciliation
 4. `supabase/migrations/004_product_status_visibility.sql` — sold-out products
    stay visible on the storefront and status follows live stock
+5. `supabase/migrations/005_rider_dispatch_pool.sql` — rider auto-dispatch pool
+   (`get_available_rider_orders`, `get_rider_my_orders`, `claim_order_by_rider`)
 
 After registering your account, promote it to admin:
 

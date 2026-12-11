@@ -5,7 +5,11 @@ import { revalidatePath } from "next/cache";
 import { requireRider } from "@/lib/auth/require-rider";
 import { isUuid, readDecimal, readString } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
-import type { Json } from "@/types/database";
+import type {
+  Json,
+  RiderMyOrdersPayload,
+  RiderPoolOrder,
+} from "@/types/database";
 
 function readStatus(result: Json): string | null {
   if (typeof result !== "object" || result === null || Array.isArray(result)) {
@@ -72,6 +76,38 @@ function deliveryErrorMessage(message: string | undefined): string {
     : "The delivery could not be confirmed. Please try again.";
 }
 
+function claimErrorMessage(message: string | undefined): string {
+  if (!message) {
+    return "Could not claim this order. Please try again.";
+  }
+
+  if (/already claimed/i.test(message)) {
+    return "Another rider claimed this order first. Refreshing the pool.";
+  }
+
+  if (/2 active orders/i.test(message)) {
+    return "You already have 2 active orders. Complete one before claiming another.";
+  }
+
+  if (/cash limit reached|exceed the .*cash limit/i.test(message)) {
+    return "Cash limit reached (৳5,000). Deposit cash with admin before claiming more orders.";
+  }
+
+  if (/no longer available/i.test(message)) {
+    return "This order is no longer available. Refresh the pool.";
+  }
+
+  if (/active rider profile/i.test(message)) {
+    return "Your rider account is suspended. Contact the admin team.";
+  }
+
+  if (/authentication required/i.test(message)) {
+    return "Your session expired. Log in again.";
+  }
+
+  return message.length <= 180 ? message : "Could not claim this order. Please try again.";
+}
+
 function revalidateOrder(orderId: string) {
   revalidatePath("/rider");
   revalidatePath(`/rider/orders/${orderId}`);
@@ -79,6 +115,270 @@ function revalidateOrder(orderId: string) {
   revalidatePath(`/admin/orders/${orderId}`);
   revalidatePath("/admin/cod");
   revalidatePath("/admin");
+}
+
+function isObject(value: Json): value is { [key: string]: Json | undefined } {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function asNumber(value: Json | undefined): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function asNullableNumber(value: Json | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function asString(value: Json | undefined): string {
+  return typeof value === "string" ? value : "";
+}
+
+function asNullableString(value: Json | undefined): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function parsePickupItems(value: Json | undefined): { name: string; quantity: number }[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const items: { name: string; quantity: number }[] = [];
+
+  for (const entry of value) {
+    if (!isObject(entry)) {
+      continue;
+    }
+
+    items.push({
+      name: asString(entry.name),
+      quantity: asNumber(entry.quantity),
+    });
+  }
+
+  return items;
+}
+
+function parseStops(
+  value: Json | undefined,
+): RiderPoolOrder["pickup_stops"] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const stops: RiderPoolOrder["pickup_stops"] = [];
+
+  for (const entry of value) {
+    if (!isObject(entry)) {
+      continue;
+    }
+
+    const kind = entry.kind === "hub" ? "hub" : "supplier";
+    stops.push({
+      kind,
+      label: asString(entry.label),
+      area: asNullableString(entry.area),
+      phone: asNullableString(entry.phone),
+      items: parsePickupItems(entry.items),
+    });
+  }
+
+  return stops;
+}
+
+function parsePoolOrder(value: Json): RiderPoolOrder | null {
+  if (!isObject(value)) {
+    return null;
+  }
+
+  const id = asString(value.id);
+  const orderNumber = asString(value.order_number);
+
+  if (!isUuid(id) || !orderNumber) {
+    return null;
+  }
+
+  const status = asString(value.status);
+
+  if (
+    status !== "confirmed" &&
+    status !== "preparing" &&
+    status !== "ready_for_pickup"
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    order_number: orderNumber,
+    status,
+    created_at: asString(value.created_at),
+    total_payable: asNumber(value.total_payable),
+    distance_km: asNumber(value.distance_km),
+    delivery_address: asString(value.delivery_address),
+    customer_name: asString(value.customer_name),
+    customer_phone: asString(value.customer_phone),
+    delivery_lat: asNullableNumber(value.delivery_lat),
+    delivery_lng: asNullableNumber(value.delivery_lng),
+    zone_name: asString(value.zone_name) || "Zone",
+    item_count: asNumber(value.item_count),
+    pickup_stops: parseStops(value.pickup_stops),
+    items: parsePickupItems(value.items),
+  };
+}
+
+function parsePoolOrders(value: Json): RiderPoolOrder[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const orders: RiderPoolOrder[] = [];
+
+  for (const entry of value) {
+    const parsed = parsePoolOrder(entry);
+    if (parsed) {
+      orders.push(parsed);
+    }
+  }
+
+  return orders;
+}
+
+function parseActiveOrder(value: Json): RiderMyOrdersPayload["active"][number] | null {
+  if (!isObject(value)) {
+    return null;
+  }
+
+  const id = asString(value.id);
+  const orderNumber = asString(value.order_number);
+  const status = asString(value.status);
+
+  if (!isUuid(id) || !orderNumber) {
+    return null;
+  }
+
+  if (
+    status !== "confirmed" &&
+    status !== "preparing" &&
+    status !== "ready_for_pickup" &&
+    status !== "out_for_delivery"
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    order_number: orderNumber,
+    status,
+    created_at: asString(value.created_at),
+    total_payable: asNumber(value.total_payable),
+    distance_km: asNumber(value.distance_km),
+    delivery_address: asString(value.delivery_address),
+    customer_name: asString(value.customer_name),
+    customer_phone: asString(value.customer_phone),
+    delivery_lat: asNullableNumber(value.delivery_lat),
+    delivery_lng: asNullableNumber(value.delivery_lng),
+    zone_name: asString(value.zone_name) || "Zone",
+    pickup_stops: parseStops(value.pickup_stops),
+    items: parsePickupItems(value.items),
+  };
+}
+
+function parseDeliveredOrder(
+  value: Json,
+): RiderMyOrdersPayload["delivered_today"][number] | null {
+  if (!isObject(value)) {
+    return null;
+  }
+
+  const id = asString(value.id);
+  const orderNumber = asString(value.order_number);
+
+  if (!isUuid(id) || !orderNumber) {
+    return null;
+  }
+
+  return {
+    id,
+    order_number: orderNumber,
+    status: "delivered",
+    created_at: asString(value.created_at),
+    delivered_at: asNullableString(value.delivered_at),
+    total_payable: asNumber(value.total_payable),
+    customer_name: asString(value.customer_name),
+    zone_name: asString(value.zone_name) || "Zone",
+  };
+}
+
+function parseMyOrders(value: Json): RiderMyOrdersPayload {
+  if (!isObject(value)) {
+    return {
+      active: [],
+      delivered_today: [],
+      cash: { pending_total: 0, pending_count: 0, limit: 5000 },
+    };
+  }
+
+  const activeRaw = Array.isArray(value.active) ? value.active : [];
+  const deliveredRaw = Array.isArray(value.delivered_today)
+    ? value.delivered_today
+    : [];
+  const cashRaw = isObject(value.cash as Json) ? (value.cash as { [key: string]: Json | undefined }) : {};
+
+  const active: RiderMyOrdersPayload["active"] = [];
+  for (const entry of activeRaw) {
+    const parsed = parseActiveOrder(entry);
+    if (parsed) {
+      active.push(parsed);
+    }
+  }
+
+  const delivered: RiderMyOrdersPayload["delivered_today"] = [];
+  for (const entry of deliveredRaw) {
+    const parsed = parseDeliveredOrder(entry);
+    if (parsed) {
+      delivered.push(parsed);
+    }
+  }
+
+  return {
+    active,
+    delivered_today: delivered,
+    cash: {
+      pending_total: asNumber(cashRaw.pending_total),
+      pending_count: asNumber(cashRaw.pending_count),
+      limit: asNumber(cashRaw.limit) || 5000,
+    },
+  };
+}
+
+export async function loadRiderDispatch(): Promise<{
+  pool: RiderPoolOrder[];
+  mine: RiderMyOrdersPayload;
+  error: string | null;
+}> {
+  const { supabase } = await requireRider();
+
+  const [poolResult, mineResult] = await Promise.all([
+    supabase.rpc("get_available_rider_orders"),
+    supabase.rpc("get_rider_my_orders"),
+  ]);
+
+  const error =
+    poolResult.error?.message ?? mineResult.error?.message ?? null;
+
+  return {
+    pool: poolResult.data ? parsePoolOrders(poolResult.data) : [],
+    mine: mineResult.data
+      ? parseMyOrders(mineResult.data)
+      : {
+          active: [],
+          delivered_today: [],
+          cash: { pending_total: 0, pending_count: 0, limit: 5000 },
+        },
+    error: error
+      ? "Some rider data could not be loaded. Pull to refresh."
+      : null,
+  };
 }
 
 export async function markPickedUp(
@@ -111,6 +411,40 @@ export async function markPickedUp(
   return {
     error: null,
     success: "Pickup confirmed. Head to the customer with the order.",
+  };
+}
+
+export async function claimOrder(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase } = await requireRider();
+  const orderId = readString(formData, "order_id");
+
+  if (!isUuid(orderId)) {
+    return { error: "Invalid order.", success: null };
+  }
+
+  const { data, error } = await supabase.rpc("claim_order_by_rider", {
+    p_order_id: orderId,
+  });
+
+  if (error) {
+    return { error: claimErrorMessage(error.message), success: null };
+  }
+
+  const status = readStatus(data);
+  if (!status) {
+    return {
+      error: "The claim did not complete. Refresh and try again.",
+      success: null,
+    };
+  }
+
+  revalidateOrder(orderId);
+  return {
+    error: null,
+    success: "Order claimed. Check pickup stops and start the delivery.",
   };
 }
 

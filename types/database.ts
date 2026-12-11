@@ -377,6 +377,77 @@ export type AdminUserRow = {
   is_active: boolean;
 };
 
+export type RiderPickupItem = {
+  name: string;
+  quantity: number;
+};
+
+export type RiderPickupStop = {
+  kind: "hub" | "supplier";
+  label: string;
+  area: string | null;
+  phone: string | null;
+  items: RiderPickupItem[];
+};
+
+export type RiderPoolOrder = {
+  id: string;
+  order_number: string;
+  status: OrderStatus;
+  created_at: string;
+  total_payable: number;
+  distance_km: number;
+  delivery_address: string;
+  customer_name: string;
+  customer_phone: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  zone_name: string;
+  item_count: number;
+  pickup_stops: RiderPickupStop[];
+  items: RiderPickupItem[];
+};
+
+export type RiderActiveOrder = {
+  id: string;
+  order_number: string;
+  status: OrderStatus;
+  created_at: string;
+  total_payable: number;
+  distance_km: number;
+  delivery_address: string;
+  customer_name: string;
+  customer_phone: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  zone_name: string;
+  pickup_stops: RiderPickupStop[];
+  items: RiderPickupItem[];
+};
+
+export type RiderDeliveredOrder = {
+  id: string;
+  order_number: string;
+  status: "delivered";
+  created_at: string;
+  delivered_at: string | null;
+  total_payable: number;
+  customer_name: string;
+  zone_name: string;
+};
+
+export type RiderCashSummary = {
+  pending_total: number;
+  pending_count: number;
+  limit: number;
+};
+
+export type RiderMyOrdersPayload = {
+  active: RiderActiveOrder[];
+  delivered_today: RiderDeliveredOrder[];
+  cash: RiderCashSummary;
+};
+
 export type PlaceCodOrderArgs = {
   p_customer_name: string;
   p_customer_phone: string;
@@ -500,6 +571,20 @@ export type Database = {
         Args: {
           p_ledger_id: string;
           p_deposited_amount?: number | null;
+        };
+        Returns: Json;
+      };
+      get_available_rider_orders: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      get_rider_my_orders: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      claim_order_by_rider: {
+        Args: {
+          p_order_id: string;
         };
         Returns: Json;
       };
