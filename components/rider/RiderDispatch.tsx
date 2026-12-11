@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { claimOrder, loadRiderDispatch } from "@/app/rider/actions";
+import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
@@ -534,6 +535,10 @@ export default function RiderDispatch({
       <p className="mt-2 text-[11px] text-slate-500">
         Auto-refreshes every 10 seconds{lastUpdated ? ` · Updated ${lastUpdated.toLocaleTimeString()}` : ""}.
       </p>
+
+      <div className="mt-3">
+        <RiderLiveGps orders={mine.active} />
+      </div>
 
       {tab === "pool" && (
         <section className="mt-4 space-y-3">

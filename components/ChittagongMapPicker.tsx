@@ -1,0 +1,487 @@
+"use client";
+
+import L from "leaflet";
+import {
+  Loader2,
+  LocateFixed,
+  MapPin,
+  Search,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import {
+  CHITTAGONG_AREAS,
+  CHITTAGONG_CENTER,
+  CHITTAGONG_SEARCH_VIEWBOX,
+  addChittagongBaseLayer,
+  createCustomerPinIcon,
+  createHubPinIcon,
+  createMap,
+  type MapPoint,
+} from "@/components/map/mapConfig";
+
+export type { MapPoint };
+
+type NominatimResult = {
+  display_name: string;
+  lat: string;
+  lon: string;
+};
+
+function parseResults(value: unknown): NominatimResult[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const results: NominatimResult[] = [];
+
+  for (const entry of value) {
+    if (typeof entry !== "object" || entry === null) {
+      continue;
+    }
+
+    const record = entry as Record<string, unknown>;
+    const displayName = record.display_name;
+    const lat = record.lat;
+    const lon = record.lon;
+
+    if (
+      typeof displayName !== "string" ||
+      typeof lat !== "string" ||
+      typeof lon !== "string"
+    ) {
+      continue;
+    }
+
+    const parsedLat = Number(lat);
+    const parsedLng = Number(lon);
+
+    if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+      continue;
+    }
+
+    results.push({
+      display_name: displayName,
+      lat,
+      lon,
+    });
+  }
+
+  return results;
+}
+
+export default function ChittagongMapPicker({
+  hub,
+  value,
+  onChange,
+  onAddressSelect,
+  onLocatingChange,
+}: {
+  hub: MapPoint;
+  value: MapPoint | null;
+  onChange: (point: MapPoint | null) => void;
+  onAddressSelect?: (label: string) => void;
+  onLocatingChange?: (locating: boolean) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const pinRef = useRef<L.Marker | null>(null);
+  const hubMarkerRef = useRef<L.Marker | null>(null);
+  const onChangeRef = useRef(onChange);
+  const onAddressRef = useRef(onAddressSelect);
+  const onLocatingRef = useRef(onLocatingChange);
+  const valueRef = useRef(value);
+  const hubRef = useRef(hub);
+  const searchAbortRef = useRef<AbortController | null>(null);
+
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<NominatimResult[]>([]);
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    onAddressRef.current = onAddressSelect;
+    onLocatingRef.current = onLocatingChange;
+    valueRef.current = value;
+    hubRef.current = hub;
+  }, [onChange, onAddressSelect, onLocatingChange, value, hub]);
+
+  const setLocatingState = useCallback((next: boolean) => {
+    setLocating(next);
+    onLocatingRef.current?.(next);
+  }, []);
+
+  const commitPoint = useCallback((point: MapPoint, pan: boolean) => {
+    onChangeRef.current(point);
+
+    const map = mapRef.current;
+    if (!map) {
+      return;
+    }
+
+    if (pan && !map.getBounds().pad(-0.08).contains([point.lat, point.lng])) {
+      map.setView([point.lat, point.lng], Math.max(map.getZoom(), 14), {
+        animate: true,
+      });
+    }
+  }, []);
+
+  // Create the map once.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || mapRef.current) {
+      return;
+    }
+
+    const initial = valueRef.current ?? hubRef.current ?? CHITTAGONG_CENTER;
+    const map = createMap(container, initial);
+    addChittagongBaseLayer(map);
+
+    const hubMarker = L.marker([hubRef.current.lat, hubRef.current.lng], {
+      icon: createHubPinIcon(),
+      keyboard: false,
+      zIndexOffset: -100,
+    }).addTo(map);
+    hubMarker.bindTooltip("Zingo hub", { direction: "top", offset: [0, -14] });
+    hubMarkerRef.current = hubMarker;
+
+    map.on("click", (event: L.LeafletMouseEvent) => {
+      commitPoint({ lat: event.latlng.lat, lng: event.latlng.lng }, false);
+    });
+
+    mapRef.current = map;
+    const timer = window.setTimeout(() => map.invalidateSize(), 140);
+
+    return () => {
+      window.clearTimeout(timer);
+      map.remove();
+      mapRef.current = null;
+      pinRef.current = null;
+      hubMarkerRef.current = null;
+    };
+  }, [commitPoint]);
+
+  // Keep the draggable customer pin in sync with the selected value.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) {
+      return;
+    }
+
+    if (!value) {
+      pinRef.current?.remove();
+      pinRef.current = null;
+      return;
+    }
+
+    if (pinRef.current) {
+      pinRef.current.setLatLng([value.lat, value.lng]);
+      if (!map.getBounds().pad(-0.08).contains([value.lat, value.lng])) {
+        map.setView([value.lat, value.lng], Math.max(map.getZoom(), 14), {
+          animate: true,
+        });
+      }
+      return;
+    }
+
+    const marker = L.marker([value.lat, value.lng], {
+      draggable: true,
+      icon: createCustomerPinIcon(),
+      keyboard: false,
+      zIndexOffset: 500,
+    }).addTo(map);
+
+    marker.on("dragend", () => {
+      const position = marker.getLatLng();
+      onChangeRef.current({ lat: position.lat, lng: position.lng });
+    });
+
+    pinRef.current = marker;
+  }, [value]);
+
+  // Keep the hub marker aligned with the selected delivery zone.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) {
+      return;
+    }
+
+    if (hubMarkerRef.current) {
+      hubMarkerRef.current.setLatLng([hub.lat, hub.lng]);
+    }
+  }, [hub]);
+
+  async function runSearch() {
+    const trimmed = query.trim();
+
+    if (trimmed.length < 2) {
+      setSearchError("Type at least 2 characters to search Chittagong.");
+      setResults([]);
+      setResultsOpen(false);
+      return;
+    }
+
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+
+    setSearching(true);
+    setSearchError(null);
+
+    try {
+      const url = new URL("https://nominatim.openstreetmap.org/search");
+      url.searchParams.set("format", "jsonv2");
+      url.searchParams.set("q", trimmed);
+      url.searchParams.set("viewbox", CHITTAGONG_SEARCH_VIEWBOX);
+      url.searchParams.set("bounded", "1");
+      url.searchParams.set("countrycodes", "bd");
+      url.searchParams.set("limit", "6");
+      url.searchParams.set("addressdetails", "1");
+      url.searchParams.set("accept-language", "en");
+
+      const response = await fetch(url.toString(), {
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+
+      if (!response.ok) {
+        throw new Error("Search unavailable");
+      }
+
+      const parsed = parseResults(await response.json());
+      setResults(parsed);
+      setResultsOpen(true);
+
+      if (parsed.length === 0) {
+        setSearchError("No place found inside Chittagong. Try a nearby landmark.");
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+
+      setSearchError("Search is unavailable right now. Pin the map instead.");
+      setResults([]);
+      setResultsOpen(false);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function chooseResult(result: NominatimResult) {
+    const point = { lat: Number(result.lat), lng: Number(result.lon) };
+
+    if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) {
+      return;
+    }
+
+    commitPoint(point, true);
+    setQuery(result.display_name);
+    setResults([]);
+    setResultsOpen(false);
+    setSearchError(null);
+    onAddressRef.current?.(result.display_name.slice(0, 480));
+  }
+
+  function chooseArea(point: MapPoint) {
+    commitPoint(point, true);
+    setGeoError(null);
+  }
+
+  function useCurrentLocation() {
+    setGeoError(null);
+
+    if (!navigator.geolocation) {
+      setGeoError("This browser cannot read your location. Pin the map instead.");
+      return;
+    }
+
+    setLocatingState(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        commitPoint(
+          {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          },
+          true,
+        );
+        setLocatingState(false);
+      },
+      () => {
+        setGeoError(
+          "Location permission was denied. Pin your address on the map instead.",
+        );
+        setLocatingState(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  }
+
+  const clearPin = () => {
+    onChangeRef.current(null);
+    setGeoError(null);
+  };
+
+  return (
+    <div className="relative">
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="relative rounded-t-2xl border-b border-slate-100 p-2.5">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runSearch();
+            }}
+            className="flex items-center gap-1.5"
+          >
+            <div className="relative min-w-0 flex-1">
+              <Search
+                size={15}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search area, road or landmark in Chittagong"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-8 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                aria-label="Search for a location in Chittagong"
+              />
+              {query.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setResults([]);
+                    setResultsOpen(false);
+                    setSearchError(null);
+                  }}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  aria-label="Clear search"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={searching}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {searching ? (
+                <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Search size={14} aria-hidden="true" />
+              )}
+              Search
+            </button>
+          </form>
+
+          {resultsOpen && results.length > 0 && (
+            <div className="absolute inset-x-2 top-full z-[1200] mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+              <ul className="max-h-56 divide-y divide-slate-100 overflow-auto">
+                {results.map((result, index) => (
+                  <li key={`${result.lat}-${result.lon}-${index}`}>
+                    <button
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => chooseResult(result)}
+                      className="flex w-full items-start gap-2 px-3 py-2.5 text-left text-xs text-slate-700 hover:bg-brand-50"
+                    >
+                      <MapPin
+                        size={14}
+                        className="mt-0.5 shrink-0 text-brand-600"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0">
+                        <span className="line-clamp-2 font-semibold text-slate-900">
+                          {result.display_name}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {searchError && (
+            <p className="mt-2 text-[11px] font-medium text-amber-700">
+              {searchError}
+            </p>
+          )}
+
+          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {CHITTAGONG_AREAS.map((area) => (
+              <button
+                key={area.name}
+                type="button"
+                onClick={() => chooseArea(area)}
+                className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+              >
+                {area.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="relative">
+          <div
+            ref={containerRef}
+            className="h-64 w-full overflow-hidden rounded-b-2xl bg-slate-100 sm:h-72"
+          />
+
+          <div className="absolute left-2 top-2 z-[500] rounded-lg border border-white/70 bg-white/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-600 shadow-sm backdrop-blur">
+            Chittagong City
+          </div>
+
+          <div className="absolute right-2 top-2 z-[500] flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={useCurrentLocation}
+              disabled={locating}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-2 text-[11px] font-bold text-slate-700 shadow-sm backdrop-blur hover:bg-white disabled:opacity-60"
+            >
+              {locating ? (
+                <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <LocateFixed size={13} aria-hidden="true" />
+              )}
+              {locating ? "Locating…" : "My location"}
+            </button>
+            {value && (
+              <button
+                type="button"
+                onClick={clearPin}
+                className="rounded-xl border border-slate-200 bg-white/95 p-2 text-slate-500 shadow-sm backdrop-blur hover:bg-white hover:text-red-600"
+                aria-label="Clear pinned location"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 z-[500] rounded-xl border border-white/60 bg-white/90 px-3 py-1.5 text-[10px] font-medium text-slate-600 shadow-sm backdrop-blur">
+            Tap the map or drag the orange pin to set your exact delivery point.
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-3 py-2">
+          <p className="text-[11px] text-slate-500">
+            {value
+              ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`
+              : "No pin yet — search an area or tap the map."}
+          </p>
+          {geoError && (
+            <p className="text-[11px] font-medium text-amber-700">{geoError}</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

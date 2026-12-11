@@ -209,6 +209,9 @@ export type OrderRow = {
   status: OrderStatus;
   payment_status: PaymentStatus;
   rider_id: string | null;
+  rider_lat: number | null;
+  rider_lng: number | null;
+  rider_location_updated_at: string | null;
   rider_cost: number;
   packaging_cost: number;
   admin_notes: string | null;
@@ -235,6 +238,9 @@ export type OrderInsert = {
   status?: OrderStatus;
   payment_status?: PaymentStatus;
   rider_id?: string | null;
+  rider_lat?: number | null;
+  rider_lng?: number | null;
+  rider_location_updated_at?: string | null;
   rider_cost?: number;
   packaging_cost?: number;
   admin_notes?: string | null;
@@ -448,6 +454,28 @@ export type RiderMyOrdersPayload = {
   cash: RiderCashSummary;
 };
 
+export type LiveOrderTracking = {
+  id: string;
+  order_number: string;
+  status: OrderStatus;
+  payment_status: PaymentStatus;
+  total_payable: number;
+  customer_name: string;
+  delivery_address: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  zone_name: string | null;
+  hub_lat: number;
+  hub_lng: number;
+  rider_name: string | null;
+  rider_phone: string | null;
+  rider_lat: number | null;
+  rider_lng: number | null;
+  rider_location_updated_at: string | null;
+  created_at: string;
+  delivered_at: string | null;
+};
+
 export type PlaceCodOrderArgs = {
   p_customer_name: string;
   p_customer_phone: string;
@@ -585,6 +613,21 @@ export type Database = {
       claim_order_by_rider: {
         Args: {
           p_order_id: string;
+        };
+        Returns: Json;
+      };
+      update_rider_location: {
+        Args: {
+          p_order_id: string;
+          p_lat: number;
+          p_lng: number;
+        };
+        Returns: Json;
+      };
+      get_live_order_tracking: {
+        Args: {
+          p_phone: string;
+          p_order_number: string;
         };
         Returns: Json;
       };

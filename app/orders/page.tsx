@@ -2,11 +2,21 @@ import { ArrowRight, Package, ShoppingBag } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import LiveTrackingMap from "@/components/LiveTrackingMap";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
 import { requireUser } from "@/lib/auth/require-user";
 import { formatBdt, formatDhakaDateTime } from "@/lib/utils/format";
+import type { OrderStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "My orders · ZingoDelivery" };
+
+const ACTIVE_STATUSES: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "preparing",
+  "ready_for_pickup",
+  "out_for_delivery",
+];
 
 export default async function OrdersPage() {
   const { supabase, user } = await requireUser();
@@ -14,7 +24,7 @@ export default async function OrdersPage() {
   const { data: orders, error } = await supabase
     .from("orders")
     .select(
-      "id, order_number, status, payment_status, total_payable, delivery_address, created_at, delivered_at",
+      "id, order_number, status, payment_status, total_payable, delivery_address, customer_phone, created_at, delivered_at",
     )
     .eq("customer_id", user.id)
     .order("created_at", { ascending: false })
@@ -87,44 +97,55 @@ export default async function OrdersPage() {
 
             return (
               <li key={order.id}>
-                <Link
-                  href={`/orders/${order.id}`}
-                  className="group block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-black tracking-tight text-slate-900">
-                          {order.order_number}
-                        </span>
-                        <OrderStatusPill status={order.status} />
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  <Link
+                    href={`/orders/${order.id}`}
+                    className="group block p-4 transition hover:bg-slate-50"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-black tracking-tight text-slate-900">
+                            {order.order_number}
+                          </span>
+                          <OrderStatusPill status={order.status} />
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {formatDhakaDateTime(order.created_at)} · {itemCount}{" "}
+                          item{itemCount === 1 ? "" : "s"}
+                        </p>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {formatDhakaDateTime(order.created_at)} · {itemCount}{" "}
-                        item{itemCount === 1 ? "" : "s"}
+
+                      <p className="text-base font-black text-slate-900">
+                        {formatBdt(Number(order.total_payable))}
                       </p>
                     </div>
 
-                    <p className="text-base font-black text-slate-900">
-                      {formatBdt(Number(order.total_payable))}
-                    </p>
-                  </div>
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                      <p className="line-clamp-1 min-w-0 text-xs text-slate-500">
+                        <Package
+                          size={12}
+                          className="mr-1 inline align-[-1px]"
+                          aria-hidden="true"
+                        />
+                        {order.delivery_address}
+                      </p>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-700 group-hover:text-brand-800">
+                        Details
+                        <ArrowRight size={13} aria-hidden="true" />
+                      </span>
+                    </div>
+                  </Link>
 
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                    <p className="line-clamp-1 min-w-0 text-xs text-slate-500">
-                      <Package
-                        size={12}
-                        className="mr-1 inline align-[-1px]"
-                        aria-hidden="true"
+                  {ACTIVE_STATUSES.includes(order.status) && (
+                    <div className="border-t border-slate-100 bg-slate-50/60 p-3 sm:p-4">
+                      <LiveTrackingMap
+                        orderNumber={order.order_number}
+                        customerPhone={order.customer_phone}
                       />
-                      {order.delivery_address}
-                    </p>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-700 group-hover:text-brand-800">
-                      Details
-                      <ArrowRight size={13} aria-hidden="true" />
-                    </span>
-                  </div>
-                </Link>
+                    </div>
+                  )}
+                </div>
               </li>
             );
           })}

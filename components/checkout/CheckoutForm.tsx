@@ -3,8 +3,6 @@
 import {
   ArrowLeft,
   Info,
-  Loader2,
-  LocateFixed,
   MapPin,
   ShieldCheck,
   ShoppingBag,
@@ -14,8 +12,8 @@ import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 
 import { placeOrder } from "@/app/checkout/actions";
+import type { MapPoint } from "@/components/map/mapConfig";
 import DeliveryMap from "@/components/maps/DeliveryMap";
-import type { MapPoint } from "@/components/maps/LeafletPicker";
 import SubmitButton from "@/components/admin/SubmitButton";
 import { useCart } from "@/context/CartContext";
 import { haversineKm } from "@/lib/delivery/geo";
@@ -45,8 +43,8 @@ export default function CheckoutForm({
 
   const [zoneId, setZoneId] = useState(initialZone?.id ?? "");
   const [point, setPoint] = useState<MapPoint | null>(null);
+  const [address, setAddress] = useState(defaults.address);
   const [locating, setLocating] = useState(false);
-  const [geoError, setGeoError] = useState<string | null>(null);
 
   const zone = zones.find((entry) => entry.id === zoneId) ?? null;
 
@@ -86,33 +84,6 @@ export default function CheckoutForm({
   const payload = JSON.stringify(
     items.map((item) => ({ product_id: item.id, quantity: item.quantity })),
   );
-
-  function useCurrentLocation() {
-    setGeoError(null);
-
-    if (!navigator.geolocation) {
-      setGeoError("This browser cannot read your location. Pin it on the map.");
-      return;
-    }
-
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setPoint({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
-        setLocating(false);
-      },
-      () => {
-        setGeoError(
-          "Location permission was denied. Pin your address on the map instead.",
-        );
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-    );
-  }
 
   if (!isReady) {
     return (
@@ -306,7 +277,8 @@ export default function CheckoutForm({
                 rows={3}
                 minLength={5}
                 maxLength={500}
-                defaultValue={defaults.address}
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
                 autoComplete="street-address"
                 placeholder="House, road, landmark, area…"
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
@@ -321,54 +293,20 @@ export default function CheckoutForm({
                     (optional, improves distance)
                   </span>
                 </p>
-                <div className="flex items-center gap-2">
-                  {point && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPoint(null);
-                        setGeoError(null);
-                      }}
-                      className="text-xs font-semibold text-slate-500 hover:text-red-600"
-                    >
-                      Clear pin
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={useCurrentLocation}
-                    disabled={locating}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    {locating ? (
-                      <Loader2
-                        size={13}
-                        className="animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <LocateFixed size={13} aria-hidden="true" />
-                    )}
-                    Use my location
-                  </button>
-                </div>
+                {point && straightKm !== null && (
+                  <p className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
+                    ~{formatNumber(straightKm)} km straight-line
+                  </p>
+                )}
               </div>
 
-              <DeliveryMap hub={hub} value={point} onChange={setPoint} />
-
-              {point && (
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Pinned at {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
-                  {straightKm !== null &&
-                    ` · ~${formatNumber(straightKm)} km straight-line`}
-                </p>
-              )}
-
-              {geoError && (
-                <p className="mt-1 text-xs font-medium text-amber-700">
-                  {geoError}
-                </p>
-              )}
+              <DeliveryMap
+                hub={hub}
+                value={point}
+                onChange={setPoint}
+                onAddressSelect={(label) => setAddress(label)}
+                onLocatingChange={setLocating}
+              />
             </div>
           </section>
 
