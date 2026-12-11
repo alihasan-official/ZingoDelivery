@@ -76,6 +76,9 @@ export function parseLiveOrderTracking(
     return null;
   }
 
+  const riderName = asString(value.rider_name);
+  const riderPhone = asString(value.rider_phone);
+
   return {
     id,
     order_number: orderNumber,
@@ -89,8 +92,13 @@ export function parseLiveOrderTracking(
     zone_name: asString(value.zone_name),
     hub_lat: hubLat,
     hub_lng: hubLng,
-    rider_name: asString(value.rider_name),
-    rider_phone: asString(value.rider_phone),
+    // Older live-tracking functions omit rider_assigned; derive it from the
+    // assigned rider's profile details so tracking still works before the
+    // migration is re-applied.
+    rider_assigned:
+      value.rider_assigned === true || riderName !== null || riderPhone !== null,
+    rider_name: riderName,
+    rider_phone: riderPhone,
     rider_lat: asNumber(value.rider_lat),
     rider_lng: asNumber(value.rider_lng),
     rider_location_updated_at: asString(value.rider_location_updated_at),

@@ -12,13 +12,16 @@ import {
   ShieldAlert,
   Store,
   Truck,
+  X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { claimOrder, loadRiderDispatch } from "@/app/rider/actions";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
+import { createClient } from "@/lib/supabase/client";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type {
   RiderActiveOrder,
@@ -151,7 +154,7 @@ function ClaimButton({
   onError,
 }: {
   orderId: string;
-  onClaimed: (message: string) => void;
+  onClaimed: (message: string, orderId: string) => void;
   onError: (message: string) => void;
 }) {
   const [pending, startTransition] = useTransition();
@@ -162,16 +165,22 @@ function ClaimButton({
       disabled={pending}
       onClick={() => {
         startTransition(async () => {
-          const form = new FormData();
-          form.set("order_id", orderId);
-          const result = await claimOrder({ error: null, success: null }, form);
+          try {
+            const form = new FormData();
+            form.set("order_id", orderId);
+            const result = await claimOrder({ error: null, success: null }, form);
 
-          if (result.error) {
-            onError(result.error);
-            return;
+            if (result.error) {
+              onError(result.error);
+              return;
+            }
+
+            onClaimed(result.success ?? "Order claimed.", orderId);
+          } catch {
+            onError(
+              "Could not reach the server while claiming. Check your connection and try again.",
+            );
           }
-
-          onClaimed(result.success ?? "Order claimed.");
         });
       }}
       className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-brand-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
@@ -188,7 +197,7 @@ function PoolCard({
   onError,
 }: {
   order: RiderPoolOrder;
-  onClaimed: (message: string) => void;
+  onClaimed: (message: string, orderId: string) => void;
   onError: (message: string) => void;
 }) {
   const age = ageLabel(order.created_at);
@@ -265,7 +274,13 @@ function PoolCard({
     </article>
   );
 }
-function ActiveOrderCard({ order }: { order: RiderActiveOrder }) {
+function ActiveOrderCard({
+  order,
+  onChanged,
+}: {
+  order: RiderActiveOrder;
+  onChanged: (message: string) => void;
+}) {
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -336,7 +351,7 @@ function ActiveOrderCard({ order }: { order: RiderActiveOrder }) {
             Picked up all items? Start the trip so the customer sees you are on
             the way.
           </p>
-          <PickupForm orderId={order.id} />
+          <PickupForm orderId={order.id} onSuccess={() => onChanged("Pickup confirmed. Head to the customer.")} />
         </div>
       )}
 
@@ -345,7 +360,13 @@ function ActiveOrderCard({ order }: { order: RiderActiveOrder }) {
           <p className="mb-2 text-xs font-semibold text-emerald-900">
             Delivered? Confirm and collect the exact cash amount.
           </p>
-          <DeliveryForm orderId={order.id} total={order.total_payable} />
+          <DeliveryForm
+            orderId={order.id}
+            total={order.total_payable}
+            onSuccess={() =>
+              onChanged("Delivery completed. Cash added to your COD ledger.")
+            }
+          />
         </div>
       )}
 
@@ -375,10 +396,15 @@ export default function RiderDispatch({
   riderName: string | null;
   initialError: string | null;
 }) {
+  const router = useRouter();
+  const activeSectionRef = useRef<HTMLElement | null>(null);
+  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
   const [tab, setTab] = useState<Tab>("pool");
   const [pool, setPool] = useState(initialPool);
   const [mine, setMine] = useState(initialMine);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const knownPoolIds = useRef<Set<string>>(new Set(initialPool.map((o) => o.id)));
@@ -407,10 +433,55 @@ export default function RiderDispatch({
       setLastUpdated(new Date());
       if (result.error) {
         setToast({ tone: "error", message: result.error });
+      } else {
+        setToast((current) =>
+          current && current.tone === "error" ? null : current,
+        );
       }
+    } catch {
+      setToast({
+        tone: "error",
+        message: "Could not refresh deliveries. Check your connection and retry.",
+      });
     } finally {
       setRefreshing(false);
     }
+  }, []);
+
+  const pushRiderLocation = useCallback((orderId: string) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationNotice(
+        "This browser cannot share GPS. The customer map will show you at the Zingo hub until your device supports location.",
+      );
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const supabase = supabaseRef.current ?? createClient();
+        supabaseRef.current = supabase;
+
+        void supabase
+          .rpc("update_rider_location", {
+            p_order_id: orderId,
+            p_lat: position.coords.latitude,
+            p_lng: position.coords.longitude,
+          })
+          .then(({ error }) => {
+            setLocationNotice(
+              error
+                ? "Order claimed, but the first GPS ping did not reach the customer map. Keep GPS on — RiderLiveGps retries automatically."
+                : null,
+            );
+          });
+      },
+      () => {
+        setLocationNotice(
+          "Allow location access for this site so the customer can see you live on the map.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
+    );
   }, []);
 
   useEffect(() => {
@@ -438,14 +509,30 @@ export default function RiderDispatch({
   const cashLimit = mine.cash.limit || 5000;
   const cashRatio = Math.min(1, Math.max(0, pendingCash / cashLimit));
 
-  const onClaimed = (message: string) => {
+  const onClaimed = (message: string, orderId: string) => {
+    setClaimError(null);
     setToast({ tone: "success", message });
     setTab("active");
+    router.refresh();
     void refresh(true);
+    pushRiderLocation(orderId);
+
+    window.setTimeout(() => {
+      activeSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 120);
   };
 
   const onClaimError = (message: string) => {
-    setToast({ tone: "error", message });
+    setClaimError(message);
+    void refresh(true);
+  };
+
+  const onOrderChanged = (message: string) => {
+    setToast({ tone: "success", message });
+    router.refresh();
     void refresh(true);
   };
 
@@ -478,6 +565,39 @@ export default function RiderDispatch({
         <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
           {initialError}
         </p>
+      )}
+
+      {claimError && (
+        <div
+          role="alert"
+          className="mt-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800 shadow-sm"
+        >
+          <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <p className="min-w-0 flex-1 font-medium">{claimError}</p>
+          <button
+            type="button"
+            onClick={() => setClaimError(null)}
+            aria-label="Dismiss claim error"
+            className="rounded-lg p-1 text-red-700 transition hover:bg-red-100"
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {locationNotice && (
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 shadow-sm">
+          <MapPin size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <p className="min-w-0 flex-1 font-medium">{locationNotice}</p>
+          <button
+            type="button"
+            onClick={() => setLocationNotice(null)}
+            aria-label="Dismiss location notice"
+            className="rounded-lg p-1 text-amber-800 transition hover:bg-amber-100"
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
+        </div>
       )}
 
       {toast && (
@@ -562,7 +682,7 @@ export default function RiderDispatch({
       )}
 
       {tab === "active" && (
-        <section className="mt-4 space-y-3">
+        <section ref={activeSectionRef} className="mt-4 scroll-mt-16 space-y-3">
           {mine.active.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
               <Truck size={30} className="mx-auto text-slate-400" aria-hidden="true" />
@@ -570,7 +690,13 @@ export default function RiderDispatch({
               <p className="mt-1 text-sm text-slate-600">Claim an order from the New Pool to start.</p>
             </div>
           ) : (
-            mine.active.map((order) => <ActiveOrderCard key={order.id} order={order} />)
+            mine.active.map((order) => (
+              <ActiveOrderCard
+                key={order.id}
+                order={order}
+                onChanged={onOrderChanged}
+              />
+            ))
           )}
         </section>
       )}

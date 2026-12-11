@@ -467,6 +467,7 @@ export type LiveOrderTracking = {
   zone_name: string | null;
   hub_lat: number;
   hub_lng: number;
+  rider_assigned: boolean;
   rider_name: string | null;
   rider_phone: string | null;
   rider_lat: number | null;

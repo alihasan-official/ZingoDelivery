@@ -32,7 +32,7 @@ export function PickupForm({
 
       <SubmitButton pendingLabel="Confirming pickup…" className="w-full">
         <Truck size={16} aria-hidden="true" />
-        Picked Up &amp; On The Way
+        Start Delivery · On the Way
       </SubmitButton>
 
       <FormFeedback error={state.error} success={state.success} />
@@ -69,7 +69,10 @@ export function DeliveryForm({
         className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99]"
       >
         <CheckCircle2 size={18} aria-hidden="true" />
-        Delivered &amp; Collect {formatBdt(total)}
+        Complete Delivery &amp; Collect COD
+        <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-bold">
+          {formatBdt(total)}
+        </span>
       </button>
 
       {open && (

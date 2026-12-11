@@ -184,6 +184,7 @@ function agoLabel(iso: string | null): string | null {
 function headlineFor(
   tracking: LiveOrderTracking,
   route: RouteResult | null,
+  riderAssigned: boolean,
 ): { title: string; detail: string } {
   switch (tracking.status) {
     case "pending":
@@ -192,37 +193,44 @@ function headlineFor(
         detail: "We are confirming your order with the Zingo hub.",
       };
     case "confirmed":
-      return {
-        title: "Order confirmed",
-        detail: "Your items are being gathered for packing.",
-      };
-    case "preparing":
-      return {
-        title: "Preparing your order",
-        detail: "The Zingo hub is packing your items right now.",
-      };
-    case "ready_for_pickup":
-      return tracking.rider_name
+      return riderAssigned
         ? {
-            title: "Rider picking up your order",
-            detail: "Your delivery partner is collecting the parcel at the hub.",
+            title: "Rider assigned",
+            detail: "Heading to pickup — your delivery partner is on the way to the hub.",
+          }
+        : {
+            title: "Order confirmed",
+            detail: "Your items are being gathered for packing.",
+          };
+    case "preparing":
+      return riderAssigned
+        ? {
+            title: "Rider assigned",
+            detail: "Heading to pickup — your delivery partner will collect it at the hub.",
+          }
+        : {
+            title: "Preparing your order",
+            detail: "The Zingo hub is packing your items right now.",
+          };
+    case "ready_for_pickup":
+      return riderAssigned
+        ? {
+            title: "Rider assigned",
+            detail: "Heading to pickup — collecting your order at the Zingo hub.",
           }
         : {
             title: "Waiting for a nearby rider",
             detail: "We are assigning the closest Zingo delivery partner.",
           };
     case "out_for_delivery":
-      return route
-        ? {
-            title: "On the way",
-            detail: `Arriving in ~${route.etaMin} mins (${formatNumber(
+      return {
+        title: "On the way",
+        detail: route
+          ? `Rider is on the way to you! Arriving in ~${route.etaMin} mins (${formatNumber(
               route.distanceKm,
-            )} km)`,
-          }
-        : {
-            title: "On the way",
-            detail: "Your rider is heading to your delivery address.",
-          };
+            )} km)`
+          : "Rider is on the way to you!",
+      };
     case "delivered":
       return {
         title: "Delivered — enjoy!",
@@ -292,7 +300,7 @@ export default function OrderTrackingHero({
     }
 
     void load();
-    const timer = window.setInterval(() => void load(), 5000);
+    const timer = window.setInterval(() => void load(), 4000);
 
     const onVisible = () => {
       if (document.visibilityState === "visible") {
@@ -329,16 +337,26 @@ export default function OrderTrackingHero({
   }, [tracking]);
 
   const riderPoint = useMemo<MapPoint | null>(() => {
-    if (
-      tracking === null ||
-      tracking.rider_lat === null ||
-      tracking.rider_lng === null
-    ) {
+    if (tracking === null) {
       return null;
     }
 
-    return { lat: tracking.rider_lat, lng: tracking.rider_lng };
+    if (tracking.rider_lat !== null && tracking.rider_lng !== null) {
+      return { lat: tracking.rider_lat, lng: tracking.rider_lng };
+    }
+
+    // Show the assigned rider at the hub until their first GPS ping arrives so
+    // the customer sees a rider marker and route immediately after assignment.
+    if (tracking.rider_assigned) {
+      return { lat: tracking.hub_lat, lng: tracking.hub_lng };
+    }
+
+    return null;
   }, [tracking]);
+
+  const riderAssigned = tracking?.rider_assigned ?? false;
+  const riderHasFix =
+    tracking?.rider_lat !== null && tracking?.rider_lng !== null;
 
   const riderAge = tracking ? agoLabel(tracking.rider_location_updated_at) : null;
   const riderStale =
@@ -350,11 +368,8 @@ export default function OrderTrackingHero({
   const fromPoint = riderPoint ?? hubPoint;
   const active = tracking !== null && ACTIVE_STATUSES.includes(tracking.status);
   const currentStage = tracking ? stageIndex(tracking.status) : -1;
-  const riderAssigned = Boolean(
-    tracking && (tracking.rider_name || tracking.rider_phone),
-  );
   const headline = tracking
-    ? headlineFor(tracking, routeState)
+    ? headlineFor(tracking, routeState, riderAssigned)
     : { title: "Connecting live tracking", detail: "Loading your delivery status…" };
 
   useEffect(() => {
@@ -541,11 +556,11 @@ export default function OrderTrackingHero({
                     Zingo Delivery Partner
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    {riderPoint
+                    {riderHasFix
                       ? riderStale
                         ? `Last GPS ${riderAge ?? "a while ago"}`
                         : `GPS live · ${riderAge ?? "just now"}`
-                      : "Waiting for rider GPS…"}
+                      : "At the Zingo hub · live GPS starts on pickup"}
                   </p>
                 </div>
                 {tracking?.rider_phone && (

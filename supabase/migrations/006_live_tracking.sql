@@ -25,6 +25,12 @@ ALTER TABLE public.orders
 -- Called by the rider PWA every few seconds while one or more orders are
 -- active. Rejects suspended riders, unassigned orders, and inactive statuses.
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.update_rider_location(
+  uuid,
+  double precision,
+  double precision
+);
+
 CREATE OR REPLACE FUNCTION public.update_rider_location(
   p_order_id uuid,
   p_lat double precision,
@@ -108,7 +114,12 @@ GRANT EXECUTE ON FUNCTION public.update_rider_location(uuid, double precision, d
 -- The phone + order number pair is required (same pair shown on the customer's
 -- order page), and ownership is re-checked against auth.uid() so the values
 -- cannot be used to enumerate other customers' orders.
+--
+-- DROP first: an older hosted version used different argument names, and
+-- CREATE OR REPLACE cannot rename input parameters.
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.get_live_order_tracking(text, text);
+
 CREATE OR REPLACE FUNCTION public.get_live_order_tracking(
   p_phone text,
   p_order_number text
@@ -148,6 +159,7 @@ BEGIN
     'hub_lng', COALESCE(z.hub_lng, 91.8215),
     'rider_name', r.full_name,
     'rider_phone', r.phone,
+    'rider_assigned', o.rider_id IS NOT NULL,
     'rider_lat', o.rider_lat,
     'rider_lng', o.rider_lng,
     'rider_location_updated_at', o.rider_location_updated_at,
