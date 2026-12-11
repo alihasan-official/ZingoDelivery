@@ -30,18 +30,11 @@ DROP FUNCTION IF EXISTS public.update_rider_location(
   double precision,
   double precision
 );
-DROP FUNCTION IF EXISTS public.update_rider_location(
-  uuid,
-  double precision,
-  double precision,
-  double precision
-);
 
 CREATE OR REPLACE FUNCTION public.update_rider_location(
   p_order_id uuid,
   p_lat double precision,
-  p_lng double precision,
-  p_heading double precision DEFAULT 0
+  p_lng double precision
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -110,9 +103,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.update_rider_location(uuid, double precision, double precision, double precision)
+REVOKE ALL ON FUNCTION public.update_rider_location(uuid, double precision, double precision)
   FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.update_rider_location(uuid, double precision, double precision, double precision)
+GRANT EXECUTE ON FUNCTION public.update_rider_location(uuid, double precision, double precision)
   TO authenticated;
 
 -- ----------------------------------------------------------------------------

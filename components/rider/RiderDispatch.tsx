@@ -15,14 +15,13 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { claimOrder, loadRiderDispatch } from "@/app/rider/actions";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
 import { createClient } from "@/lib/supabase/client";
-import { pushRiderLocation as pushRiderLocationRpc } from "@/lib/supabase/rider-location";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type {
   RiderActiveOrder,
@@ -150,33 +149,56 @@ function PickupStops({
 }
 
 function ClaimButton({
-  claiming,
-  onClaim,
+  orderId,
+  onClaimed,
+  onError,
 }: {
-  claiming: boolean;
-  onClaim: () => void;
+  orderId: string;
+  onClaimed: (message: string, orderId: string) => void;
+  onError: (message: string) => void;
 }) {
+  const [pending, startTransition] = useTransition();
+
   return (
     <button
       type="button"
-      disabled={claiming}
-      onClick={onClaim}
+      disabled={pending}
+      onClick={() => {
+        startTransition(async () => {
+          try {
+            const form = new FormData();
+            form.set("order_id", orderId);
+            const result = await claimOrder({ error: null, success: null }, form);
+
+            if (result.error) {
+              onError(result.error);
+              return;
+            }
+
+            onClaimed(result.success ?? "Order claimed.", orderId);
+          } catch {
+            onError(
+              "Could not reach the server while claiming. Check your connection and try again.",
+            );
+          }
+        });
+      }}
       className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-brand-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
     >
       <Bike size={18} aria-hidden="true" />
-      {claiming ? "Claiming…" : "Accept Order"}
+      {pending ? "Claiming…" : "Accept Order"}
     </button>
   );
 }
 
 function PoolCard({
   order,
-  claiming,
-  onClaim,
+  onClaimed,
+  onError,
 }: {
   order: RiderPoolOrder;
-  claiming: boolean;
-  onClaim: (orderId: string) => void;
+  onClaimed: (message: string, orderId: string) => void;
+  onError: (message: string) => void;
 }) {
   const age = ageLabel(order.created_at);
   const mins = minutesAgo(order.created_at);
@@ -243,7 +265,11 @@ function PoolCard({
       </div>
 
       <div className="mt-3">
-        <ClaimButton claiming={claiming} onClaim={() => onClaim(order.id)} />
+        <ClaimButton
+          orderId={order.id}
+          onClaimed={onClaimed}
+          onError={onError}
+        />
       </div>
     </article>
   );
@@ -378,14 +404,11 @@ export default function RiderDispatch({
   const [mine, setMine] = useState(initialMine);
   const [toast, setToast] = useState<Toast | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
-  const [claimingOrderId, setClaimingOrderId] = useState<string | null>(null);
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const knownPoolIds = useRef<Set<string>>(new Set(initialPool.map((o) => o.id)));
   const initialized = useRef(false);
-  const claimingRef = useRef<string | null>(null);
-  const optimisticClaimsRef = useRef<Map<string, RiderActiveOrder>>(new Map());
 
   const refresh = useCallback(async (silent: boolean) => {
     if (!silent) {
@@ -405,30 +428,8 @@ export default function RiderDispatch({
 
       knownPoolIds.current = nextIds;
       initialized.current = true;
-
-      // A refresh can land while the claim RPC is still committing. Merge
-      // optimistic claims and filter them from the pool so the card never
-      // flickers back to "Accept Order" after a successful claim.
-      const serverActiveIds = new Set(result.mine.active.map((order) => order.id));
-
-      for (const id of [...optimisticClaimsRef.current.keys()]) {
-        const onServer = serverActiveIds.has(id);
-        const stillInPool = nextIds.has(id);
-        if (onServer && !stillInPool) {
-          optimisticClaimsRef.current.delete(id);
-        }
-      }
-
-      const optimisticIds = new Set(optimisticClaimsRef.current.keys());
-      const optimisticActive = [...optimisticClaimsRef.current.values()].filter(
-        (order) => !serverActiveIds.has(order.id),
-      );
-
-      setPool(result.pool.filter((order) => !optimisticIds.has(order.id)));
-      setMine({
-        ...result.mine,
-        active: [...optimisticActive, ...result.mine.active],
-      });
+      setPool(result.pool);
+      setMine(result.mine);
       setLastUpdated(new Date());
       if (result.error) {
         setToast({ tone: "error", message: result.error });
@@ -447,7 +448,7 @@ export default function RiderDispatch({
     }
   }, []);
 
-  const seedRiderLocation = useCallback((orderId: string) => {
+  const pushRiderLocation = useCallback((orderId: string) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setLocationNotice(
         "This browser cannot share GPS. The customer map will show you at the Zingo hub until your device supports location.",
@@ -460,36 +461,32 @@ export default function RiderDispatch({
         const supabase = supabaseRef.current ?? createClient();
         supabaseRef.current = supabase;
 
-        void pushRiderLocationRpc(supabase, {
-          orderId,
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          heading: position.coords.heading,
-        }).then(({ error }) => {
-          setLocationNotice(
-            error
-              ? `Order claimed, but the first GPS ping failed: ${error.message}`
-              : null,
-          );
-        });
+        void supabase
+          .rpc("update_rider_location", {
+            p_order_id: orderId,
+            p_lat: position.coords.latitude,
+            p_lng: position.coords.longitude,
+          })
+          .then(({ error }) => {
+            setLocationNotice(
+              error
+                ? "Order claimed, but the first GPS ping did not reach the customer map. Keep GPS on — RiderLiveGps retries automatically."
+                : null,
+            );
+          });
       },
-      (error) => {
+      () => {
         setLocationNotice(
-          error.code === error.PERMISSION_DENIED
-            ? "Location permission is blocked. Allow it for this site so the customer can see you live on the map."
-            : "Could not read your GPS fix. Move to an open area and keep location on.",
+          "Allow location access for this site so the customer can see you live on the map.",
         );
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
     );
   }, []);
 
   useEffect(() => {
     initialized.current = true;
     const id = window.setInterval(() => {
-      if (claimingRef.current !== null) {
-        return;
-      }
       void refresh(true);
     }, 10000);
 
@@ -512,66 +509,25 @@ export default function RiderDispatch({
   const cashLimit = mine.cash.limit || 5000;
   const cashRatio = Math.min(1, Math.max(0, pendingCash / cashLimit));
 
-  const handleClaim = async (orderId: string) => {
-    if (claimingOrderId !== null) {
-      return;
-    }
-
-    setClaimingOrderId(orderId);
-    claimingRef.current = orderId;
+  const onClaimed = (message: string, orderId: string) => {
     setClaimError(null);
+    setToast({ tone: "success", message });
+    setTab("active");
+    router.refresh();
+    void refresh(true);
+    pushRiderLocation(orderId);
 
-    const claimed = pool.find((order) => order.id === orderId) ?? null;
+    window.setTimeout(() => {
+      activeSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 120);
+  };
 
-    try {
-      const form = new FormData();
-      form.set("order_id", orderId);
-      const result = await claimOrder({ error: null, success: null }, form);
-
-      if (result.error) {
-        setClaimError(result.error);
-        await refresh(true);
-        return;
-      }
-
-      // Optimistic: drop it from the pool and show it under Active instantly.
-      setPool((current) => current.filter((order) => order.id !== orderId));
-
-      if (claimed) {
-        const optimistic: RiderActiveOrder = { ...claimed };
-        optimisticClaimsRef.current.set(orderId, optimistic);
-        setMine((current) => ({
-          ...current,
-          active: current.active.some((order) => order.id === orderId)
-            ? current.active
-            : [optimistic, ...current.active],
-        }));
-      }
-
-      setToast({ tone: "success", message: result.success ?? "Order claimed." });
-      setTab("active");
-
-      // Refresh both RPC lists before releasing the claim button.
-      await refresh(true);
-      router.refresh();
-
-      seedRiderLocation(orderId);
-
-      window.setTimeout(() => {
-        activeSectionRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      }, 120);
-    } catch {
-      setClaimError(
-        "Could not reach the server while claiming. Check your connection and try again.",
-      );
-      await refresh(true);
-    } finally {
-      claimingRef.current = null;
-      setClaimingOrderId(null);
-    }
+  const onClaimError = (message: string) => {
+    setClaimError(message);
+    void refresh(true);
   };
 
   const onOrderChanged = (message: string) => {
@@ -717,8 +673,8 @@ export default function RiderDispatch({
               <PoolCard
                 key={order.id}
                 order={order}
-                claiming={claimingOrderId === order.id}
-                onClaim={handleClaim}
+                onClaimed={onClaimed}
+                onError={onClaimError}
               />
             ))
           )}

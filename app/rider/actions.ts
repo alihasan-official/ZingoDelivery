@@ -108,18 +108,6 @@ function claimErrorMessage(message: string | undefined): string {
   return message.length <= 180 ? message : "Could not claim this order. Please try again.";
 }
 
-function claimFailure(message: string | undefined): string {
-  const friendly = claimErrorMessage(message);
-  const raw = (message ?? "").trim();
-
-  if (!raw || raw === friendly) {
-    return friendly;
-  }
-
-  const detail = raw.length > 220 ? `${raw.slice(0, 220)}…` : raw;
-  return `${friendly} — server: ${detail}`;
-}
-
 function revalidateOrder(orderId: string) {
   revalidatePath("/rider");
   revalidatePath(`/rider/orders/${orderId}`);
@@ -430,7 +418,7 @@ export async function claimOrder(
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const { supabase, user } = await requireRider();
+  const { supabase } = await requireRider();
   const orderId = readString(formData, "order_id");
 
   if (!isUuid(orderId)) {
@@ -442,13 +430,7 @@ export async function claimOrder(
   });
 
   if (error) {
-    return { error: claimFailure(error.message), success: null };
-  }
-
-  // Some hosted variants of the RPC wrap failures in { ok: false, error }.
-  if (isObject(data) && data.ok === false) {
-    const wrapped = typeof data.error === "string" ? data.error : undefined;
-    return { error: claimFailure(wrapped), success: null };
+    return { error: claimErrorMessage(error.message), success: null };
   }
 
   const status = readStatus(data);
@@ -457,16 +439,6 @@ export async function claimOrder(
       error: "The claim did not complete. Refresh and try again.",
       success: null,
     };
-  }
-
-  if (isObject(data) && typeof data.claimed_by === "string") {
-    if (data.claimed_by !== user.id) {
-      return {
-        error:
-          "Another rider claimed this order first. Refreshing the pool.",
-        success: null,
-      };
-    }
   }
 
   revalidateOrder(orderId);
