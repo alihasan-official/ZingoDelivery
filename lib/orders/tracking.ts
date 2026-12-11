@@ -97,6 +97,7 @@ export function parseLiveOrderTracking(
     // migration is re-applied.
     rider_assigned:
       value.rider_assigned === true || riderName !== null || riderPhone !== null,
+    rider_id: asString(value.rider_id),
     rider_name: riderName,
     rider_phone: riderPhone,
     rider_lat: asNumber(value.rider_lat),

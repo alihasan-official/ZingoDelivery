@@ -60,6 +60,8 @@ export default function RiderMiniMapInner({
   const hasFitRef = useRef(false);
   const lastFollowRef = useRef<MapPoint | null>(null);
   const initialRiderRef = useRef(rider);
+  const animationRef = useRef<number | null>(null);
+  const currentRiderPosRef = useRef<MapPoint | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -76,6 +78,10 @@ export default function RiderMiniMapInner({
 
     return () => {
       window.clearTimeout(timer);
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
+      }
       map.remove();
       mapRef.current = null;
       riderRef.current = null;
@@ -94,13 +100,45 @@ export default function RiderMiniMapInner({
     }
 
     if (riderRef.current) {
-      riderRef.current.setLatLng([rider.lat, rider.lng]);
+      const startPos =
+        currentRiderPosRef.current ?? { lat: rider.lat, lng: rider.lng };
+      const endPos = { lat: rider.lat, lng: rider.lng };
+
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+
+      const startTime = performance.now();
+      const duration = 800;
+      const animate = (currentTime: number) => {
+        const progress = Math.min((currentTime - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const currentLat =
+          startPos.lat + (endPos.lat - startPos.lat) * eased;
+        const currentLng =
+          startPos.lng + (endPos.lng - startPos.lng) * eased;
+
+        if (riderRef.current) {
+          riderRef.current.setLatLng([currentLat, currentLng]);
+          currentRiderPosRef.current = { lat: currentLat, lng: currentLng };
+        }
+
+        if (progress < 1) {
+          animationRef.current = requestAnimationFrame(animate);
+        } else {
+          animationRef.current = null;
+          currentRiderPosRef.current = endPos;
+        }
+      };
+
+      animationRef.current = requestAnimationFrame(animate);
     } else {
       riderRef.current = L.marker([rider.lat, rider.lng], {
         icon: createRiderBikeIcon(),
         keyboard: false,
         zIndexOffset: 500,
       }).addTo(map);
+      currentRiderPosRef.current = { lat: rider.lat, lng: rider.lng };
     }
 
     if (!hasFitRef.current) {
@@ -129,6 +167,13 @@ export default function RiderMiniMapInner({
       lastFollowRef.current = rider;
       map.panTo([rider.lat, rider.lng], { animate: true, duration: 0.6 });
     }
+
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
+      }
+    };
   }, [rider, customer, stops, follow]);
 
   // Customer drop-off pin.

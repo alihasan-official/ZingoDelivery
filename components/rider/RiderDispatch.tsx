@@ -448,7 +448,7 @@ export default function RiderDispatch({
     }
   }, []);
 
-  const pushRiderLocation = useCallback((orderId: string) => {
+  const pushRiderLocation = useCallback((_orderId: string) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setLocationNotice(
         "This browser cannot share GPS. The customer map will show you at the Zingo hub until your device supports location.",
@@ -463,9 +463,17 @@ export default function RiderDispatch({
 
         void supabase
           .rpc("update_rider_location", {
-            p_order_id: orderId,
             p_lat: position.coords.latitude,
             p_lng: position.coords.longitude,
+            p_accuracy_meters: Number.isFinite(position.coords.accuracy)
+              ? position.coords.accuracy
+              : null,
+            p_heading_degrees: Number.isFinite(position.coords.heading)
+              ? position.coords.heading
+              : null,
+            p_speed_mps: Number.isFinite(position.coords.speed)
+              ? position.coords.speed
+              : null,
           })
           .then(({ error }) => {
             setLocationNotice(

@@ -58,6 +58,8 @@ export default function LiveTrackingMapInner({
   const hasFitRef = useRef(false);
   const initialHubRef = useRef(hub);
   const dataRef = useRef<MapData>({ hub, customer, rider, route });
+  const animationRef = useRef<number | null>(null);
+  const currentRiderPosRef = useRef<MapPoint | null>(null);
 
   useEffect(() => {
     dataRef.current = { hub, customer, rider, route };
@@ -98,6 +100,10 @@ export default function LiveTrackingMapInner({
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("resize", onResize);
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
+      }
       map.remove();
       mapRef.current = null;
       hubRef.current = null;
@@ -167,7 +173,7 @@ export default function LiveTrackingMapInner({
     }
   }, [customer]);
 
-  // Rider marker.
+  // Rider marker with smooth animation.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) {
@@ -177,13 +183,55 @@ export default function LiveTrackingMapInner({
     if (!rider) {
       riderRef.current?.remove();
       riderRef.current = null;
+      currentRiderPosRef.current = null;
+      // Cancel any ongoing animation
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
+      }
       return;
     }
 
     const className = `zingo-marker${riderStale ? " zingo-marker-stale" : ""}`;
 
     if (riderRef.current) {
-      riderRef.current.setLatLng([rider.lat, rider.lng]);
+      // Animate marker movement smoothly
+      const startPos = currentRiderPosRef.current || { lat: rider.lat, lng: rider.lng };
+      const endPos = { lat: rider.lat, lng: rider.lng };
+
+      // Cancel any existing animation
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+
+      const startTime = performance.now();
+      const duration = 800; // 800ms animation duration
+
+      const animate = (currentTime: number) => {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+
+        // Easing function for smooth movement
+        const easeOutCubic = 1 - Math.pow(1 - progress, 3);
+
+        const currentLat = startPos.lat + (endPos.lat - startPos.lat) * easeOutCubic;
+        const currentLng = startPos.lng + (endPos.lng - startPos.lng) * easeOutCubic;
+
+        if (riderRef.current) {
+          riderRef.current.setLatLng([currentLat, currentLng]);
+          currentRiderPosRef.current = { lat: currentLat, lng: currentLng };
+        }
+
+        if (progress < 1) {
+          animationRef.current = requestAnimationFrame(animate);
+        } else {
+          animationRef.current = null;
+          currentRiderPosRef.current = endPos;
+        }
+      };
+
+      animationRef.current = requestAnimationFrame(animate);
+
       riderRef.current.setIcon(createRiderBikeIcon());
       riderRef.current.getElement()?.classList.toggle(
         "zingo-marker-stale",
@@ -199,7 +247,16 @@ export default function LiveTrackingMapInner({
       marker.getElement()?.setAttribute("data-marker", className);
       marker.getElement()?.classList.toggle("zingo-marker-stale", riderStale);
       riderRef.current = marker;
+      currentRiderPosRef.current = { lat: rider.lat, lng: rider.lng };
     }
+
+    // Cleanup animation on unmount
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
+      }
+    };
   }, [rider, riderStale]);
 
   // OSRM route (or straight-line fallback).

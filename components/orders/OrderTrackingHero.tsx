@@ -9,7 +9,7 @@ import {
   Wallet,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MapPoint } from "@/components/map/mapConfig";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
@@ -40,6 +40,37 @@ const ACTIVE_STATUSES: OrderStatus[] = [
   "ready_for_pickup",
   "out_for_delivery",
 ];
+
+const FALLBACK_POLL_MS = 15000;
+
+type RiderLocationRealtimeRow = {
+  rider_id: string;
+  latitude: number;
+  longitude: number;
+  updated_at: string;
+};
+
+function isRiderLocationRow(
+  value: unknown,
+): value is RiderLocationRealtimeRow {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.rider_id === "string" &&
+    typeof record.latitude === "number" &&
+    Number.isFinite(record.latitude) &&
+    record.latitude >= -90 &&
+    record.latitude <= 90 &&
+    typeof record.longitude === "number" &&
+    Number.isFinite(record.longitude) &&
+    record.longitude >= -180 &&
+    record.longitude <= 180 &&
+    typeof record.updated_at === "string"
+  );
+}
 
 function stageIndex(status: OrderStatus): number {
   switch (status) {
@@ -157,11 +188,26 @@ export default function OrderTrackingHero({
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
+  const isMountedRef = useRef(false);
+  const loadInFlightRef = useRef(false);
+  const latestLocationAtRef = useRef(0);
 
-    async function load() {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const loadTracking = useCallback(async () => {
+    if (!isMountedRef.current || loadInFlightRef.current) {
+      return;
+    }
+
+    loadInFlightRef.current = true;
+
+    try {
       const { data, error: rpcError } = await supabase.rpc(
         "get_live_order_tracking",
         {
@@ -170,7 +216,7 @@ export default function OrderTrackingHero({
         },
       );
 
-      if (cancelled) {
+      if (!isMountedRef.current) {
         return;
       }
 
@@ -188,27 +234,170 @@ export default function OrderTrackingHero({
         return;
       }
 
-      setTracking(parsed);
+      const parsedTimestamp = parsed.rider_location_updated_at
+        ? Date.parse(parsed.rider_location_updated_at)
+        : null;
+      const latestTimestamp = latestLocationAtRef.current;
+      const hasNewerRealtimeLocation =
+        latestTimestamp > 0 &&
+        (parsedTimestamp === null ||
+          !Number.isFinite(parsedTimestamp) ||
+          parsedTimestamp < latestTimestamp);
+
+      setTracking((previous) => {
+        if (
+          hasNewerRealtimeLocation &&
+          previous &&
+          previous.id === parsed.id &&
+          previous.rider_id === parsed.rider_id &&
+          previous.rider_lat !== null &&
+          previous.rider_lng !== null
+        ) {
+          // A Realtime event arrived while this RPC was in flight. Accept
+          // the snapshot's order metadata, but do not let its older (or
+          // not-yet-populated) coordinates replace the newer live fix.
+          return {
+            ...parsed,
+            rider_lat: previous.rider_lat,
+            rider_lng: previous.rider_lng,
+            rider_location_updated_at: previous.rider_location_updated_at,
+          };
+        }
+
+        if (parsedTimestamp !== null && Number.isFinite(parsedTimestamp)) {
+          latestLocationAtRef.current = Math.max(
+            latestLocationAtRef.current,
+            parsedTimestamp,
+          );
+        }
+
+        return parsed;
+      });
       setError(null);
       setLoading(false);
+    } finally {
+      loadInFlightRef.current = false;
     }
+  }, [customerPhone, orderNumber, supabase]);
 
-    void load();
-    const timer = window.setInterval(() => void load(), 4000);
+  // Snapshot polling is the recovery path. It runs every 15 seconds even
+  // while Realtime is connected, and immediately on foreground/network return.
+  useEffect(() => {
+    void loadTracking();
+
+    const interval = window.setInterval(() => {
+      void loadTracking();
+    }, FALLBACK_POLL_MS);
 
     const onVisible = () => {
       if (document.visibilityState === "visible") {
-        void load();
+        void loadTracking();
       }
     };
+    const onOnline = () => void loadTracking();
+
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
 
     return () => {
-      cancelled = true;
-      window.clearInterval(timer);
+      window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
     };
-  }, [customerPhone, orderNumber, refreshKey]);
+  }, [loadTracking, refreshKey]);
+
+  const assignedRiderId = tracking?.rider_id ?? null;
+  const trackingOrderId = tracking?.id ?? null;
+  const trackingStatus = tracking?.status ?? null;
+
+  // Realtime is filtered to the rider returned by the authenticated snapshot.
+  // Reassignment changes assignedRiderId, which tears down the old channel
+  // and subscribes to the new rider; terminal orders do not subscribe.
+  useEffect(() => {
+    if (
+      !assignedRiderId ||
+      !trackingOrderId ||
+      !trackingStatus ||
+      !ACTIVE_STATUSES.includes(trackingStatus)
+    ) {
+      return;
+    }
+
+    const handleLocationChange = (value: unknown) => {
+      if (!isMountedRef.current || !isRiderLocationRow(value)) {
+        return;
+      }
+
+      if (value.rider_id !== assignedRiderId) {
+        return;
+      }
+
+      const updatedAt = Date.parse(value.updated_at);
+      if (Number.isFinite(updatedAt)) {
+        if (updatedAt < latestLocationAtRef.current) {
+          return;
+        }
+        latestLocationAtRef.current = updatedAt;
+      }
+
+      setTracking((previous) => {
+        if (
+          !previous ||
+          previous.id !== trackingOrderId ||
+          previous.rider_id !== assignedRiderId ||
+          !ACTIVE_STATUSES.includes(previous.status)
+        ) {
+          return previous;
+        }
+
+        return {
+          ...previous,
+          rider_lat: value.latitude,
+          rider_lng: value.longitude,
+          rider_location_updated_at: value.updated_at,
+        };
+      });
+    };
+
+    const channel = supabase
+      .channel(`order-${trackingOrderId}-rider-${assignedRiderId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "rider_locations",
+          filter: `rider_id=eq.${assignedRiderId}`,
+        },
+        (payload) => handleLocationChange(payload.new),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "rider_locations",
+          filter: `rider_id=eq.${assignedRiderId}`,
+        },
+        (payload) => handleLocationChange(payload.new),
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          // Resynchronise after the initial join and after every reconnect.
+          void loadTracking();
+        }
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [
+    assignedRiderId,
+    loadTracking,
+    supabase,
+    trackingOrderId,
+    trackingStatus,
+  ]);
 
   const hubPoint = useMemo<MapPoint | null>(() => {
     if (tracking === null) {

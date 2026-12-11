@@ -452,6 +452,32 @@ export type RiderDeliveredOrder = {
   zone_name: string;
 };
 
+export type RiderLocationRow = {
+  rider_id: string;
+  latitude: number;
+  longitude: number;
+  accuracy_meters: number | null;
+  heading_degrees: number | null;
+  speed_mps: number | null;
+  updated_at: string;
+  session_id: string | null;
+  sequence_number: number;
+};
+
+export type RiderLocationInsert = {
+  rider_id: string;
+  latitude: number;
+  longitude: number;
+  accuracy_meters?: number | null;
+  heading_degrees?: number | null;
+  speed_mps?: number | null;
+  updated_at?: string;
+  session_id?: string | null;
+  sequence_number?: number;
+};
+
+export type RiderLocationUpdate = Partial<RiderLocationRow>;
+
 export type RiderCashSummary = {
   pending_total: number;
   pending_count: number;
@@ -478,6 +504,7 @@ export type LiveOrderTracking = {
   hub_lat: number;
   hub_lng: number;
   rider_assigned: boolean;
+  rider_id: string | null;
   rider_name: string | null;
   rider_phone: string | null;
   rider_lat: number | null;
@@ -568,6 +595,12 @@ export type Database = {
         Update: ReturnRequestUpdate;
         Relationships: [];
       };
+      rider_locations: {
+        Row: RiderLocationRow;
+        Insert: RiderLocationInsert;
+        Update: RiderLocationUpdate;
+        Relationships: [];
+      };
     };
     Views: {
       public_products_view: {
@@ -629,9 +662,13 @@ export type Database = {
       };
       update_rider_location: {
         Args: {
-          p_order_id: string;
           p_lat: number;
           p_lng: number;
+          p_accuracy_meters?: number | null;
+          p_heading_degrees?: number | null;
+          p_speed_mps?: number | null;
+          p_session_id?: string | null;
+          p_sequence_number?: number | null;
         };
         Returns: Json;
       };

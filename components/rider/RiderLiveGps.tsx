@@ -19,7 +19,7 @@ import { haversineKm } from "@/lib/delivery/geo";
 import { useOsrmRoute } from "@/lib/hooks/use-osrm-route";
 import { createClient } from "@/lib/supabase/client";
 import { formatNumber } from "@/lib/utils/format";
-import type { RiderActiveOrder } from "@/types/database";
+import type { Json, RiderActiveOrder } from "@/types/database";
 
 const RiderMiniMapInner = dynamic(
   () => import("@/components/maps/RiderMiniMapInner"),
@@ -37,9 +37,52 @@ type RiderFix = {
   lat: number;
   lng: number;
   accuracy: number | null;
+  heading: number | null;
+  speed: number | null;
+  capturedAt: number;
 };
 
-const PUSH_INTERVAL_MS = 5000;
+const PUSH_INTERVAL_MS = 5000; // 5 second foreground upload interval
+const MIN_MOVEMENT_METERS = 5; // Suppress redundant stationary fixes
+const STATIONARY_HEARTBEAT_MS = 30000; // Still prove liveness while stationary
+const MAX_ACCURACY_METERS = 100; // Preferred maximum GPS accuracy
+const FALLBACK_ACCURACY_METERS = 250; // Used sparingly if no good fix is available
+const POOR_ACCURACY_GRACE_MS = 30000; // Wait this long before using a fallback fix
+const RETRY_BACKOFF = [2000, 5000, 10000, 20000, 30000] as const;
+
+const TRACKING_STATUSES = [
+  "confirmed",
+  "preparing",
+  "ready_for_pickup",
+  "out_for_delivery",
+] as const;
+
+function isRecord(
+  value: Json | undefined,
+): value is { [key: string]: Json | undefined } {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function numberField(
+  record: { [key: string]: Json | undefined },
+  key: string,
+): number | null {
+  const value = record[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function createSessionId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  const randomHex = (length: number) =>
+    Array.from(crypto.getRandomValues(new Uint8Array(length)))
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+
+  return `${randomHex(4)}-${randomHex(2)}-4${randomHex(1).slice(1)}-${randomHex(2)}-${randomHex(6)}`;
+}
 
 // Local fallback so this client component never pulls Leaflet in statically.
 const CHITTAGONG_FALLBACK: MapPoint = { lat: 22.3569, lng: 91.7832 };
@@ -73,87 +116,274 @@ export default function RiderLiveGps({
   const [pushError, setPushError] = useState<string | null>(null);
   const [pushing, setPushing] = useState(false);
 
+  const hasActiveOrders = orders.length > 0;
+  const hasEligibleOrders = orders.some((order) =>
+    TRACKING_STATUSES.some((status) => status === order.status),
+  );
+
   const fixRef = useRef<RiderFix | null>(null);
   const ordersRef = useRef<RiderActiveOrder[]>(orders);
   const pushInFlightRef = useRef(false);
-  const lastPushAtRef = useRef(0);
+  const lastAttemptAtRef = useRef(0);
+  const lastSuccessAtRef = useRef(0);
+  const lastSentFixRef = useRef<RiderFix | null>(null);
   const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
+  const sequenceRef = useRef(0);
+  const sessionIdRef = useRef<string | null>(null);
+  const retryAttemptRef = useRef(0);
+  const retryTimeoutRef = useRef<number | null>(null);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+  const pushLocationRef = useRef<(force?: boolean) => Promise<void>>(
+    async () => undefined,
+  );
 
   useEffect(() => {
     ordersRef.current = orders;
   }, [orders]);
 
-  const pushLocation = useCallback(async () => {
-    const current = fixRef.current;
-    const activeOrders = ordersRef.current.filter((order) =>
-      ["confirmed", "preparing", "ready_for_pickup", "out_for_delivery"].includes(
-        order.status,
-      ),
-    );
+  useEffect(
+    () => () => {
+      if (retryTimeoutRef.current !== null) {
+        window.clearTimeout(retryTimeoutRef.current);
+        retryTimeoutRef.current = null;
+      }
+    },
+    [],
+  );
 
-    if (!current || activeOrders.length === 0 || pushInFlightRef.current) {
-      return;
+  const getSessionId = useCallback((): string => {
+    if (sessionIdRef.current === null) {
+      sessionIdRef.current = createSessionId();
+    }
+    return sessionIdRef.current;
+  }, []);
+
+  const scheduleRetry = useCallback((delayMs: number, message: string) => {
+    if (retryTimeoutRef.current !== null) {
+      window.clearTimeout(retryTimeoutRef.current);
     }
 
-    const now = Date.now();
-    if (now - lastPushAtRef.current < 4000) {
-      return;
-    }
-    lastPushAtRef.current = now;
+    retryAttemptRef.current += 1;
+    setPushError(message);
+    retryTimeoutRef.current = window.setTimeout(() => {
+      retryTimeoutRef.current = null;
+      void pushLocationRef.current(true);
+    }, delayMs);
+  }, []);
 
-    pushInFlightRef.current = true;
-    setPushing(true);
-
-    try {
-      const supabase = supabaseRef.current ?? createClient();
-      supabaseRef.current = supabase;
-      const results = await Promise.all(
-        activeOrders.map((order) =>
-          supabase.rpc("update_rider_location", {
-            p_order_id: order.id,
-            p_lat: current.lat,
-            p_lng: current.lng,
-          }),
-        ),
+  const pushLocation = useCallback(
+    async (force = false) => {
+      const current = fixRef.current;
+      const eligibleOrders = ordersRef.current.filter((order) =>
+        TRACKING_STATUSES.some((status) => status === order.status),
       );
 
-      const failure = results.find((result) => result.error);
-
-      if (failure?.error) {
-        const message = failure.error.message ?? "";
-        if (/authentication required|session/i.test(message)) {
-          setPushError("Your session expired. Log in again to keep GPS live.");
-        } else if (/not assigned|no longer active/i.test(message)) {
-          setPushError("A delivery ended. GPS is still on for your other orders.");
-        } else {
-          setPushError("GPS is on, but the last update did not reach the server.");
-        }
+      if (!current || eligibleOrders.length === 0 || pushInFlightRef.current) {
         return;
       }
 
-      setPushError(null);
-      setLastPushAt(new Date());
+      const now = Date.now();
+      const lastSuccessAt = lastSuccessAtRef.current;
+
+      // The preferred accuracy threshold is 100m. A moderately poor fix is
+      // used only as a liveness fallback when no acceptable fix has been
+      // acknowledged for a while, so a temporary accurate signal is never
+      // replaced by a worse fix and a genuinely poor patch never goes silent
+      // forever.
+      const hasPreferredAccuracy =
+        current.accuracy === null || current.accuracy <= MAX_ACCURACY_METERS;
+      const hasFallbackAccuracy =
+        current.accuracy !== null &&
+        current.accuracy <= FALLBACK_ACCURACY_METERS &&
+        (lastSuccessAt === 0 || now - lastSuccessAt >= POOR_ACCURACY_GRACE_MS);
+
+      if (!hasPreferredAccuracy && !hasFallbackAccuracy) {
+        return;
+      }
+
+      if (lastSentFixRef.current) {
+        const movedKm = haversineKm(
+          current.lat,
+          current.lng,
+          lastSentFixRef.current.lat,
+          lastSentFixRef.current.lng,
+        );
+        const stationaryHeartbeatDue =
+          lastSuccessAt === 0 ||
+          now - lastSuccessAt >= STATIONARY_HEARTBEAT_MS;
+
+        if (movedKm * 1000 < MIN_MOVEMENT_METERS && !stationaryHeartbeatDue) {
+          return;
+        }
+      }
+
+      if (
+        !force &&
+        lastAttemptAtRef.current > 0 &&
+        now - lastAttemptAtRef.current < PUSH_INTERVAL_MS
+      ) {
+        return;
+      }
+
+      const sequenceNumber = sequenceRef.current + 1;
+
+      const scheduleFailure = (message: string) => {
+        if (retryAttemptRef.current < RETRY_BACKOFF.length) {
+          const delay = RETRY_BACKOFF[retryAttemptRef.current];
+          scheduleRetry(
+            delay,
+            `${message} Retrying in ${Math.ceil(delay / 1000)}s…`,
+          );
+        } else {
+          retryAttemptRef.current = 0;
+          setPushError(message);
+        }
+      };
+
+      pushInFlightRef.current = true;
+      lastAttemptAtRef.current = now;
+      setPushing(true);
+
+      try {
+        const supabase = supabaseRef.current ?? createClient();
+        supabaseRef.current = supabase;
+
+        // One order-independent heartbeat serves every eligible delivery.
+        // Identity, assignment and eligibility are all enforced by the RPC
+        // from auth.uid(); the client never supplies a rider identity.
+        const result = await supabase.rpc("update_rider_location", {
+          p_lat: current.lat,
+          p_lng: current.lng,
+          p_accuracy_meters: current.accuracy,
+          p_heading_degrees: current.heading,
+          p_speed_mps: current.speed,
+          p_session_id: getSessionId(),
+          p_sequence_number: sequenceNumber,
+        });
+
+        if (result.error) {
+          const message = result.error.message ?? "";
+          const isAuthError =
+            /authentication required|session|jwt|unauthorized/i.test(message);
+          const isAssignmentError =
+            /no active delivery|not assigned|no longer active/i.test(message);
+
+          if (isAssignmentError) {
+            retryAttemptRef.current = 0;
+            setPushError(
+              "Live sharing paused because no active delivery is assigned. It resumes when a delivery becomes active.",
+            );
+            return;
+          }
+
+          if (isAuthError && retryAttemptRef.current === 0) {
+            const refreshed = await supabase.auth.refreshSession();
+            if (!refreshed.error) {
+              scheduleRetry(0, "Session refreshed — resending GPS…");
+              return;
+            }
+          }
+
+          scheduleFailure(
+            isAuthError
+              ? "Your session needs attention. Log in again if GPS stays paused."
+              : "GPS is on, but the last update did not reach the server.",
+          );
+          return;
+        }
+
+        const payload = isRecord(result.data) ? result.data : null;
+        const responseSequence = payload
+          ? numberField(payload, "sequence_number")
+          : null;
+
+        if (payload?.accepted === false) {
+          if (responseSequence !== null) {
+            sequenceRef.current = Math.max(
+              sequenceRef.current,
+              responseSequence,
+            );
+          }
+
+          // The database already holds this sequence (or a newer one from
+          // the same session). Resynchronise quietly; the next heartbeat
+          // uses the stored sequence as its base.
+          if (payload.reason === "stale_sequence") {
+            setPushError(null);
+            return;
+          }
+
+          scheduleFailure("The server did not accept the last GPS fix.");
+          return;
+        }
+
+        sequenceRef.current =
+          responseSequence !== null
+            ? Math.max(sequenceRef.current, responseSequence)
+            : sequenceNumber;
+        lastSentFixRef.current = current;
+        lastSuccessAtRef.current = Date.now();
+        retryAttemptRef.current = 0;
+        setPushError(null);
+        setLastPushAt(new Date());
+      } catch {
+        scheduleFailure("Connection lost while sending GPS.");
+      } finally {
+        pushInFlightRef.current = false;
+        setPushing(false);
+      }
+    },
+    [getSessionId, scheduleRetry],
+  );
+
+  pushLocationRef.current = pushLocation;
+
+  // Wake lock management for Android devices
+  const requestWakeLock = useCallback(async () => {
+    if (!("wakeLock" in navigator)) return;
+
+    try {
+      const lock = await navigator.wakeLock.request("screen");
+      wakeLockRef.current = lock;
+
+      lock.addEventListener("release", () => {
+        wakeLockRef.current = null;
+      });
     } catch {
-      setPushError("GPS is on, but the last update did not reach the server.");
-    } finally {
-      pushInFlightRef.current = false;
-      setPushing(false);
+      // WakeLock not supported or denied - ignore
+    }
+  }, []);
+
+  const releaseWakeLock = useCallback(async () => {
+    if (wakeLockRef.current) {
+      await wakeLockRef.current.release();
+      wakeLockRef.current = null;
     }
   }, []);
 
   // Watch the rider's position while at least one order is active.
   useEffect(() => {
-    if (orders.length === 0) {
+    if (!hasActiveOrders) {
       setFix(null);
       fixRef.current = null;
       setGpsState("starting");
+      void releaseWakeLock();
       return;
     }
 
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.geolocation ||
+      (typeof window !== "undefined" && !window.isSecureContext)
+    ) {
       setGpsState("unsupported");
       return;
     }
+
+    // Request wake lock for Android devices while tracking active orders.
+    // Browsers silently ignore this when unsupported; foreground use is
+    // still required for reliable browser GPS.
+    void requestWakeLock();
 
     setGpsState("starting");
     const watchId = navigator.geolocation.watchPosition(
@@ -164,7 +394,31 @@ export default function RiderLiveGps({
           accuracy: Number.isFinite(position.coords.accuracy)
             ? position.coords.accuracy
             : null,
+          heading:
+            position.coords.heading !== null &&
+            Number.isFinite(position.coords.heading)
+              ? position.coords.heading
+              : null,
+          speed:
+            position.coords.speed !== null &&
+            Number.isFinite(position.coords.speed)
+              ? position.coords.speed
+              : null,
+          capturedAt: Number.isFinite(position.timestamp)
+            ? position.timestamp
+            : Date.now(),
         };
+
+        if (
+          !Number.isFinite(next.lat) ||
+          !Number.isFinite(next.lng) ||
+          next.lat < -90 ||
+          next.lat > 90 ||
+          next.lng < -180 ||
+          next.lng > 180
+        ) {
+          return;
+        }
 
         fixRef.current = next;
         setFix(next);
@@ -181,29 +435,64 @@ export default function RiderLiveGps({
       { enableHighAccuracy: true, maximumAge: 4000, timeout: 20000 },
     );
 
-    return () => navigator.geolocation.clearWatch(watchId);
-  }, [orders.length]);
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+      void releaseWakeLock();
+    };
+  }, [hasActiveOrders, requestWakeLock, releaseWakeLock]);
 
-  // Push the latest fix to every active order on a fixed cadence.
+  // Android browsers may throttle work in the background. When the rider
+  // returns to the foreground, reacquire the wake lock and resend promptly.
   useEffect(() => {
-    if (orders.length === 0) {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== "visible" || !hasActiveOrders) {
+        return;
+      }
+
+      void requestWakeLock();
+      if (hasEligibleOrders && fixRef.current) {
+        void pushLocation(true);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [hasActiveOrders, hasEligibleOrders, pushLocation, requestWakeLock]);
+
+  // One fixed-cadence heartbeat for all eligible deliveries.
+  useEffect(() => {
+    if (!hasEligibleOrders) {
       return;
     }
 
     void pushLocation();
-    const id = window.setInterval(() => void pushLocation(), PUSH_INTERVAL_MS);
-    return () => window.clearInterval(id);
-  }, [orders.length, pushLocation]);
+    const id = window.setInterval(
+      () => void pushLocation(),
+      PUSH_INTERVAL_MS,
+    );
+    return () => {
+      window.clearInterval(id);
+      if (retryTimeoutRef.current !== null) {
+        window.clearTimeout(retryTimeoutRef.current);
+        retryTimeoutRef.current = null;
+      }
+      retryAttemptRef.current = 0;
+    };
+  }, [hasEligibleOrders, pushLocation]);
 
   // Share the first fix immediately instead of waiting for the next tick.
   useEffect(() => {
-    if (fix) {
+    if (fix && hasEligibleOrders) {
       void pushLocation();
     }
-  }, [fix, pushLocation]);
+  }, [fix, hasEligibleOrders, pushLocation]);
 
-  const activeOrders = useMemo(
-    () => orders.filter((order) => order.status === "out_for_delivery"),
+  const eligibleOrders = useMemo(
+    () =>
+      orders.filter((order) =>
+        TRACKING_STATUSES.some((status) => status === order.status),
+      ),
     [orders],
   );
 
@@ -364,17 +653,17 @@ export default function RiderLiveGps({
                     fix.accuracy !== null
                       ? ` · ±${Math.round(fix.accuracy)}m`
                       : ""
-                  }`
+                  } · Fix ${new Date(fix.capturedAt).toLocaleTimeString()}`
                 : "Waiting for a location fix. Keep GPS on."}
               {lastPushAt
-                ? ` · Sent ${lastPushAt.toLocaleTimeString()}`
+                ? ` · Server OK ${lastPushAt.toLocaleTimeString()}`
                 : ""}
             </p>
           </div>
         </div>
 
         <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">
-          {activeOrders.length} en route
+          {eligibleOrders.length} tracked
         </span>
       </div>
 
@@ -385,11 +674,23 @@ export default function RiderLiveGps({
         </p>
       )}
 
+      {gpsState === "unsupported" && (
+        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+          GPS needs a secure HTTPS page in a browser that supports location.
+          Open Zingo over HTTPS and allow location, then reopen this delivery.
+        </p>
+      )}
+
       {pushError && (
         <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
           {pushError}
         </p>
       )}
+
+      <p className="mt-2 text-[11px] font-medium text-emerald-900/70">
+        Keep Zingo open in the foreground — Android may pause browser GPS in
+        the background. Returning here resumes live sharing automatically.
+      </p>
 
       {mapTarget && riderPoint && (
         <div className="mt-3">

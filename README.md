@@ -50,6 +50,30 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
    stay visible on the storefront and status follows live stock
 5. `supabase/migrations/005_rider_dispatch_pool.sql` — rider auto-dispatch pool
    (`get_available_rider_orders`, `get_rider_my_orders`, `claim_order_by_rider`)
+6. `supabase/migrations/006_live_tracking.sql` — legacy `orders.rider_*`
+   coordinates, order-specific location RPC, and customer tracking snapshot
+7. `supabase/migrations/007_rider_route_coordinates.sql` — supplier map pins and
+   rider pickup-stop coordinates
+8. `supabase/migrations/008_rider_locations_tracking.sql` — one current
+   `rider_locations` row per rider, one authenticated heartbeat for all active
+   assigned orders, restrictive RLS, and Realtime publication setup
+
+Run migration `008` **before** deploying the matching web build. The migration
+adds `public.rider_locations` to the `supabase_realtime` publication when that
+publication exists. Verify it in the SQL Editor:
+
+```sql
+SELECT schemaname, tablename
+FROM pg_publication_tables
+WHERE pubname = 'supabase_realtime'
+  AND tablename = 'rider_locations';
+```
+
+If the row is missing, add the table under **Database → Replication** (or run
+`ALTER PUBLICATION supabase_realtime ADD TABLE public.rider_locations;`), then
+redeploy/refresh the web app. Direct table access is granted only to
+`authenticated` users and is further limited by RLS; anonymous users receive no
+rider locations.
 
 After registering your account, promote it to admin:
 
@@ -82,6 +106,69 @@ pending → confirmed → preparing → ready_for_pickup
 
 Stock reservation, release, delivery settlement, and COD reconciliation are
 `SECURITY DEFINER` RPCs. Direct table writes cannot bypass those guards.
+
+## Live rider tracking
+
+One rider heartbeat serves every actively assigned delivery. The rider PWA
+watches browser GPS in the foreground, suppresses tiny stationary repeats,
+applies a 5-second upload cadence with bounded exponential-backoff retries, and
+calls the order-independent `update_rider_location` RPC once per heartbeat. The
+RPC derives the rider from `auth.uid()`, verifies an active rider profile and
+active assignment, rejects stale same-session sequence numbers, upserts the
+single `rider_locations` row, and fans the coordinates out to the legacy
+`orders.rider_*` fields for compatibility.
+
+The customer page first loads the authenticated
+`get_live_order_tracking` snapshot, then subscribes to filtered
+`rider_locations` Realtime INSERT/UPDATE events for that order's assigned
+rider. A 15-second snapshot poll remains enabled as the recovery path if
+Realtime is unavailable. Stale GPS is labelled as stale; the hub is only the
+initial assigned-rider placement before the first real fix and is not presented
+as a live rider position.
+
+### Android verification
+
+Use the deployed **HTTPS** origin (or `localhost` on the test device). Browser
+geolocation requires a secure context, so a plain-HTTP LAN address is not a
+valid production GPS test.
+
+1. Sign in as an active rider, claim/assign an order, and open `/rider`.
+2. Allow location when prompted. Confirm the panel shows coordinates,
+   accuracy, fix time, tracked-order count, and a changing **Server OK** time.
+3. In Supabase SQL, confirm one fresh row and increasing sequence numbers:
+
+   ```sql
+   SELECT rider_id, latitude, longitude, accuracy_meters, updated_at, sequence_number
+   FROM public.rider_locations
+   ORDER BY updated_at DESC
+   LIMIT 5;
+   ```
+
+4. As the owning customer, open the order page and move with the rider device:
+   the marker should move without a manual refresh. Repeat with a second
+   active order for the same rider; both customer pages should follow the same
+   heartbeat, and completing one order must not stop the other.
+5. Enable airplane mode briefly, then disable it. The rider panel should show
+   a retry message and resume with a new **Server OK** time; the customer page
+   should resynchronise by Realtime or the 15-second poll.
+6. Return to the rider page after using another app. Foreground return should
+   reacquire the wake lock where supported and resume promptly.
+
+Android browsers may pause or throttle GPS/network work in the background.
+Keep the rider page open and foregrounded for guaranteed testing; do not rely
+on this web PWA for guaranteed background tracking.
+
+### Tracking troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| `GPS permission denied` | Browser site settings → Location → Allow for the HTTPS origin. |
+| `GPS unavailable` | HTTPS/secure context, modern browser, device Location services enabled. |
+| Session expired | Sign in again; the client attempts one session refresh before reporting the failure. |
+| Server OK does not advance | Active rider profile, assigned active order, network connectivity, and the exact RPC error in the browser console during development. |
+| Customer updates only every 15s | Realtime publication row above, `rider_locations.updated_at` advancing, and customer ownership/RLS for the assigned order. |
+| Marker says stale | Rider GPS permission/signal, foreground page state, battery/browser throttling, and the last fix time shown in the rider panel. |
+| OSRM line is amber/dashed | OSRM failed or timed out; the app is showing the labelled straight-line fallback, not a road route. |
 
 ## Product status
 

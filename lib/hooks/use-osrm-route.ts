@@ -31,8 +31,8 @@ type OsrmResponse = {
 
 const OSRM_BASE = "https://router.project-osrm.org/route/v1/driving";
 const OSRM_TIMEOUT_MS = 3500;
-const CACHE_TTL_MS = 15_000;
-const MOVE_THRESHOLD_KM = 0.08;
+const CACHE_TTL_MS = 20_000;
+const MOVE_THRESHOLD_KM = 0.05;
 const DESTINATION_THRESHOLD_KM = 0.02;
 const MIDDLE_STOP_THRESHOLD_KM = 0.05;
 
@@ -207,7 +207,7 @@ function similarRoute(
 
 /**
  * Driving route through an ordered list of waypoints with a 3.5s timeout, a
- * 15s cache and a movement threshold. Both the customer tracking map (two
+ * 20s cache and a 50m movement threshold. Both the customer tracking map (two
  * points) and the rider map (rider -> pickup stops -> customer) use this so
  * they show the same road geometry, distance and per-leg ETA.
  */
