@@ -1,17 +1,11 @@
 "use client";
 
-import { Loader2, LogIn } from "lucide-react";
+import { Loader2, Lock, LogIn, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { resolveHomePath } from "@/lib/auth/resolve-home";
 import { createClient } from "@/lib/supabase/client";
-
-const fieldClass =
-  "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200";
-
-const buttonClass =
-  "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -64,53 +58,62 @@ export default function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
+        <p role="alert" className="alert alert-error text-sm">
           {error}
         </p>
       )}
 
       <div>
-        <label
-          htmlFor="email"
-          className="mb-1 block text-sm font-medium text-slate-700"
-        >
+        <label htmlFor="email" className="label">
           Email
         </label>
-        <input
-          id="email"
-          type="email"
-          required
-          autoComplete="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="you@example.com"
-          className={fieldClass}
-        />
+        <div className="relative">
+          <Mail
+            size={16}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle"
+            aria-hidden="true"
+          />
+          <input
+            id="email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="you@example.com"
+            className="field pl-11"
+          />
+        </div>
       </div>
 
       <div>
-        <label
-          htmlFor="password"
-          className="mb-1 block text-sm font-medium text-slate-700"
-        >
+        <label htmlFor="password" className="label">
           Password
         </label>
-        <input
-          id="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          placeholder="Your password"
-          className={fieldClass}
-        />
+        <div className="relative">
+          <Lock
+            size={16}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle"
+            aria-hidden="true"
+          />
+          <input
+            id="password"
+            type="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Your password"
+            className="field pl-11"
+          />
+        </div>
       </div>
 
-      <button type="submit" disabled={isPending} className={buttonClass}>
+      <button
+        type="submit"
+        disabled={isPending}
+        className="btn btn-md btn-primary btn-block min-h-[3rem]"
+      >
         {isPending ? (
           <Loader2 size={16} className="animate-spin" aria-hidden="true" />
         ) : (
@@ -118,6 +121,11 @@ export default function LoginForm() {
         )}
         {isPending ? "Logging in..." : "Log in"}
       </button>
+
+      <p className="text-center text-[11px] leading-relaxed text-subtle">
+        Your account keeps your checkout details and order history in one
+        place.
+      </p>
     </form>
   );
 }

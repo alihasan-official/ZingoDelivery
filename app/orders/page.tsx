@@ -1,4 +1,4 @@
-import { ArrowRight, Package, ShoppingBag } from "lucide-react";
+import { ArrowRight, Package, ReceiptText, ShoppingBag } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -87,7 +87,7 @@ export default async function OrdersPage() {
     : 0;
 
   return (
-    <main className="w-full bg-slate-50 pb-28">
+    <main className="w-full bg-canvas pb-28">
       {featured && (
         <div className="mx-auto w-full max-w-4xl">
           <OrderTrackingHero
@@ -97,49 +97,41 @@ export default async function OrdersPage() {
         </div>
       )}
 
-      <div className="mx-auto w-full max-w-3xl px-4 pt-6">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-7">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-              My orders
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="eyebrow">Order history</p>
+            <h1 className="title-1 mt-1.5 text-content">My orders</h1>
+            <p className="mt-1 text-sm text-muted">
               Live tracking and cash-on-delivery receipts in one place.
             </p>
           </div>
           {rows.length > 0 && (
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-600 shadow-sm ring-1 ring-inset ring-slate-200">
+            <span className="badge border border-line bg-surface text-muted shadow-sm">
+              <ReceiptText size={12} aria-hidden="true" />
               {rows.length} order{rows.length === 1 ? "" : "s"}
             </span>
           )}
         </div>
 
         {error && (
-          <p
-            role="alert"
-            className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
+          <p role="alert" className="alert alert-error mb-4">
             Orders could not be loaded. Refresh to retry.
           </p>
         )}
 
         {rows.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-            <ShoppingBag
-              size={30}
-              className="mx-auto text-slate-400"
-              aria-hidden="true"
-            />
-            <p className="mt-3 text-base font-bold text-slate-900">
+          <div className="card rounded-3xl border-dashed px-6 py-16 text-center">
+            <span className="icon-tile mx-auto h-14 w-14 rounded-2xl">
+              <ShoppingBag size={24} aria-hidden="true" />
+            </span>
+            <p className="mt-4 text-base font-bold text-content">
               No orders yet
             </p>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-slate-600">
+            <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
               Your COD orders will appear here with live status updates.
             </p>
-            <Link
-              href="/"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
-            >
+            <Link href="/" className="btn btn-md btn-primary mt-5">
               Start shopping
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
@@ -150,12 +142,12 @@ export default async function OrdersPage() {
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-black tracking-tight text-slate-900">
+                    <p className="text-sm font-black tracking-tight text-content">
                       {featured.order_number}
                     </p>
                     <OrderStatusPill status={featured.status} />
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-subtle">
                     {formatDhakaDateTime(featured.created_at)}
                   </p>
                 </div>
@@ -174,9 +166,9 @@ export default async function OrdersPage() {
             )}
 
             {history.length > 0 && (
-              <section className="mt-7">
-                <h2 className="mb-3 text-[11px] font-black uppercase tracking-[0.16em] text-slate-500">
-                  Order history
+              <section className="mt-8">
+                <h2 className="mb-3 text-[11px] font-black uppercase tracking-[0.16em] text-subtle">
+                  Past orders
                 </h2>
 
                 <ul className="space-y-3">
@@ -187,29 +179,29 @@ export default async function OrdersPage() {
                       <li key={order.id}>
                         <Link
                           href={`/orders/${order.id}`}
-                          className="group block overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-200 hover:shadow-md"
+                          className="card card-hover group block p-4"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm font-black tracking-tight text-slate-900">
+                                <span className="text-sm font-black tracking-tight text-content">
                                   {order.order_number}
                                 </span>
                                 <OrderStatusPill status={order.status} />
                               </div>
-                              <p className="mt-1 text-xs text-slate-500">
+                              <p className="mt-1.5 text-xs text-subtle">
                                 {formatDhakaDateTime(order.created_at)} ·{" "}
                                 {itemCount} item{itemCount === 1 ? "" : "s"}
                               </p>
                             </div>
 
-                            <p className="text-base font-black text-slate-900">
+                            <p className="text-base font-black tracking-tight text-content">
                               {formatBdt(Number(order.total_payable))}
                             </p>
                           </div>
 
-                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                            <p className="line-clamp-1 min-w-0 text-xs text-slate-500">
+                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
+                            <p className="line-clamp-1 min-w-0 text-xs text-muted">
                               <Package
                                 size={12}
                                 className="mr-1 inline align-[-1px]"
@@ -217,7 +209,7 @@ export default async function OrdersPage() {
                               />
                               {order.delivery_address}
                             </p>
-                            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-700 group-hover:text-brand-800">
+                            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-brand-700 dark:text-brand-300">
                               Details
                               <ArrowRight size={13} aria-hidden="true" />
                             </span>

@@ -44,7 +44,7 @@ export default function LiveTrackingMapInner({
   riderStale,
   route,
   routeFallback,
-  mapClassName = "h-56 w-full overflow-hidden rounded-2xl bg-slate-100 sm:h-64",
+  mapClassName = "h-56 w-full overflow-hidden rounded-2xl bg-surface-2 sm:h-64",
   recenterClassName = "bottom-2 right-2",
   showLiveBadge = true,
 }: LiveTrackingMapInnerProps) {
@@ -221,7 +221,7 @@ export default function LiveTrackingMapInner({
       routeRef.current.setLatLngs(route);
       routeCasingRef.current.setLatLngs(route);
       routeRef.current.setStyle({
-        color: routeFallback ? "#fb923c" : "#f97316",
+        color: routeFallback ? "#f59e0b" : "#059669",
         dashArray: routeFallback ? "6 8" : undefined,
       });
       return;
@@ -237,7 +237,7 @@ export default function LiveTrackingMapInner({
     routeCasingRef.current = casing;
 
     const line = L.polyline(route, {
-      color: routeFallback ? "#fb923c" : "#f97316",
+      color: routeFallback ? "#f59e0b" : "#059669",
       weight: 5,
       opacity: 0.95,
       dashArray: routeFallback ? "6 8" : undefined,
@@ -253,9 +253,9 @@ export default function LiveTrackingMapInner({
       <div ref={containerRef} className={mapClassName} />
 
       {showLiveBadge && (
-        <div className="pointer-events-none absolute left-2 top-2 z-[500] inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm backdrop-blur">
+        <div className="glass pointer-events-none absolute left-2 top-2 z-[500] inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-brand-700 shadow-sm dark:text-brand-300">
           <span
-            className="zingo-live-pulse text-emerald-500"
+            className="zingo-live-pulse text-brand-500"
             aria-hidden="true"
           />
           Live
@@ -265,7 +265,7 @@ export default function LiveTrackingMapInner({
       <button
         type="button"
         onClick={recenter}
-        className={`absolute z-[500] inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-3 py-2 text-[11px] font-bold text-slate-700 shadow-md backdrop-blur transition hover:bg-white hover:text-brand-700 ${recenterClassName}`}
+        className={`absolute z-[500] inline-flex items-center gap-1 rounded-full border border-line bg-surface/95 px-3 py-2 text-[11px] font-bold text-muted shadow-md backdrop-blur transition hover:text-brand-700 dark:hover:text-brand-300 ${recenterClassName}`}
       >
         <LocateFixed size={13} aria-hidden="true" />
         Re-center

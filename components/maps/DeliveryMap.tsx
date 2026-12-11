@@ -9,7 +9,7 @@ const ChittagongMapPicker = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-64 w-full animate-pulse items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-xs font-medium text-slate-500 sm:h-72">
+      <div className="flex h-64 w-full animate-pulse items-center justify-center rounded-2xl border border-line bg-surface-2 text-xs font-medium text-muted sm:h-72">
         Loading Chittagong map…
       </div>
     ),

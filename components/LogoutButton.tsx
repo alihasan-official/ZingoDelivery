@@ -28,12 +28,10 @@ export default function LogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={isPending}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-muted shadow-sm transition hover:border-brand-300 hover:text-content disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-brand-700"
     >
-      <LogOut size={16} aria-hidden="true" />
-      <span className="hidden sm:inline">
-        {isPending ? "Signing out..." : "Log out"}
-      </span>
+      <LogOut size={15} aria-hidden="true" />
+      <span>{isPending ? "Signing out..." : "Log out"}</span>
     </button>
   );
 }

@@ -1,6 +1,14 @@
 "use client";
 
-import { CheckCircle2, Loader2, UserPlus } from "lucide-react";
+import {
+  CheckCircle2,
+  Loader2,
+  Lock,
+  Mail,
+  Phone,
+  UserPlus,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -8,12 +16,6 @@ import { useState, type FormEvent } from "react";
 import { resolveHomePath } from "@/lib/auth/resolve-home";
 import { createClient } from "@/lib/supabase/client";
 import { normalizeBdPhone } from "@/lib/validation/phone";
-
-const fieldClass =
-  "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200";
-
-const buttonClass =
-  "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60";
 
 export default function RegisterForm() {
   const router = useRouter();
@@ -97,20 +99,18 @@ export default function RegisterForm() {
 
   if (isSuccess) {
     return (
-      <div className="space-y-4 text-center">
-        <CheckCircle2
-          size={36}
-          className="mx-auto text-emerald-500"
-          aria-hidden="true"
-        />
-        <p className="text-sm leading-relaxed text-slate-600">
-          Account created. Check your email to confirm your address, then log
-          in to start ordering.
-        </p>
-        <Link
-          href="/login"
-          className="inline-flex items-center justify-center rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
-        >
+      <div className="space-y-5 text-center">
+        <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
+          <CheckCircle2 size={30} aria-hidden="true" />
+        </span>
+        <div>
+          <p className="text-base font-bold text-content">Check your inbox</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Account created. Confirm your email address, then log in to start
+            ordering.
+          </p>
+        </div>
+        <Link href="/login" className="btn btn-md btn-primary btn-block">
           Go to login
         </Link>
       </div>
@@ -120,96 +120,111 @@ export default function RegisterForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
+        <p role="alert" className="alert alert-error text-sm">
           {error}
         </p>
       )}
 
       <div>
-        <label
-          htmlFor="fullName"
-          className="mb-1 block text-sm font-medium text-slate-700"
-        >
+        <label htmlFor="fullName" className="label">
           Full name
         </label>
-        <input
-          id="fullName"
-          type="text"
-          required
-          autoComplete="name"
-          value={fullName}
-          onChange={(event) => setFullName(event.target.value)}
-          placeholder="Your full name"
-          className={fieldClass}
-        />
+        <div className="relative">
+          <UserRound
+            size={16}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle"
+            aria-hidden="true"
+          />
+          <input
+            id="fullName"
+            type="text"
+            required
+            autoComplete="name"
+            value={fullName}
+            onChange={(event) => setFullName(event.target.value)}
+            placeholder="Your full name"
+            className="field pl-11"
+          />
+        </div>
       </div>
 
       <div>
-        <label
-          htmlFor="email"
-          className="mb-1 block text-sm font-medium text-slate-700"
-        >
+        <label htmlFor="email" className="label">
           Email
         </label>
-        <input
-          id="email"
-          type="email"
-          required
-          autoComplete="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="you@example.com"
-          className={fieldClass}
-        />
+        <div className="relative">
+          <Mail
+            size={16}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle"
+            aria-hidden="true"
+          />
+          <input
+            id="email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="you@example.com"
+            className="field pl-11"
+          />
+        </div>
       </div>
 
       <div>
-        <label
-          htmlFor="phone"
-          className="mb-1 block text-sm font-medium text-slate-700"
-        >
+        <label htmlFor="phone" className="label">
           BD phone
         </label>
-        <input
-          id="phone"
-          type="tel"
-          required
-          inputMode="tel"
-          autoComplete="tel"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value)}
-          placeholder="01712345678"
-          className={fieldClass}
-        />
-        <p className="mt-1 text-xs text-slate-500">
-          Chittagong delivery riders will call this number.
-        </p>
+        <div className="relative">
+          <Phone
+            size={16}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle"
+            aria-hidden="true"
+          />
+          <input
+            id="phone"
+            type="tel"
+            required
+            inputMode="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="01712345678"
+            className="field pl-11"
+          />
+        </div>
+        <p className="hint">Chittagong delivery riders will call this number.</p>
       </div>
 
       <div>
-        <label
-          htmlFor="password"
-          className="mb-1 block text-sm font-medium text-slate-700"
-        >
+        <label htmlFor="password" className="label">
           Password
         </label>
-        <input
-          id="password"
-          type="password"
-          required
-          minLength={6}
-          autoComplete="new-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          placeholder="At least 6 characters"
-          className={fieldClass}
-        />
+        <div className="relative">
+          <Lock
+            size={16}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle"
+            aria-hidden="true"
+          />
+          <input
+            id="password"
+            type="password"
+            required
+            minLength={6}
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="At least 6 characters"
+            className="field pl-11"
+          />
+        </div>
       </div>
 
-      <button type="submit" disabled={isPending} className={buttonClass}>
+      <button
+        type="submit"
+        disabled={isPending}
+        className="btn btn-md btn-primary btn-block min-h-[3rem]"
+      >
         {isPending ? (
           <Loader2 size={16} className="animate-spin" aria-hidden="true" />
         ) : (

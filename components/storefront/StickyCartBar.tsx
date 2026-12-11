@@ -14,20 +14,20 @@ export default function StickyCartBar() {
   }
 
   return (
-    <div className="fixed inset-x-3 bottom-3 z-40 sm:inset-x-auto sm:left-1/2 sm:w-[30rem] sm:-translate-x-1/2">
+    <div className="safe-bottom fixed inset-x-3 bottom-0 z-40 sm:inset-x-auto sm:left-1/2 sm:w-[30rem] sm:-translate-x-1/2">
       <Link
         href="/checkout"
-        className="flex items-center gap-3 rounded-2xl bg-brand-500 p-3.5 text-white shadow-xl ring-1 ring-brand-400/60 transition hover:bg-brand-600 active:scale-[0.99]"
+        className="flex items-center gap-3 rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 p-3.5 text-white shadow-lift ring-1 ring-white/15 transition hover:brightness-105 active:scale-[0.99]"
       >
-        <span className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
-          <ShoppingBag size={18} aria-hidden="true" />
-          <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-slate-900 px-1 text-[10px] font-black leading-none text-white ring-2 ring-brand-500">
+        <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+          <ShoppingBag size={19} aria-hidden="true" />
+          <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white px-1 text-[10px] font-black leading-none text-brand-700 shadow-sm">
             {itemCount}
           </span>
         </span>
 
         <span className="min-w-0 flex-1">
-          <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">
+          <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-white/75">
             {itemCount} item{itemCount === 1 ? "" : "s"} in cart
           </span>
           <span className="block text-lg font-black leading-tight">
@@ -35,7 +35,7 @@ export default function StickyCartBar() {
           </span>
         </span>
 
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-2 text-sm font-black text-brand-600">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-4 py-2.5 text-sm font-black text-brand-700 shadow-sm">
           Checkout
           <ArrowRight size={15} aria-hidden="true" />
         </span>

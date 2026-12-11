@@ -13,10 +13,10 @@ export default function ProductCard({
   const available = Math.max(0, product.available_stock);
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md">
+    <article className="card card-hover group flex flex-col overflow-hidden">
       <Link
         href={`/products/${product.slug}`}
-        className="relative block aspect-square overflow-hidden bg-slate-100"
+        className="relative block aspect-square overflow-hidden bg-surface-2"
       >
         {product.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -24,43 +24,49 @@ export default function ProductCard({
             src={product.image_url}
             alt={product.name}
             loading="lazy"
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
           />
         ) : (
-          <span className="flex h-full w-full items-center justify-center text-slate-400">
+          <span className="flex h-full w-full items-center justify-center text-subtle">
             <Package size={30} aria-hidden="true" />
           </span>
         )}
 
-        {available <= 0 && (
-          <span className="absolute inset-x-0 bottom-0 bg-slate-900/75 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide text-white">
-            Out of stock
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ink/25 to-transparent"
+        />
+
+        {available > 0 && available <= 5 && (
+          <span className="badge absolute left-2.5 top-2.5 bg-amber-400/95 text-amber-950 shadow-sm">
+            Only {available} left
           </span>
         )}
-        {available > 0 && available <= 5 && (
-          <span className="absolute left-2 top-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">
-            Only {available} left
+
+        {available <= 0 && (
+          <span className="absolute inset-x-0 bottom-0 bg-ink/70 px-2 py-2 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
+            Out of stock
           </span>
         )}
       </Link>
 
-      <div className="flex flex-1 flex-col gap-2 p-3">
+      <div className="flex flex-1 flex-col gap-2.5 p-3.5">
         <div className="min-w-0 flex-1">
           {product.category_name && (
-            <p className="truncate text-[10px] font-bold uppercase tracking-wide text-brand-600">
+            <p className="truncate text-[9px] font-bold uppercase tracking-[0.16em] text-brand-700 dark:text-brand-300">
               {product.category_name}
             </p>
           )}
           <Link
             href={`/products/${product.slug}`}
-            className="mt-0.5 line-clamp-2 block text-sm font-semibold leading-snug text-slate-900 hover:text-brand-700"
+            className="mt-1 line-clamp-2 block text-sm font-bold leading-snug text-content hover:text-brand-700 dark:hover:text-brand-300"
           >
             {product.name}
           </Link>
-          <p className="mt-0.5 text-xs text-slate-500">{product.unit_label}</p>
+          <p className="mt-1 text-xs text-subtle">{product.unit_label}</p>
         </div>
 
-        <p className="text-lg font-black tracking-tight text-slate-900">
+        <p className="text-lg font-black tracking-tight text-content">
           {formatBdt(Number(product.selling_price))}
         </p>
 

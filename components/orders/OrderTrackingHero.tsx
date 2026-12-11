@@ -24,7 +24,7 @@ const LiveTrackingMapInner = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full animate-pulse items-center justify-center bg-slate-200 text-xs font-medium text-slate-500">
+      <div className="flex h-full w-full animate-pulse items-center justify-center bg-surface-2 text-xs font-medium text-muted">
         Loading live map…
       </div>
     ),
@@ -419,7 +419,7 @@ export default function OrderTrackingHero({
 
   return (
     <div className="relative">
-      <div className="relative h-[340px] w-full overflow-hidden rounded-b-3xl bg-slate-200 shadow-md sm:h-[420px]">
+      <div className="relative h-[340px] w-full overflow-hidden rounded-b-4xl bg-surface-2 shadow-soft sm:h-[420px]">
         {tracking && hubPoint ? (
           <LiveTrackingMapInner
             hub={hubPoint}
@@ -434,9 +434,9 @@ export default function OrderTrackingHero({
           />
         ) : (
           <>
-            <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-slate-200 via-slate-100 to-slate-200" />
+            <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-surface-2 via-surface to-surface-2" />
             <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-2 text-xs font-bold text-slate-600 shadow-sm backdrop-blur">
+              <span className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold text-muted shadow-sm">
                 <RefreshCw
                   size={13}
                   className={error ? "" : "animate-spin"}
@@ -448,26 +448,26 @@ export default function OrderTrackingHero({
           </>
         )}
 
-        <div className="pointer-events-none absolute left-3 top-3 z-[500] inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-white shadow-sm backdrop-blur">
-          <span className="zingo-live-pulse text-emerald-400" aria-hidden="true" />
+        <div className="pointer-events-none absolute left-3 top-3 z-[500] inline-flex items-center gap-1.5 rounded-full bg-ink/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-white shadow-sm backdrop-blur">
+          <span className="zingo-live-pulse text-brand-400" aria-hidden="true" />
           Live tracking
         </div>
       </div>
 
-      <div className="relative z-10 mx-3 -mt-6 rounded-2xl border border-slate-100 bg-white p-4 shadow-lg">
+      <div className="relative z-10 mx-3 -mt-6 rounded-3xl border border-line bg-surface p-4 shadow-lift sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-600">
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-700 dark:text-brand-300">
               Order {orderNumber}
             </p>
-            <h2 className="mt-1 text-xl font-black leading-tight tracking-tight text-slate-900 sm:text-2xl">
+            <h2 className="mt-1 text-xl font-black leading-tight tracking-tight text-content sm:text-2xl">
               {headline.title}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">{headline.detail}</p>
+            <p className="mt-1 text-sm text-muted">{headline.detail}</p>
           </div>
 
           {active && routeState ? (
-            <span className="shrink-0 rounded-2xl bg-brand-500 px-3 py-2 text-center text-white shadow-sm">
+            <span className="shrink-0 rounded-2xl bg-gradient-to-b from-brand-500 to-brand-600 px-3 py-2 text-center text-white shadow-glow">
               <span className="block text-[9px] font-bold uppercase tracking-[0.12em] text-white/80">
                 ETA
               </span>
@@ -492,12 +492,14 @@ export default function OrderTrackingHero({
                 <div key={label} className="flex-1">
                   <div
                     className={`relative h-1.5 rounded-full ${
-                      done ? "bg-brand-500" : "bg-slate-200"
+                      done
+                        ? "bg-gradient-to-r from-brand-500 to-brand-600"
+                        : "bg-surface-2"
                     }`}
                   >
                     {current && (
                       <span
-                        className="absolute inset-0 animate-pulse rounded-full bg-brand-400 shadow-[0_0_12px_2px_rgba(249,115,22,0.55)]"
+                        className="absolute inset-0 animate-pulse rounded-full bg-brand-400 shadow-[0_0_12px_2px_rgba(16,185,129,0.55)]"
                         aria-hidden="true"
                       />
                     )}
@@ -505,10 +507,10 @@ export default function OrderTrackingHero({
                   <p
                     className={`mt-1.5 text-[10px] leading-tight ${
                       current
-                        ? "font-black text-brand-700"
+                        ? "font-black text-brand-700 dark:text-brand-300"
                         : done
-                          ? "font-semibold text-slate-600"
-                          : "text-slate-400"
+                          ? "font-semibold text-muted"
+                          : "text-subtle"
                     }`}
                   >
                     {label}
@@ -521,19 +523,19 @@ export default function OrderTrackingHero({
 
         {routeState && tracking && active && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-content px-2.5 py-1 text-[11px] font-bold text-surface">
               <Clock3 size={11} aria-hidden="true" />
               {routeState.etaMin} min
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-inset ring-slate-200">
+            <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-muted">
               <Route size={11} aria-hidden="true" />
               {formatNumber(routeState.distanceKm)} km
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ${
                 routeState.source === "osrm"
-                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                  : "bg-amber-50 text-amber-700 ring-amber-200"
+                  ? "bg-brand-50 text-brand-700 ring-brand-200 dark:bg-brand-950/50 dark:text-brand-300 dark:ring-brand-900"
+                  : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900"
               }`}
             >
               {routeState.source === "osrm" ? "OSRM route" : "Approx route"}
@@ -544,18 +546,18 @@ export default function OrderTrackingHero({
         {active && (
           <div className="mt-3">
             {riderAssigned ? (
-              <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+              <div className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 p-3 dark:border-brand-900 dark:bg-brand-950/40">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
                   <Bike size={20} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-black text-slate-900">
+                  <p className="truncate text-sm font-black text-content">
                     {tracking?.rider_name ?? "Your rider"}
                   </p>
-                  <p className="text-[11px] font-bold text-emerald-700">
+                  <p className="text-[11px] font-bold text-brand-700 dark:text-brand-300">
                     Zingo Delivery Partner
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-subtle">
                     {riderHasFix
                       ? riderStale
                         ? `Last GPS ${riderAge ?? "a while ago"}`
@@ -566,23 +568,23 @@ export default function OrderTrackingHero({
                 {tracking?.rider_phone && (
                   <a
                     href={`tel:${tracking.rider_phone}`}
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98]"
+                    className="btn btn-sm btn-primary shrink-0 px-3.5"
                   >
-                    <Phone size={16} aria-hidden="true" />
-                    Call Rider
+                    <Phone size={15} aria-hidden="true" />
+                    <span className="hidden sm:inline">Call Rider</span>
                   </a>
                 )}
               </div>
             ) : (
-              <div className="flex items-center gap-3 rounded-2xl border border-amber-100 bg-amber-50 px-3 py-3">
+              <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-3 dark:border-amber-900 dark:bg-amber-950/40">
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white">
                   <Bike size={17} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900">
+                  <p className="text-sm font-bold text-content">
                     Finding a nearby rider
                   </p>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-[11px] text-muted">
                     The map updates automatically once a rider accepts.
                   </p>
                 </div>
@@ -592,15 +594,21 @@ export default function OrderTrackingHero({
         )}
 
         {tracking && active && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
-            <Wallet size={14} className="text-emerald-600" aria-hidden="true" />
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-muted">
+            <Wallet
+              size={14}
+              className="text-brand-600 dark:text-brand-400"
+              aria-hidden="true"
+            />
             Keep {formatBdt(tracking.total_payable)} ready in cash.
           </div>
         )}
 
         {error && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-            <p className="text-xs font-medium text-amber-800">{error}</p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-900 dark:bg-amber-950/40">
+            <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
+              {error}
+            </p>
             <button
               type="button"
               onClick={() => {
@@ -608,7 +616,7 @@ export default function OrderTrackingHero({
                 setLoading(true);
                 setRefreshKey((value) => value + 1);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-surface px-2.5 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/60"
             >
               <RefreshCw size={12} aria-hidden="true" />
               Retry
@@ -618,8 +626,8 @@ export default function OrderTrackingHero({
 
         {!tracking && !error && loading && (
           <div className="mt-4 space-y-2">
-            <div className="h-2 w-2/3 animate-pulse rounded-full bg-slate-200" />
-            <div className="h-2 w-1/2 animate-pulse rounded-full bg-slate-200" />
+            <div className="h-2 w-2/3 animate-pulse rounded-full bg-surface-2" />
+            <div className="h-2 w-1/2 animate-pulse rounded-full bg-surface-2" />
           </div>
         )}
       </div>

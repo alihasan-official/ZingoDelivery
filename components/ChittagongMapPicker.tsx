@@ -330,8 +330,8 @@ export default function ChittagongMapPicker({
 
   return (
     <div className="relative">
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="relative rounded-t-2xl border-b border-slate-100 p-2.5">
+      <div className="card-flat overflow-hidden">
+        <div className="relative rounded-t-2xl border-b border-line p-2.5">
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -342,14 +342,14 @@ export default function ChittagongMapPicker({
             <div className="relative min-w-0 flex-1">
               <Search
                 size={15}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
                 aria-hidden="true"
               />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search area, road or landmark in Chittagong"
-                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-8 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                className="field py-2.5 pl-9 pr-8 text-base"
                 aria-label="Search for a location in Chittagong"
               />
               {query.length > 0 && (
@@ -361,7 +361,7 @@ export default function ChittagongMapPicker({
                     setResultsOpen(false);
                     setSearchError(null);
                   }}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-subtle transition hover:bg-surface-2 hover:text-content"
                   aria-label="Clear search"
                 >
                   <X size={14} />
@@ -371,7 +371,7 @@ export default function ChittagongMapPicker({
             <button
               type="submit"
               disabled={searching}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn btn-sm btn-dark shrink-0 px-3"
             >
               {searching ? (
                 <Loader2 size={14} className="animate-spin" aria-hidden="true" />
@@ -383,23 +383,23 @@ export default function ChittagongMapPicker({
           </form>
 
           {resultsOpen && results.length > 0 && (
-            <div className="absolute inset-x-2 top-full z-[1200] mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-              <ul className="max-h-56 divide-y divide-slate-100 overflow-auto">
+            <div className="absolute inset-x-2 top-full z-[1200] mt-1 overflow-hidden rounded-2xl border border-line bg-surface shadow-lift">
+              <ul className="max-h-56 divide-y divide-line overflow-auto">
                 {results.map((result, index) => (
                   <li key={`${result.lat}-${result.lon}-${index}`}>
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => chooseResult(result)}
-                      className="flex w-full items-start gap-2 px-3 py-2.5 text-left text-xs text-slate-700 hover:bg-brand-50"
+                      className="flex w-full items-start gap-2 px-3 py-2.5 text-left text-xs text-muted transition hover:bg-brand-50 dark:hover:bg-brand-950/50"
                     >
                       <MapPin
                         size={14}
-                        className="mt-0.5 shrink-0 text-brand-600"
+                        className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400"
                         aria-hidden="true"
                       />
                       <span className="min-w-0">
-                        <span className="line-clamp-2 font-semibold text-slate-900">
+                        <span className="line-clamp-2 font-semibold text-content">
                           {result.display_name}
                         </span>
                       </span>
@@ -411,7 +411,7 @@ export default function ChittagongMapPicker({
           )}
 
           {searchError && (
-            <p className="mt-2 text-[11px] font-medium text-amber-700">
+            <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
               {searchError}
             </p>
           )}
@@ -422,7 +422,7 @@ export default function ChittagongMapPicker({
                 key={area.name}
                 type="button"
                 onClick={() => chooseArea(area)}
-                className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                className="chip px-2.5 py-1.5 text-[11px]"
               >
                 {area.name}
               </button>
@@ -433,10 +433,10 @@ export default function ChittagongMapPicker({
         <div className="relative">
           <div
             ref={containerRef}
-            className="h-64 w-full overflow-hidden rounded-b-2xl bg-slate-100 sm:h-72"
+            className="h-64 w-full overflow-hidden bg-surface-2 sm:h-72"
           />
 
-          <div className="absolute left-2 top-2 z-[500] rounded-lg border border-white/70 bg-white/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-600 shadow-sm backdrop-blur">
+          <div className="glass pointer-events-none absolute left-2 top-2 z-[500] rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted shadow-sm">
             Chittagong City
           </div>
 
@@ -445,7 +445,7 @@ export default function ChittagongMapPicker({
               type="button"
               onClick={useCurrentLocation}
               disabled={locating}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/95 px-3 py-2 text-[11px] font-bold text-emerald-700 shadow-md backdrop-blur transition hover:bg-emerald-100 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-2 text-[11px] font-bold text-brand-700 shadow-md backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
             >
               {locating ? (
                 <Loader2 size={13} className="animate-spin" aria-hidden="true" />
@@ -458,7 +458,7 @@ export default function ChittagongMapPicker({
               <button
                 type="button"
                 onClick={clearPin}
-                className="rounded-full border border-slate-200 bg-white/95 p-2 text-slate-500 shadow-md backdrop-blur hover:bg-white hover:text-red-600"
+                className="rounded-full border border-line bg-surface/95 p-2 text-subtle shadow-md backdrop-blur transition hover:text-red-600 dark:hover:text-red-400"
                 aria-label="Clear pinned location"
               >
                 <X size={13} />
@@ -466,19 +466,21 @@ export default function ChittagongMapPicker({
             )}
           </div>
 
-          <div className="pointer-events-none absolute inset-x-2 bottom-2 z-[500] rounded-xl border border-white/60 bg-white/90 px-3 py-1.5 text-[10px] font-medium text-slate-600 shadow-sm backdrop-blur">
-            Tap the map or drag the orange pin to set your exact delivery point.
+          <div className="glass pointer-events-none absolute inset-x-2 bottom-2 z-[500] rounded-xl px-3 py-1.5 text-[10px] font-medium text-muted shadow-sm">
+            Tap the map or drag the green pin to set your exact delivery point.
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-3 py-2">
-          <p className="text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2">
+          <p className="text-[11px] text-subtle">
             {value
               ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`
               : "No pin yet — search an area or tap the map."}
           </p>
           {geoError && (
-            <p className="text-[11px] font-medium text-amber-700">{geoError}</p>
+            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+              {geoError}
+            </p>
           )}
         </div>
       </div>

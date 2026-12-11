@@ -27,12 +27,10 @@ export default function ProfileForm({
   const [state, formAction] = useActionState(saveProfile, emptyFormState);
 
   return (
-    <form action={formAction} className={`${adminCard} p-4 sm:p-5`}>
-      <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-        Account details
-      </h2>
+    <form action={formAction} className={`${adminCard} p-5 sm:p-6`}>
+      <h2 className="eyebrow">Account details</h2>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
         <div>
           <label htmlFor="profile-name" className={adminLabel}>
             Full name
@@ -116,8 +114,8 @@ export default function ProfileForm({
 
       <FormFeedback error={state.error} success={state.success} />
 
-      <div className="mt-4 flex justify-end">
-        <SubmitButton pendingLabel="Saving…">
+      <div className="mt-5 flex justify-end">
+        <SubmitButton pendingLabel="Saving…" className="!rounded-2xl">
           <Save size={15} aria-hidden="true" />
           Save profile
         </SubmitButton>

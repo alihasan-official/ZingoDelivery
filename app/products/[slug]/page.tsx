@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import AddToCart from "@/components/storefront/AddToCart";
 import ProductCard from "@/components/storefront/ProductCard";
+import SiteFooter from "@/components/storefront/SiteFooter";
 import { createClient } from "@/lib/supabase/server";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 
@@ -69,12 +70,12 @@ export default async function ProductPage({ params }: { params: Params }) {
   const outOfStock = available <= 0;
 
   return (
-    <main className="min-h-[calc(100vh-3.5rem)] pb-16">
-      <div className="mx-auto w-full max-w-6xl px-4 pt-5">
-        <nav className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+    <main className="min-h-[calc(100vh-4rem)] bg-canvas pb-16">
+      <div className="container-page pt-6">
+        <nav className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-subtle">
           <Link
             href="/"
-            className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-brand-700"
+            className="inline-flex items-center gap-1 font-semibold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
           >
             <ArrowLeft size={13} aria-hidden="true" />
             Shop
@@ -84,18 +85,18 @@ export default async function ProductPage({ params }: { params: Params }) {
               <span aria-hidden="true">/</span>
               <Link
                 href={`/?category=${encodeURIComponent(product.category_slug)}`}
-                className="hover:text-brand-700"
+                className="transition hover:text-brand-700 dark:hover:text-brand-300"
               >
                 {product.category_name}
               </Link>
             </>
           )}
           <span aria-hidden="true">/</span>
-          <span className="truncate text-slate-700">{product.name}</span>
+          <span className="truncate text-muted">{product.name}</span>
         </nav>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="relative aspect-square overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
+          <div className="relative aspect-square overflow-hidden rounded-4xl border border-line bg-surface-2 shadow-soft">
             {product.image_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -104,12 +105,12 @@ export default async function ProductPage({ params }: { params: Params }) {
                 className="h-full w-full object-cover"
               />
             ) : (
-              <span className="flex h-full w-full items-center justify-center text-slate-300">
+              <span className="flex h-full w-full items-center justify-center text-subtle">
                 <Package size={56} aria-hidden="true" />
               </span>
             )}
             {outOfStock && (
-              <span className="absolute left-3 top-3 rounded-full bg-slate-900/80 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
+              <span className="badge absolute left-4 top-4 bg-ink/80 text-white backdrop-blur">
                 Out of stock
               </span>
             )}
@@ -117,27 +118,23 @@ export default async function ProductPage({ params }: { params: Params }) {
 
           <div className="flex flex-col">
             {product.category_name && (
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-600">
-                {product.category_name}
-              </p>
+              <p className="eyebrow">{product.category_name}</p>
             )}
-            <h1 className="mt-1 text-2xl font-black leading-tight tracking-tight text-slate-900 sm:text-3xl">
-              {product.name}
-            </h1>
+            <h1 className="display-2 mt-2 text-content">{product.name}</h1>
 
-            <p className="mt-1 text-sm text-slate-500">{product.unit_label}</p>
+            <p className="mt-2 text-sm text-subtle">{product.unit_label}</p>
 
-            <div className="mt-4 flex flex-wrap items-end gap-3">
-              <p className="text-3xl font-black tracking-tight text-slate-900">
+            <div className="mt-5 flex flex-wrap items-end gap-3">
+              <p className="text-4xl font-black tracking-tighter text-content">
                 {formatBdt(Number(product.selling_price))}
               </p>
               <span
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+                className={`badge ring-1 ring-inset ${
                   outOfStock
-                    ? "bg-red-50 text-red-700 ring-red-200"
+                    ? "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-900"
                     : available <= product.low_stock_threshold
-                      ? "bg-amber-50 text-amber-700 ring-amber-200"
-                      : "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                      ? "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-900"
+                      : "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900"
                 }`}
               >
                 {outOfStock
@@ -146,7 +143,7 @@ export default async function ProductPage({ params }: { params: Params }) {
               </span>
             </div>
 
-            <div className="mt-5">
+            <div className="mt-6">
               <AddToCart
                 product={{
                   id: product.id,
@@ -161,39 +158,31 @@ export default async function ProductPage({ params }: { params: Params }) {
             </div>
 
             {product.description && (
-              <div className="mt-6">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  About this product
-                </h2>
-                <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+              <section className="card mt-6 p-5">
+                <h2 className="eyebrow">About this product</h2>
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">
                   {product.description}
                 </p>
-              </div>
+              </section>
             )}
 
-            <ul className="mt-6 space-y-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
-              <li className="flex items-start gap-2">
-                <Wallet
-                  size={16}
-                  className="mt-0.5 shrink-0 text-brand-600"
-                  aria-hidden="true"
-                />
+            <ul className="mt-5 space-y-3 rounded-3xl border border-line bg-surface-2/60 p-4 text-sm text-muted">
+              <li className="flex items-start gap-2.5">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-600 shadow-sm dark:text-brand-400">
+                  <Wallet size={15} aria-hidden="true" />
+                </span>
                 Cash on delivery — pay the rider in BDT when it arrives.
               </li>
-              <li className="flex items-start gap-2">
-                <MapPin
-                  size={16}
-                  className="mt-0.5 shrink-0 text-brand-600"
-                  aria-hidden="true"
-                />
+              <li className="flex items-start gap-2.5">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-600 shadow-sm dark:text-brand-400">
+                  <MapPin size={15} aria-hidden="true" />
+                </span>
                 Delivered across open Chittagong zones.
               </li>
-              <li className="flex items-start gap-2">
-                <ShieldCheck
-                  size={16}
-                  className="mt-0.5 shrink-0 text-brand-600"
-                  aria-hidden="true"
-                />
+              <li className="flex items-start gap-2.5">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-600 shadow-sm dark:text-brand-400">
+                  <ShieldCheck size={15} aria-hidden="true" />
+                </span>
                 Prices locked at checkout. No hidden fees.
               </li>
             </ul>
@@ -201,11 +190,12 @@ export default async function ProductPage({ params }: { params: Params }) {
         </div>
 
         {related.length > 0 && (
-          <section className="mt-10">
-            <h2 className="mb-3 text-lg font-black tracking-tight text-slate-900">
+          <section className="mt-12">
+            <p className="eyebrow">You may also like</p>
+            <h2 className="title-1 mt-1.5 text-content">
               More in {product.category_name ?? "this aisle"}
             </h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
               {related.map((item) => (
                 <ProductCard key={item.id} product={item} />
               ))}
@@ -213,6 +203,8 @@ export default async function ProductPage({ params }: { params: Params }) {
           </section>
         )}
       </div>
+
+      <SiteFooter />
     </main>
   );
 }

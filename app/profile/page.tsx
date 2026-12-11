@@ -29,61 +29,65 @@ export default async function ProfilePage({
     .order("name", { ascending: true });
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-16">
-      <div className="mb-5">
-        <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-          Profile
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          These details prefill your checkout. Customers never see sourcing
-          data.
-        </p>
-      </div>
-
-      {saved === "1" && (
-        <FormFeedback error={null} success="Profile saved." />
-      )}
-
-      <ProfileForm
-        email={user.email ?? ""}
-        defaults={{
-          fullName: profile.full_name ?? "",
-          phone: profile.phone ?? "",
-          address: profile.default_address ?? "",
-          zoneId: profile.default_zone_id ?? "",
-        }}
-        zones={zones ?? []}
-      />
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Link
-          href="/orders"
-          className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-brand-300 hover:text-brand-700"
-        >
-          <ClipboardList
-            size={19}
-            className="text-brand-600"
-            aria-hidden="true"
-          />
-          My orders
-          <ArrowRight size={15} className="ml-auto" aria-hidden="true" />
-        </Link>
-
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-          <ShieldCheck
-            size={19}
-            className="text-emerald-600"
-            aria-hidden="true"
-          />
-          <span>
-            Account role:{" "}
-            <strong className="capitalize text-slate-900">{profile.role}</strong>
-          </span>
+    <main className="min-h-[calc(100vh-4rem)] bg-canvas pb-16">
+      <div className="container-page max-w-3xl py-7 sm:py-10">
+        <div className="mb-6">
+          <p className="eyebrow">Account</p>
+          <h1 className="title-1 mt-1.5 text-content">Profile</h1>
+          <p className="mt-1.5 text-sm text-muted">
+            These details prefill your checkout. Customers never see sourcing
+            data.
+          </p>
         </div>
-      </div>
 
-      <div className="mt-4">
-        <LogoutButton />
+        {saved === "1" && (
+          <FormFeedback error={null} success="Profile saved." />
+        )}
+
+        <ProfileForm
+          email={user.email ?? ""}
+          defaults={{
+            fullName: profile.full_name ?? "",
+            phone: profile.phone ?? "",
+            address: profile.default_address ?? "",
+            zoneId: profile.default_zone_id ?? "",
+          }}
+          zones={zones ?? []}
+        />
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Link
+            href="/orders"
+            className="card card-hover flex items-center gap-3 p-4 text-sm font-bold text-content"
+          >
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+              <ClipboardList size={19} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              My orders
+              <span className="block text-[11px] font-medium text-subtle">
+                Track deliveries and receipts
+              </span>
+            </span>
+            <ArrowRight size={15} className="ml-auto" aria-hidden="true" />
+          </Link>
+
+          <div className="card flex items-center gap-3 p-4 text-sm text-muted">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
+              <ShieldCheck size={19} aria-hidden="true" />
+            </span>
+            <span>
+              Account role:{" "}
+              <strong className="capitalize text-content">
+                {profile.role}
+              </strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <LogoutButton />
+        </div>
       </div>
     </main>
   );

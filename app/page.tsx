@@ -4,20 +4,22 @@ import {
   MapPin,
   Search,
   ShieldCheck,
+  ShoppingBasket,
   Wallet,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import ProductCard from "@/components/storefront/ProductCard";
+import SiteFooter from "@/components/storefront/SiteFooter";
 import StickyCartBar from "@/components/storefront/StickyCartBar";
 import { createClient } from "@/lib/supabase/server";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 
 export const metadata: Metadata = {
-  title: "ZingoDelivery · Chittagong groceries delivered",
+  title: "ZingoDelivery · Fresh groceries delivered in Chittagong",
   description:
-    "Order household essentials and fresh groceries across Chittagong. Cash on delivery, transparent BDT pricing, no cards.",
+    "Order fresh groceries and household essentials across Chittagong. Cash on delivery, transparent BDT pricing, no cards.",
 };
 
 type SortKey = "newest" | "price_asc" | "price_desc";
@@ -122,91 +124,231 @@ export default async function StorefrontHome({
   const base = { q: search, category, sort };
 
   return (
-    <main className="min-h-[calc(100vh-3.5rem)] bg-slate-50 pb-32">
-      <section className="border-b border-brand-100 bg-gradient-to-b from-brand-50 via-white to-slate-50">
-        <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-10 sm:pt-14">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-brand-700 shadow-sm">
-            <Bike size={13} aria-hidden="true" />
-            Chittagong · Cash on delivery
-          </span>
+    <main className="min-h-[calc(100vh-4rem)] bg-canvas pb-32">
+      <section className="relative overflow-hidden border-b border-line/70">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10"
+        >
+          <div className="absolute -left-28 -top-32 h-80 w-80 rounded-full bg-brand-200/50 blur-3xl dark:bg-brand-900/30" />
+          <div className="absolute right-0 top-4 h-72 w-72 rounded-full bg-emerald-100/70 blur-3xl dark:bg-emerald-900/20" />
+          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-canvas to-transparent" />
+        </div>
 
-          <h1 className="mt-4 max-w-2xl text-3xl font-black leading-tight tracking-tight text-slate-900 sm:text-5xl">
-            Everyday essentials,{" "}
-            <span className="text-brand-600">at your doorstep.</span>
-          </h1>
-          <p className="mt-3 max-w-xl text-sm text-slate-600 sm:text-base">
-            Fresh groceries and household basics from Chittagong shops. Pay in
-            cash when the rider arrives — no cards, no surprises.
-          </p>
+        <div className="container-page grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
+          <div className="animate-fade-up">
+            <span className="badge border border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-800 dark:bg-brand-950/50 dark:text-brand-300">
+              <Bike size={13} aria-hidden="true" />
+              Chittagong · Cash on delivery
+            </span>
 
-          <form
-            action="/"
-            method="get"
-            className="mt-6 flex w-full max-w-xl items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-100"
-          >
-            <span className="pl-2 text-slate-400">
-              <Search size={18} aria-hidden="true" />
-            </span>
-            <input
-              type="search"
-              name="q"
-              defaultValue={search}
-              maxLength={80}
-              placeholder="Search rice, oil, eggs…"
-              aria-label="Search products"
-              className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400"
-            />
-            {category && <input type="hidden" name="category" value={category} />}
-            {sort !== "newest" && (
-              <input type="hidden" name="sort" value={sort} />
-            )}
-            <button
-              type="submit"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
-            >
-              Search
-            </button>
-          </form>
-
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
-            <span className="inline-flex items-center gap-1.5">
-              <Wallet size={14} className="text-brand-600" aria-hidden="true" />
-              Cash on delivery
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin size={14} className="text-brand-600" aria-hidden="true" />
-              {formatNumber(openZones.length)} zones open
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck
-                size={14}
-                className="text-brand-600"
-                aria-hidden="true"
-              />
-              Prices in BDT (৳)
-            </span>
-            {deliveryFloor !== null && (
-              <span>
-                Orders from{" "}
-                <strong className="text-slate-900">
-                  {formatBdt(deliveryFloor)}
-                </strong>
+            <h1 className="display-1 mt-5 text-content">
+              Fresh groceries,{" "}
+              <span className="relative inline-block whitespace-nowrap text-brand-600 dark:text-brand-400">
+                delivered with care.
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 240 10"
+                  preserveAspectRatio="none"
+                  className="absolute -bottom-1.5 left-0 h-2.5 w-full text-brand-300 dark:text-brand-700"
+                >
+                  <path
+                    d="M2 7c40-5 82-6 120-3s76 4 116 1"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </span>
-            )}
+            </h1>
+
+            <p className="lede mt-5 max-w-xl">
+              Hand-picked essentials from trusted Chittagong shops, at your
+              door. Pay in cash when it arrives — no cards, no surprises.
+            </p>
+
+            <form
+              action="/"
+              method="get"
+              className="mt-7 flex w-full max-w-xl items-center gap-2 rounded-full border border-line bg-surface p-1.5 pl-4 shadow-soft transition focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-500/10"
+            >
+              <span className="text-subtle">
+                <Search size={18} aria-hidden="true" />
+              </span>
+              <input
+                type="search"
+                name="q"
+                defaultValue={search}
+                maxLength={80}
+                placeholder="Search rice, oil, eggs…"
+                aria-label="Search products"
+                className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-content outline-none placeholder:text-subtle sm:text-base"
+              />
+              {category && (
+                <input type="hidden" name="category" value={category} />
+              )}
+              {sort !== "newest" && (
+                <input type="hidden" name="sort" value={sort} />
+              )}
+              <button
+                type="submit"
+                className="btn btn-md btn-primary shrink-0 px-5"
+              >
+                Search
+              </button>
+            </form>
+
+            <div className="mt-7 grid max-w-xl grid-cols-3 gap-2">
+              {[
+                {
+                  icon: Wallet,
+                  label: "Cash on delivery",
+                  detail: "Pay at the door",
+                },
+                {
+                  icon: MapPin,
+                  label: `${formatNumber(openZones.length)} zones open`,
+                  detail: "Across Chittagong",
+                },
+                {
+                  icon: ShieldCheck,
+                  label: "No hidden fees",
+                  detail: "Prices in BDT",
+                },
+              ].map(({ icon: Icon, label, detail }) => (
+                <div
+                  key={label}
+                  className="rounded-2xl border border-line bg-surface/70 px-3 py-2.5 backdrop-blur"
+                >
+                  <Icon
+                    size={15}
+                    className="text-brand-600 dark:text-brand-400"
+                    aria-hidden="true"
+                  />
+                  <p className="mt-1.5 text-[11px] font-bold leading-tight text-content">
+                    {label}
+                  </p>
+                  <p className="mt-0.5 hidden text-[10px] leading-tight text-subtle sm:block">
+                    {detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative mx-auto hidden w-full max-w-md lg:block">
+            <div className="animate-float">
+              <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-800 p-7 text-white shadow-lift">
+                <div
+                  aria-hidden="true"
+                  className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-emerald-300/20 blur-3xl"
+                />
+
+                <div className="relative">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="badge bg-white/15 text-white ring-1 ring-inset ring-white/25">
+                      <span
+                        className="zingo-live-pulse text-emerald-200"
+                        aria-hidden="true"
+                      />
+                      Live in Chittagong
+                    </span>
+                    <ShoppingBasket
+                      size={22}
+                      className="text-white/80"
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                  <p className="mt-9 text-[11px] font-bold uppercase tracking-[0.22em] text-white/70">
+                    Zones open now
+                  </p>
+                  <p className="mt-1 flex items-end gap-2">
+                    <span className="text-6xl font-black leading-none tracking-tighter">
+                      {formatNumber(openZones.length)}
+                    </span>
+                    <span className="pb-1.5 text-sm font-semibold leading-tight text-white/80">
+                      neighbourhoods
+                      <br />
+                      covered
+                    </span>
+                  </p>
+
+                  <div className="mt-7 space-y-2.5 border-t border-white/15 pt-5 text-sm">
+                    <div className="flex items-center gap-2">
+                      <Wallet
+                        size={16}
+                        className="text-emerald-200"
+                        aria-hidden="true"
+                      />
+                      <span className="text-white/90">Cash on delivery</span>
+                      <span className="ml-auto text-xs font-bold uppercase tracking-wide text-white/70">
+                        BDT
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck
+                        size={16}
+                        className="text-emerald-200"
+                        aria-hidden="true"
+                      />
+                      <span className="text-white/90">
+                        Prices locked at checkout
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Bike
+                        size={16}
+                        className="text-emerald-200"
+                        aria-hidden="true"
+                      />
+                      <span className="text-white/90">
+                        Local shops, local riders
+                      </span>
+                    </div>
+                  </div>
+
+                  {deliveryFloor !== null && (
+                    <div className="mt-5 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/15">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/65">
+                        Orders from
+                      </p>
+                      <p className="text-lg font-black">
+                        {formatBdt(deliveryFloor)}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="absolute -left-6 top-28 hidden rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-lift backdrop-blur sm:block">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-subtle">
+                Riders
+              </p>
+              <p className="text-sm font-black text-content">Local &amp; fast</p>
+            </div>
+            <div className="absolute -right-5 bottom-16 hidden rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-lift backdrop-blur sm:block">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-subtle">
+                Payment
+              </p>
+              <p className="text-sm font-black text-content">Cash on arrival</p>
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-6xl px-4 pt-6">
+      <div className="container-page pt-8 sm:pt-10">
         {categories.length > 0 && (
-          <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="hide-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1">
             <Link
               href={buildHref(base, { category: "" })}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                category
-                  ? "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
-                  : "border-brand-600 bg-brand-600 text-white shadow-sm"
-              }`}
+              className={`chip ${category ? "" : "chip-active"}`}
             >
               All products
             </Link>
@@ -216,11 +358,7 @@ export default async function StorefrontHome({
                 <Link
                   key={item.id}
                   href={buildHref(base, { category: item.slug })}
-                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? "border-brand-600 bg-brand-600 text-white shadow-sm"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
-                  }`}
+                  className={`chip ${active ? "chip-active" : ""}`}
                 >
                   {item.name}
                 </Link>
@@ -229,20 +367,20 @@ export default async function StorefrontHome({
           </div>
         )}
 
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-black tracking-tight text-slate-900 sm:text-xl">
+            <p className="eyebrow">The aisle</p>
+            <h2 className="title-1 mt-1.5 text-content">
               {activeCategory ? activeCategory.name : "All products"}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="mt-1 text-xs text-subtle">
               {formatNumber(products.length)} item
               {products.length === 1 ? "" : "s"}
               {search ? ` matching “${search}”` : ""}
             </p>
           </div>
 
-          <div className="flex items-center gap-1 text-xs">
-            <span className="mr-1 font-semibold text-slate-500">Sort</span>
+          <div className="inline-flex items-center gap-1 rounded-full border border-line bg-surface p-1 shadow-sm">
             {(
               [
                 ["newest", "Newest"],
@@ -253,10 +391,10 @@ export default async function StorefrontHome({
               <Link
                 key={key}
                 href={buildHref(base, { sort: key })}
-                className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
                   sort === key
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-600 hover:bg-slate-200"
+                    ? "bg-content text-surface shadow-sm"
+                    : "text-muted hover:bg-surface-2 hover:text-content"
                 }`}
               >
                 {label}
@@ -266,37 +404,34 @@ export default async function StorefrontHome({
         </div>
 
         {loadFailed && (
-          <p
-            role="alert"
-            className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
+          <p role="alert" className="alert alert-error mb-4">
             The catalog could not be loaded right now. Refresh the page to try
             again.
           </p>
         )}
 
         {products.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-            <p className="text-base font-bold text-slate-900">
+          <div className="card rounded-3xl border-dashed px-6 py-16 text-center">
+            <span className="icon-tile mx-auto h-14 w-14 rounded-2xl">
+              <ShoppingBasket size={24} aria-hidden="true" />
+            </span>
+            <p className="mt-4 text-base font-bold text-content">
               {search || category ? "No products found" : "Catalog coming soon"}
             </p>
-            <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
+            <p className="mx-auto mt-1 max-w-md text-sm text-muted">
               {search || category
                 ? "Try a different search or browse all categories."
                 : "The storefront is being stocked up. Check back shortly."}
             </p>
             {(search || category) && (
-              <Link
-                href="/"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
-              >
+              <Link href="/" className="btn btn-md btn-primary mt-5">
                 Clear filters
                 <ArrowRight size={15} aria-hidden="true" />
               </Link>
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {products.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -304,6 +439,7 @@ export default async function StorefrontHome({
         )}
       </div>
 
+      <SiteFooter />
       <StickyCartBar />
     </main>
   );

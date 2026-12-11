@@ -103,7 +103,7 @@ const PIN_SHADOW =
   "filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.28));";
 
 const CUSTOMER_PIN_SVG = `<svg viewBox="0 0 36 46" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="${PIN_SHADOW}">
-  <path d="M18 45s15-14.8 15-27A15 15 0 1 0 3 18c0 12.2 15 27 15 27Z" fill="#ea580c" stroke="#9a3412" stroke-width="1.5"/>
+  <path d="M18 45s15-14.8 15-27A15 15 0 1 0 3 18c0 12.2 15 27 15 27Z" fill="#059669" stroke="#064e3b" stroke-width="1.5"/>
   <circle cx="18" cy="18" r="5.5" fill="white"/>
 </svg>`;
 
@@ -122,7 +122,7 @@ const BIKE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
   <path d="M12 17.5V14l-3-3 4-3 2 3h2"/>
 </svg>`;
 
-/** Orange pin used for the customer's exact drop-off point. */
+/** Emerald pin used for the customer's exact drop-off point. */
 export function createCustomerPinIcon(): L.DivIcon {
   return L.divIcon({
     className: "zingo-marker",

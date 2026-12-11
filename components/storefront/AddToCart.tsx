@@ -20,7 +20,7 @@ export default function AddToCart({
   if (outOfStock) {
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-xl bg-slate-100 px-3 font-semibold text-slate-500 ${
+        className={`inline-flex items-center justify-center rounded-full bg-surface-2 px-3 font-semibold text-subtle ${
           compact ? "min-h-[44px] w-full text-xs" : "h-11 text-sm"
         }`}
       >
@@ -32,7 +32,7 @@ export default function AddToCart({
   if (!isReady) {
     return (
       <span
-        className={`inline-flex animate-pulse items-center justify-center rounded-xl bg-slate-100 px-3 font-semibold text-slate-400 ${
+        className={`inline-flex animate-pulse items-center justify-center rounded-full bg-surface-2 px-3 font-semibold text-subtle ${
           compact ? "min-h-[44px] w-full text-xs" : "h-11 w-28 text-sm"
         }`}
       >
@@ -48,7 +48,7 @@ export default function AddToCart({
         {!compact && (
           <Link
             href="/cart"
-            className="text-xs font-semibold text-brand-700 hover:text-brand-800"
+            className="text-xs font-bold text-brand-700 transition hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
           >
             View cart
           </Link>
@@ -61,8 +61,8 @@ export default function AddToCart({
     <button
       type="button"
       onClick={() => addItem(product, 1)}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 font-semibold text-white shadow-sm transition hover:bg-brand-700 active:scale-[0.98] ${
-        compact ? "min-h-[44px] w-full px-3 text-xs" : "h-11 px-4 text-sm"
+      className={`btn btn-primary ${
+        compact ? "min-h-[44px] w-full px-3 text-xs" : "btn-lg"
       }`}
     >
       {compact ? (

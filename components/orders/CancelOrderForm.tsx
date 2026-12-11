@@ -20,15 +20,19 @@ export default function CancelOrderForm({
   const [reason, setReason] = useState("");
 
   return (
-    <details className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-slate-900 [&::-webkit-details-marker]:hidden">
+    <details className="card group overflow-hidden">
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-2 px-4 py-3.5 text-sm font-bold text-content [&::-webkit-details-marker]:hidden">
         <span className="inline-flex items-center gap-2">
-          <XCircle size={16} className="text-red-600" aria-hidden="true" />
+          <XCircle
+            size={16}
+            className="text-red-600 dark:text-red-400"
+            aria-hidden="true"
+          />
           Cancel this order
         </span>
         <ChevronDown
           size={16}
-          className="text-slate-400 transition group-open:rotate-180"
+          className="text-subtle transition group-open:rotate-180"
           aria-hidden="true"
         />
       </summary>
@@ -44,11 +48,11 @@ export default function CancelOrderForm({
             event.preventDefault();
           }
         }}
-        className="border-t border-slate-100 p-4"
+        className="border-t border-line p-4"
       >
         <input type="hidden" name="order_id" value={orderId} />
 
-        <p className="text-xs text-slate-600">
+        <p className="text-xs leading-relaxed text-muted">
           You can cancel while the order is still pending. This releases the
           reserved stock immediately.
         </p>
@@ -76,7 +80,7 @@ export default function CancelOrderForm({
           <SubmitButton
             variant="danger"
             pendingLabel="Cancelling…"
-            className="min-h-[44px] w-full rounded-xl"
+            className="min-h-[44px] w-full !rounded-2xl"
           >
             <XCircle size={15} aria-hidden="true" />
             Cancel order

@@ -48,8 +48,8 @@ function OrderTimeline({ status }: { status: OrderStatus }) {
             <span
               className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${
                 complete
-                  ? "bg-emerald-600 text-white ring-emerald-600"
-                  : "bg-white text-slate-300 ring-slate-300"
+                  ? "bg-gradient-to-br from-brand-500 to-brand-700 text-white ring-brand-600"
+                  : "bg-surface text-subtle ring-line"
               }`}
             >
               {complete ? (
@@ -61,15 +61,15 @@ function OrderTimeline({ status }: { status: OrderStatus }) {
             <span
               className={`text-sm ${
                 active
-                  ? "font-bold text-slate-900"
+                  ? "font-bold text-content"
                   : complete
-                    ? "font-medium text-slate-700"
-                    : "text-slate-400"
+                    ? "font-medium text-muted"
+                    : "text-subtle"
               }`}
             >
               {label}
               {active && (
-                <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
+                <span className="badge ml-2 bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-950/50 dark:text-brand-300 dark:ring-brand-900">
                   Current
                 </span>
               )}
@@ -161,7 +161,7 @@ export default async function OrderDetailPage({
         : "Cash on delivery";
 
   return (
-    <main className="w-full bg-slate-50 pb-16">
+    <main className="w-full bg-canvas pb-16">
       <div className="mx-auto w-full max-w-4xl">
         <OrderTrackingHero
           orderNumber={order.order_number}
@@ -169,54 +169,54 @@ export default async function OrderDetailPage({
         />
       </div>
 
-      <div className="mx-auto w-full max-w-4xl px-4 pt-5">
+      <div className="mx-auto w-full max-w-4xl px-4 pt-6">
         <ClearCartOnOrder clear={placed === "1"} />
 
         <Link
           href="/orders"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-700"
+          className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
         >
           <ArrowLeft size={13} aria-hidden="true" />
           All orders
         </Link>
 
         {placed === "1" && (
-          <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-            <p className="text-sm font-bold text-emerald-900">
-              Order placed — thank you!
-            </p>
-            <p className="mt-0.5 text-xs text-emerald-800">
-              Keep {formatBdt(Number(order.total_payable))} ready in cash. The
-              rider will collect it on delivery.
-            </p>
+          <div className="alert alert-success mt-3">
+            <div>
+              <p className="font-bold">Order placed — thank you!</p>
+              <p className="mt-0.5 text-xs">
+                Keep {formatBdt(Number(order.total_payable))} ready in cash. The
+                rider will collect it on delivery.
+              </p>
+            </div>
           </div>
         )}
 
         {cancelled === "1" && (
-          <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <p className="text-sm font-bold text-amber-900">Order cancelled</p>
-            <p className="mt-0.5 text-xs text-amber-800">
-              Reserved stock has been released. You can place a new order any
-              time.
-            </p>
+          <div className="alert alert-warning mt-3">
+            <div>
+              <p className="font-bold">Order cancelled</p>
+              <p className="mt-0.5 text-xs">
+                Reserved stock has been released. You can place a new order any
+                time.
+              </p>
+            </div>
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-black tracking-tight text-slate-900">
-                {order.order_number}
-              </h1>
+              <h1 className="title-1 text-content">{order.order_number}</h1>
               <OrderStatusPill status={order.status} />
               {isCancelled && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-700 ring-1 ring-inset ring-red-200">
+                <span className="badge bg-red-50 text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-900">
                   <XCircle size={11} aria-hidden="true" />
                   Closed
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-subtle">
               Placed {formatDhakaDateTime(order.created_at)}
               {order.delivered_at &&
                 ` · Delivered ${formatDhakaDateTime(order.delivered_at)}`}
@@ -224,7 +224,7 @@ export default async function OrderDetailPage({
           </div>
         </div>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_330px]">
           <div className="space-y-4">
             <OrderReceipt
               status={order.status}
@@ -244,36 +244,28 @@ export default async function OrderDetailPage({
               address={order.delivery_address}
             />
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <h2 className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                Contact & payment
-              </h2>
-              <div className="mt-3 space-y-2 text-sm text-slate-700">
-                <p className="flex items-start gap-2">
-                  <Phone
-                    size={15}
-                    className="mt-0.5 shrink-0 text-brand-600"
-                    aria-hidden="true"
-                  />
-                  <span>
+            <section className="card p-4 sm:p-5">
+              <h2 className="eyebrow">Contact &amp; payment</h2>
+              <div className="mt-3.5 space-y-2.5 text-sm text-muted">
+                <p className="flex items-start gap-2.5">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-brand-600 dark:text-brand-400">
+                    <Phone size={15} aria-hidden="true" />
+                  </span>
+                  <span className="pt-1.5">
                     {order.customer_name} · {order.customer_phone}
                   </span>
                 </p>
-                <p className="flex items-start gap-2">
-                  <Wallet
-                    size={15}
-                    className="mt-0.5 shrink-0 text-brand-600"
-                    aria-hidden="true"
-                  />
-                  <span>{paymentLabel}</span>
+                <p className="flex items-start gap-2.5">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-brand-600 dark:text-brand-400">
+                    <Wallet size={15} aria-hidden="true" />
+                  </span>
+                  <span className="pt-1.5">{paymentLabel}</span>
                 </p>
-                <p className="flex items-start gap-2">
-                  <Package
-                    size={15}
-                    className="mt-0.5 shrink-0 text-brand-600"
-                    aria-hidden="true"
-                  />
-                  <span>
+                <p className="flex items-start gap-2.5">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-brand-600 dark:text-brand-400">
+                    <Package size={15} aria-hidden="true" />
+                  </span>
+                  <span className="pt-1.5">
                     {items.length} item{items.length === 1 ? "" : "s"} ·{" "}
                     {order.distance_method === "osrm"
                       ? "Driving route"
@@ -287,7 +279,7 @@ export default async function OrderDetailPage({
                   href={`https://www.openstreetmap.org/?mlat=${order.delivery_lat}&mlon=${order.delivery_lng}#map=17/${order.delivery_lat}/${order.delivery_lng}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-800"
+                  className="mt-3.5 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
                 >
                   <MapPin size={13} aria-hidden="true" />
                   Open pinned location
@@ -296,12 +288,12 @@ export default async function OrderDetailPage({
             </section>
 
             {openReturn && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <section className="card p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-slate-900">
+                  <p className="text-sm font-bold text-content">
                     {RETURN_LABEL[openReturn.status]}
                   </p>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-inset ring-slate-200">
+                  <span className="badge border border-line bg-surface-2 text-muted">
                     {openReturn.status === "requested"
                       ? "Under review"
                       : openReturn.status === "approved"
@@ -311,7 +303,7 @@ export default async function OrderDetailPage({
                           : "Closed"}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1.5 text-xs leading-relaxed text-muted">
                   Requested {formatDhakaDateTime(openReturn.created_at)}. Our
                   team will contact you if more details are needed.
                 </p>
@@ -329,13 +321,11 @@ export default async function OrderDetailPage({
           </div>
 
           <aside className="space-y-4">
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:sticky lg:top-20">
-              <h2 className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                Status
-              </h2>
+            <section className="card p-4 sm:p-5 lg:sticky lg:top-24">
+              <h2 className="eyebrow">Status</h2>
 
               {isCancelled ? (
-                <div className="mt-3 flex items-start gap-2 rounded-xl bg-red-50 px-3 py-3 text-sm text-red-800">
+                <div className="mt-3 flex items-start gap-2 rounded-2xl bg-red-50 px-3 py-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
                   <XCircle
                     size={17}
                     className="mt-0.5 shrink-0"
@@ -347,12 +337,12 @@ export default async function OrderDetailPage({
                   </p>
                 </div>
               ) : (
-                <div className="mt-3">
+                <div className="mt-4">
                   <OrderTimeline status={order.status} />
                 </div>
               )}
 
-              <p className="mt-4 flex items-start gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              <p className="mt-4 flex items-start gap-1.5 border-t border-line pt-3 text-xs leading-relaxed text-subtle">
                 <Package
                   size={13}
                   className="mt-0.5 shrink-0"

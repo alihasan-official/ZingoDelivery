@@ -87,11 +87,11 @@ export default function CheckoutForm({
 
   if (!isReady) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-8">
-        <div className="h-7 w-40 animate-pulse rounded-lg bg-slate-200" />
-        <div className="mt-4 grid gap-5 lg:grid-cols-[1fr_340px]">
-          <div className="h-96 animate-pulse rounded-2xl bg-slate-200" />
-          <div className="h-64 animate-pulse rounded-2xl bg-slate-200" />
+      <div className="container-page max-w-6xl py-8">
+        <div className="skeleton h-8 w-44" />
+        <div className="mt-4 grid gap-5 lg:grid-cols-[1fr_350px]">
+          <div className="skeleton h-[26rem] rounded-3xl" />
+          <div className="skeleton h-72 rounded-3xl" />
         </div>
       </div>
     );
@@ -99,21 +99,16 @@ export default function CheckoutForm({
 
   if (items.length === 0) {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-md flex-col items-center justify-center px-4 py-16 text-center">
-        <span className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-50 text-brand-600">
+      <div className="container-page flex min-h-[calc(100vh-4rem)] max-w-md flex-col items-center justify-center py-16 text-center">
+        <span className="icon-tile h-16 w-16 rounded-3xl">
           <ShoppingBag size={28} aria-hidden="true" />
         </span>
-        <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-900">
-          Nothing to check out
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="title-1 mt-5 text-content">Nothing to check out</h1>
+        <p className="mt-1.5 text-sm text-muted">
           Add products to your cart first, then come back to place the COD
           order.
         </p>
-        <Link
-          href="/"
-          className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
-        >
+        <Link href="/" className="btn btn-md btn-primary mt-6">
           Browse products
         </Link>
       </div>
@@ -122,20 +117,15 @@ export default function CheckoutForm({
 
   if (zones.length === 0) {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-md flex-col items-center justify-center px-4 py-16 text-center">
-        <span className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-50 text-amber-600">
+      <div className="container-page flex min-h-[calc(100vh-4rem)] max-w-md flex-col items-center justify-center py-16 text-center">
+        <span className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
           <MapPin size={28} aria-hidden="true" />
         </span>
-        <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-900">
-          Delivery is paused
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="title-1 mt-5 text-content">Delivery is paused</h1>
+        <p className="mt-1.5 text-sm text-muted">
           No delivery zones are open right now. Please check back shortly.
         </p>
-        <Link
-          href="/"
-          className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
-        >
+        <Link href="/" className="btn btn-md btn-primary mt-6">
           Back to shop
         </Link>
       </div>
@@ -143,23 +133,23 @@ export default function CheckoutForm({
   }
 
   return (
-    <form action={formAction} className="mx-auto w-full max-w-6xl px-4 py-6">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Link
-            href="/cart"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-700"
-          >
-            <ArrowLeft size={13} aria-hidden="true" />
-            Back to cart
-          </Link>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-            Checkout
-          </h1>
-          <p className="text-sm text-slate-500">
-            Cash on delivery · {itemCount} item{itemCount === 1 ? "" : "s"}
-          </p>
-        </div>
+    <form
+      action={formAction}
+      className="container-page max-w-6xl py-6 sm:py-8"
+    >
+      <div className="mb-6">
+        <Link
+          href="/cart"
+          className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+        >
+          <ArrowLeft size={13} aria-hidden="true" />
+          Back to cart
+        </Link>
+        <p className="eyebrow mt-3">Almost there</p>
+        <h1 className="title-1 mt-1.5 text-content">Checkout</h1>
+        <p className="mt-1 text-sm text-muted">
+          Cash on delivery · {itemCount} item{itemCount === 1 ? "" : "s"}
+        </p>
       </div>
 
       <input type="hidden" name="items" value={payload} />
@@ -174,18 +164,13 @@ export default function CheckoutForm({
         value={point ? point.lng.toFixed(6) : ""}
       />
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-5">
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-              Recipient
-            </h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-[1fr_350px]">
+        <div className="space-y-4">
+          <section className="card p-4 sm:p-6">
+            <h2 className="eyebrow">Recipient</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div>
-                <label
-                  htmlFor="checkout-name"
-                  className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500"
-                >
+                <label htmlFor="checkout-name" className="label">
                   Full name
                 </label>
                 <input
@@ -196,15 +181,12 @@ export default function CheckoutForm({
                   maxLength={120}
                   defaultValue={defaults.name}
                   autoComplete="name"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                  className="field"
                 />
               </div>
 
               <div>
-                <label
-                  htmlFor="checkout-phone"
-                  className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500"
-                >
+                <label htmlFor="checkout-phone" className="label">
                   Mobile number
                 </label>
                 <input
@@ -216,22 +198,17 @@ export default function CheckoutForm({
                   defaultValue={defaults.phone}
                   autoComplete="tel"
                   placeholder="01712345678"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                  className="field"
                 />
               </div>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-              Delivery
-            </h2>
+          <section className="card p-4 sm:p-6">
+            <h2 className="eyebrow">Delivery</h2>
 
-            <div className="mt-3">
-              <label
-                htmlFor="checkout-zone"
-                className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500"
-              >
+            <div className="mt-4">
+              <label htmlFor="checkout-zone" className="label">
                 Zone
               </label>
               <select
@@ -240,7 +217,7 @@ export default function CheckoutForm({
                 required
                 value={zoneId}
                 onChange={(event) => setZoneId(event.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                className="field"
               >
                 {zones.map((entry) => (
                   <option key={entry.id} value={entry.id}>
@@ -251,7 +228,7 @@ export default function CheckoutForm({
             </div>
 
             {zone && (
-              <div className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <div className="mt-3 rounded-2xl border border-line bg-surface-2 px-3.5 py-3 text-xs text-muted">
                 <p>{zone.areas_description ?? "Coverage as configured."}</p>
                 <p className="mt-1">
                   Base {formatBdt(Number(zone.base_fee))} +{" "}
@@ -263,11 +240,8 @@ export default function CheckoutForm({
               </div>
             )}
 
-            <div className="mt-3">
-              <label
-                htmlFor="checkout-address"
-                className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500"
-              >
+            <div className="mt-4">
+              <label htmlFor="checkout-address" className="label">
                 Address
               </label>
               <textarea
@@ -281,20 +255,20 @@ export default function CheckoutForm({
                 onChange={(event) => setAddress(event.target.value)}
                 autoComplete="street-address"
                 placeholder="House, road, landmark, area…"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                className="field"
               />
             </div>
 
-            <div className="mt-3">
+            <div className="mt-5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
                   Pin location{" "}
-                  <span className="font-medium normal-case text-slate-400">
+                  <span className="font-medium normal-case tracking-normal text-subtle">
                     (optional, improves distance)
                   </span>
                 </p>
                 {point && straightKm !== null && (
-                  <p className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
+                  <p className="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
                     ~{formatNumber(straightKm)} km straight-line
                   </p>
                 )}
@@ -310,16 +284,14 @@ export default function CheckoutForm({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-              Payment
-            </h2>
-            <div className="mt-3 flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-3 text-sm text-brand-800">
-              <Wallet size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <section className="card p-4 sm:p-6">
+            <h2 className="eyebrow">Payment</h2>
+            <div className="alert alert-info mt-4">
+              <Wallet size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
               <div>
-                <p className="font-semibold">Cash on delivery</p>
-                <p className="text-xs text-brand-700">
-                  Pay the rider the total shown below in BDT when your order
+                <p className="font-bold">Cash on delivery</p>
+                <p className="mt-0.5 text-xs leading-relaxed">
+                  Pay the rider the total shown here in BDT when your order
                   arrives. No card or online payment is needed.
                 </p>
               </div>
@@ -327,38 +299,34 @@ export default function CheckoutForm({
           </section>
         </div>
 
-        <aside className="h-fit space-y-3 lg:sticky lg:top-20">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-              Order summary
-            </h2>
+        <aside className="h-fit space-y-3 lg:sticky lg:top-24">
+          <div className="card p-4 sm:p-5">
+            <h2 className="eyebrow">Order summary</h2>
 
-            <ul className="mt-3 max-h-56 space-y-2 overflow-auto pr-1">
+            <ul className="mt-4 max-h-56 space-y-2 overflow-auto pr-1">
               {items.map((item) => (
                 <li
                   key={item.id}
                   className="flex items-center justify-between gap-2 text-xs"
                 >
-                  <span className="min-w-0 truncate text-slate-600">
+                  <span className="min-w-0 truncate text-muted">
                     {item.quantity} × {item.name}
                   </span>
-                  <span className="shrink-0 font-semibold text-slate-900">
+                  <span className="shrink-0 font-bold text-content">
                     {formatBdt(item.price * item.quantity)}
                   </span>
                 </li>
               ))}
             </ul>
 
-            <dl className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-sm">
+            <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
               <div className="flex items-center justify-between">
-                <dt className="text-slate-600">Subtotal</dt>
-                <dd className="font-semibold text-slate-900">
-                  {formatBdt(subtotal)}
-                </dd>
+                <dt className="text-muted">Subtotal</dt>
+                <dd className="font-bold text-content">{formatBdt(subtotal)}</dd>
               </div>
               <div className="flex items-center justify-between">
-                <dt className="text-slate-600">Delivery</dt>
-                <dd className="font-semibold text-slate-900">
+                <dt className="text-muted">Delivery</dt>
+                <dd className="font-bold text-content">
                   {freeDelivery
                     ? "Free"
                     : deliveryFrom !== null
@@ -366,15 +334,15 @@ export default function CheckoutForm({
                       : "—"}
                 </dd>
               </div>
-              <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-                <dt className="font-bold text-slate-900">Pay on delivery</dt>
-                <dd className="text-lg font-black text-slate-900">
+              <div className="flex items-center justify-between border-t border-line pt-3">
+                <dt className="font-bold text-content">Pay on delivery</dt>
+                <dd className="text-xl font-black tracking-tight text-content">
                   {totalFrom !== null ? `${formatBdt(totalFrom)}+` : "—"}
                 </dd>
               </div>
             </dl>
 
-            <p className="mt-1 flex items-start gap-1 text-[11px] text-slate-500">
+            <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-subtle">
               <Info size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
               Delivery uses driving distance. Pin your location for the
               closest estimate; the final fee is confirmed before the order is
@@ -382,20 +350,17 @@ export default function CheckoutForm({
             </p>
 
             {belowMinimum && (
-              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+              <p className="alert alert-warning mt-3 text-xs font-semibold">
                 Add {formatBdt(shortfall)} more to meet this zone&apos;s{" "}
                 {formatBdt(Number(zone.min_order_amount))} minimum.{" "}
-                <Link href="/cart" className="font-bold underline">
+                <Link href="/cart" className="underline">
                   Edit cart
                 </Link>
               </p>
             )}
 
             {state.error && (
-              <p
-                role="alert"
-                className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
-              >
+              <p role="alert" className="alert alert-error mt-3 text-xs">
                 {state.error}
               </p>
             )}
@@ -404,7 +369,7 @@ export default function CheckoutForm({
               <SubmitButton
                 pendingLabel="Placing order…"
                 disabled={belowMinimum || locating}
-                className="min-h-[52px] w-full rounded-2xl text-base font-black"
+                className="min-h-[52px] w-full !rounded-2xl text-base font-black"
               >
                 <ShieldCheck size={17} aria-hidden="true" />
                 Place COD Order
@@ -412,7 +377,7 @@ export default function CheckoutForm({
               </SubmitButton>
             </div>
 
-            <p className="mt-2 text-center text-[11px] text-slate-500">
+            <p className="mt-2.5 text-center text-[11px] text-subtle">
               You can cancel while the order is still pending.
             </p>
           </div>
