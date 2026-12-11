@@ -211,14 +211,16 @@ export default function CheckoutForm({
       className="container-page max-w-6xl py-6 pb-28 sm:py-8 sm:pb-28 lg:pb-8"
     >
       <div className="mb-6">
-        <Link
-          href="/cart"
-          className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
-        >
-          <ArrowLeft size={13} aria-hidden="true" />
-          Back to cart
-        </Link>
-        <p className="eyebrow mt-3">Almost there</p>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/cart"
+            className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+          >
+            <ArrowLeft size={13} aria-hidden="true" />
+            Back to cart
+          </Link>
+          <p className="eyebrow">Almost there</p>
+        </div>
         <h1 className="title-1 mt-1.5 text-content">Checkout</h1>
         <p className="mt-1 text-sm text-muted">
           Cash on delivery · {itemCount} item{itemCount === 1 ? "" : "s"} · pay
@@ -240,7 +242,7 @@ export default function CheckoutForm({
 
       <div className="grid gap-5 lg:grid-cols-[1fr_350px]">
         <div className="space-y-4">
-          <details className="card group overflow-hidden lg:hidden">
+          <details className="card group overflow-hidden dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100 lg:hidden">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
               <ShoppingBag
                 size={15}
@@ -302,7 +304,7 @@ export default function CheckoutForm({
             </div>
           </details>
 
-          <section className="card overflow-hidden">
+          <section className="card overflow-hidden dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100">
             <StepHeader step={1} title="Recipient" icon={UserRound} />
             <div className="p-4 sm:p-6">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -319,7 +321,7 @@ export default function CheckoutForm({
                     defaultValue={defaults.name}
                     autoComplete="name"
                     enterKeyHint="next"
-                    className="field"
+                    className="field dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
                   />
                 </div>
 
@@ -338,7 +340,7 @@ export default function CheckoutForm({
                     inputMode="tel"
                     enterKeyHint="next"
                     placeholder="01712345678"
-                    className="field"
+                    className="field dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
                   />
                   <p className="hint">The rider calls this number on arrival.</p>
                 </div>
@@ -346,7 +348,7 @@ export default function CheckoutForm({
             </div>
           </section>
 
-          <section className="card overflow-hidden">
+          <section className="card overflow-hidden dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100">
             <StepHeader step={2} title="Delivery" icon={MapPin} />
             <div className="p-4 sm:p-6">
               <div>
@@ -359,7 +361,7 @@ export default function CheckoutForm({
                   required
                   value={zoneId}
                   onChange={(event) => setZoneId(event.target.value)}
-                  className="field"
+                  className="field dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
                 >
                   {zones.map((entry) => (
                     <option key={entry.id} value={entry.id}>
@@ -367,6 +369,23 @@ export default function CheckoutForm({
                     </option>
                   ))}
                 </select>
+                <div className="mt-3 flex overflow-x-auto gap-2 pb-2 no-scrollbar hide-scrollbar">
+                  {zones.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      aria-pressed={entry.id === zoneId}
+                      onClick={() => setZoneId(entry.id)}
+                      className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition ${
+                        entry.id === zoneId
+                          ? "border-brand-600 bg-brand-600 text-white"
+                          : "border-line bg-surface text-muted dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                      }`}
+                    >
+                      {entry.name}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {zone && (
@@ -398,7 +417,7 @@ export default function CheckoutForm({
                   autoComplete="street-address"
                   enterKeyHint="done"
                   placeholder="House, road, landmark, area…"
-                  className="field"
+                  className="field dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
                 />
               </div>
 
@@ -432,7 +451,7 @@ export default function CheckoutForm({
             </div>
           </section>
 
-          <section className="card overflow-hidden">
+          <section className="card overflow-hidden dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100">
             <StepHeader step={3} title="Payment" icon={Wallet} />
             <div className="p-4 sm:p-6">
               <div className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3.5 dark:border-brand-900 dark:bg-brand-950/40">
@@ -464,7 +483,7 @@ export default function CheckoutForm({
         </div>
 
         <aside className="h-fit space-y-3 lg:sticky lg:top-24">
-          <div className="card p-4 sm:p-5">
+          <div className="card p-4 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="eyebrow">Order summary</h2>
               <span className="badge bg-surface-2 text-muted">
@@ -624,7 +643,7 @@ export default function CheckoutForm({
       </div>
 
       <div
-        className={`safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-3 pt-2.5 backdrop-blur-xl lg:hidden ${
+        className={`safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-3 pt-2.5 backdrop-blur-xl dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100 lg:hidden ${
           keyboardOpen ? "hidden" : ""
         }`}
       >

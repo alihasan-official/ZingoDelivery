@@ -62,7 +62,7 @@ export default async function Navbar() {
 
   return (
     <header className="glass-nav safe-top sticky top-0 z-50">
-      <div className="container-page flex h-16 items-center gap-2">
+      <div className="w-full max-w-screen-md mx-auto flex items-center justify-between px-4 h-16">
         <Link
           href="/"
           className="group flex shrink-0 items-center gap-2 sm:gap-2.5"

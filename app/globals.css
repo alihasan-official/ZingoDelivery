@@ -21,10 +21,15 @@
     --skeleton-shine: 255 255 255;
   }
 
+  html.dark,
   .dark {
     color-scheme: dark;
-    --canvas: 5 14 10;
-    --surface: 10 24 18;
+    --background: #0b1210;
+    --foreground: #ecfdf5;
+    --canvas: 11 18 16;
+    --surface: 19 29 26;
+    background-color: #0b1210;
+    color: rgb(var(--content));
     --surface-2: 15 34 26;
     --line: 30 55 43;
     --content: 236 253 245;
@@ -73,6 +78,16 @@
   [role="button"] {
     touch-action: manipulation;
   }
+}
+
+html.dark .bg-white {
+  background-color: #131d1a !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-brand-50,
+html.dark .bg-slate-50 {
+  background-color: #131d1a !important;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -478,8 +493,7 @@
 }
 
 .dark .leaflet-tile-pane {
-  filter: brightness(0.88) invert(1) hue-rotate(180deg) saturate(0.65)
-    contrast(0.92);
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
 }
 
 .leaflet-container path.zingo-route-line {
