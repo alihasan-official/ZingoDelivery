@@ -14,6 +14,8 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MapPoint } from "@/components/map/mapConfig";
+import type { RiderMapStop } from "@/components/maps/RiderMiniMapInner";
+import { haversineKm } from "@/lib/delivery/geo";
 import { useOsrmRoute } from "@/lib/hooks/use-osrm-route";
 import { createClient } from "@/lib/supabase/client";
 import { formatNumber } from "@/lib/utils/format";
@@ -39,14 +41,25 @@ type RiderFix = {
 
 const PUSH_INTERVAL_MS = 5000;
 
-function directionsHref(target: RiderActiveOrder): string {
-  if (target.delivery_lat !== null && target.delivery_lng !== null) {
-    return `https://www.google.com/maps/dir/?api=1&destination=${target.delivery_lat},${target.delivery_lng}&travelmode=driving`;
-  }
+// Local fallback so this client component never pulls Leaflet in statically.
+const CHITTAGONG_FALLBACK: MapPoint = { lat: 22.3569, lng: 91.7832 };
 
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-    target.delivery_address,
-  )}&travelmode=driving`;
+function directionsHref(
+  target: RiderActiveOrder,
+  stops: RiderMapStop[],
+): string {
+  const destination =
+    target.delivery_lat !== null && target.delivery_lng !== null
+      ? `${target.delivery_lat},${target.delivery_lng}`
+      : encodeURIComponent(target.delivery_address);
+  const waypoints = stops
+    .slice(0, 9)
+    .map((stop) => `${stop.point.lat},${stop.point.lng}`)
+    .join("|");
+
+  return `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=driving${
+    waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : ""
+  }`;
 }
 
 export default function RiderLiveGps({
@@ -209,7 +222,100 @@ export default function RiderLiveGps({
       : null;
 
   const riderPoint: MapPoint | null = fix ? { lat: fix.lat, lng: fix.lng } : null;
-  const route = useOsrmRoute(riderPoint, customerPoint);
+
+  const rawStops = useMemo<RiderMapStop[]>(() => {
+    if (!mapTarget) {
+      return [];
+    }
+
+    return mapTarget.pickup_stops.flatMap((stop, index) => {
+      if (stop.lat === null || stop.lng === null) {
+        return [];
+      }
+
+      return [
+        {
+          key: `${mapTarget.id}-${stop.kind}-${index}`,
+          label: stop.kind === "hub" ? "Zingo hub" : stop.label,
+          kind: stop.kind,
+          point: { lat: stop.lat, lng: stop.lng },
+        },
+      ];
+    });
+  }, [mapTarget]);
+
+  const stopsKey = rawStops
+    .map(
+      (stop) =>
+        `${stop.key}:${stop.point.lat.toFixed(5)}:${stop.point.lng.toFixed(5)}`,
+    )
+    .join("|");
+
+  const rawStopsRef = useRef<RiderMapStop[]>(rawStops);
+  rawStopsRef.current = rawStops;
+  const riderPointRef = useRef<MapPoint | null>(riderPoint);
+  riderPointRef.current = riderPoint;
+
+  const orderedStops = useMemo(() => {
+    const remaining = [...rawStopsRef.current];
+    const ordered: RiderMapStop[] = [];
+    let cursor: MapPoint =
+      riderPointRef.current ?? rawStopsRef.current[0]?.point ?? CHITTAGONG_FALLBACK;
+
+    while (remaining.length > 0) {
+      let bestIndex = 0;
+      let bestKm = Number.POSITIVE_INFINITY;
+
+      remaining.forEach((stop, index) => {
+        const km = haversineKm(
+          cursor.lat,
+          cursor.lng,
+          stop.point.lat,
+          stop.point.lng,
+        );
+
+        if (km < bestKm) {
+          bestKm = km;
+          bestIndex = index;
+        }
+      });
+
+      const [next] = remaining.splice(bestIndex, 1);
+      ordered.push(next);
+      cursor = next.point;
+    }
+
+    return ordered;
+    // Re-order only when the stop set changes. The anchor is the rider's
+    // position at that moment, so the sequence stays stable while riding.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stopsKey]);
+
+  const routePoints = useMemo(
+    () => [
+      riderPoint,
+      ...orderedStops.map((stop) => stop.point),
+      customerPoint,
+    ],
+    [riderPoint, orderedStops, customerPoint],
+  );
+  const route = useOsrmRoute(routePoints);
+
+  const legRows = useMemo(() => {
+    if (!route) {
+      return [];
+    }
+
+    const labels = [
+      ...orderedStops.map((stop) => stop.label),
+      "Customer drop-off",
+    ];
+
+    return labels.flatMap((label, index) => {
+      const leg = route.legs[index];
+      return leg ? [{ key: `${index}-${label}`, label, leg }] : [];
+    });
+  }, [route, orderedStops]);
 
   if (orders.length === 0) {
     return null;
@@ -290,6 +396,7 @@ export default function RiderLiveGps({
           <RiderMiniMapInner
             rider={riderPoint}
             customer={customerPoint}
+            stops={orderedStops}
             route={route?.geometry ?? null}
             routeFallback={route?.source === "fallback"}
           />
@@ -315,13 +422,53 @@ export default function RiderLiveGps({
               </span>
             </div>
           )}
+
+          {legRows.length > 0 && (
+            <ol className="mt-2 space-y-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+              {legRows.map((row, index) => (
+                <li
+                  key={row.key}
+                  className="flex items-center gap-2 text-[11px]"
+                >
+                  <span
+                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black text-white ${
+                      index === legRows.length - 1
+                        ? "bg-emerald-600"
+                        : "bg-slate-900"
+                    }`}
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-semibold text-slate-700">
+                    {row.label}
+                  </span>
+                  <span className="shrink-0 font-bold text-slate-900">
+                    {row.leg.etaMin} min
+                  </span>
+                  <span className="shrink-0 text-slate-500">
+                    {formatNumber(row.leg.distanceKm)} km
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       )}
+
+      {mapTarget &&
+        mapTarget.pickup_stops.some(
+          (stop) => stop.lat === null || stop.lng === null,
+        ) && (
+          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+            Some pickup stops have no map pin, so they are skipped in the
+            route. Ask an admin to pin the supplier location.
+          </p>
+        )}
 
       {mapTarget && (
         <div className="mt-2 flex flex-wrap gap-2">
           <a
-            href={directionsHref(mapTarget)}
+            href={directionsHref(mapTarget, orderedStops)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-800"

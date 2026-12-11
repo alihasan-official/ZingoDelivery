@@ -6,10 +6,16 @@ import { haversineKm } from "@/lib/delivery/geo";
 
 export type RoutePoint = { lat: number; lng: number };
 
+export type OsrmLeg = {
+  distanceKm: number;
+  etaMin: number;
+};
+
 export type OsrmRoute = {
   geometry: [number, number][];
   distanceKm: number;
   etaMin: number;
+  legs: OsrmLeg[];
   source: "osrm" | "fallback";
 };
 
@@ -19,6 +25,7 @@ type OsrmResponse = {
     distance?: number;
     duration?: number;
     geometry?: { coordinates?: [number, number][] };
+    legs?: { distance?: number; duration?: number }[];
   }[];
 };
 
@@ -26,6 +33,8 @@ const OSRM_BASE = "https://router.project-osrm.org/route/v1/driving";
 const OSRM_TIMEOUT_MS = 3500;
 const CACHE_TTL_MS = 15_000;
 const MOVE_THRESHOLD_KM = 0.08;
+const DESTINATION_THRESHOLD_KM = 0.02;
+const MIDDLE_STOP_THRESHOLD_KM = 0.05;
 
 function isPoint(point: RoutePoint | null | undefined): point is RoutePoint {
   return (
@@ -40,30 +49,45 @@ function isPoint(point: RoutePoint | null | undefined): point is RoutePoint {
   );
 }
 
-function fallbackRoute(from: RoutePoint, to: RoutePoint): OsrmRoute {
-  const distanceKm = haversineKm(from.lat, from.lng, to.lat, to.lng) * 1.35;
+function fallbackRoute(points: RoutePoint[]): OsrmRoute {
+  const legs: OsrmLeg[] = [];
+  let totalKm = 0;
+
+  for (let index = 1; index < points.length; index += 1) {
+    const distanceKm =
+      haversineKm(
+        points[index - 1].lat,
+        points[index - 1].lng,
+        points[index].lat,
+        points[index].lng,
+      ) * 1.35;
+
+    totalKm += distanceKm;
+    legs.push({
+      distanceKm,
+      etaMin: Math.max(1, Math.round((distanceKm / 22) * 60)),
+    });
+  }
 
   return {
-    geometry: [
-      [from.lat, from.lng],
-      [to.lat, to.lng],
-    ],
-    distanceKm,
-    etaMin: Math.max(1, Math.round((distanceKm / 22) * 60)),
+    geometry: points.map((point) => [point.lat, point.lng]),
+    distanceKm: totalKm,
+    etaMin: Math.max(1, Math.round((totalKm / 22) * 60)),
+    legs,
     source: "fallback",
   };
 }
 
 async function fetchOsrmRoute(
-  from: RoutePoint,
-  to: RoutePoint,
+  points: RoutePoint[],
   signal: AbortSignal,
 ): Promise<OsrmRoute> {
-  const fallback = fallbackRoute(from, to);
+  const fallback = fallbackRoute(points);
 
   try {
+    const path = points.map((point) => `${point.lng},${point.lat}`).join(";");
     const url =
-      `${OSRM_BASE}/${from.lng},${from.lat};${to.lng},${to.lat}` +
+      `${OSRM_BASE}/${path}` +
       "?overview=full&geometries=geojson&alternatives=false&steps=false";
 
     const response = await fetch(url, {
@@ -100,6 +124,22 @@ async function fetchOsrmRoute(
       return fallback;
     }
 
+    const legs: OsrmLeg[] = points.slice(1).map((_, index) => {
+      const leg = route?.legs?.[index];
+      const fallbackLeg = fallback.legs[index];
+
+      return {
+        distanceKm:
+          typeof leg?.distance === "number" && leg.distance >= 0
+            ? leg.distance / 1000
+            : fallbackLeg.distanceKm,
+        etaMin:
+          typeof leg?.duration === "number" && leg.duration >= 0
+            ? Math.max(1, Math.round(leg.duration / 60))
+            : fallbackLeg.etaMin,
+      };
+    });
+
     const distanceKm =
       typeof route?.distance === "number" && route.distance > 0
         ? route.distance / 1000
@@ -113,6 +153,7 @@ async function fetchOsrmRoute(
       geometry,
       distanceKm,
       etaMin: Math.max(1, Math.round(etaMin)),
+      legs,
       source: "osrm",
     };
   } catch {
@@ -120,44 +161,78 @@ async function fetchOsrmRoute(
   }
 }
 
+function similarRoute(
+  previous: RoutePoint[],
+  next: RoutePoint[],
+): boolean {
+  if (previous.length !== next.length) {
+    return false;
+  }
+
+  const last = next.length - 1;
+
+  if (
+    haversineKm(
+      previous[last].lat,
+      previous[last].lng,
+      next[last].lat,
+      next[last].lng,
+    ) > DESTINATION_THRESHOLD_KM
+  ) {
+    return false;
+  }
+
+  if (
+    haversineKm(previous[0].lat, previous[0].lng, next[0].lat, next[0].lng) >
+    MOVE_THRESHOLD_KM
+  ) {
+    return false;
+  }
+
+  for (let index = 1; index < last; index += 1) {
+    if (
+      haversineKm(
+        previous[index].lat,
+        previous[index].lng,
+        next[index].lat,
+        next[index].lng,
+      ) > MIDDLE_STOP_THRESHOLD_KM
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 /**
- * Driving route between two points with a 3.5s timeout, a 15s cache and a
- * movement threshold. Both the customer tracking map and the rider map use
- * this so they show the same road geometry, distance and ETA.
+ * Driving route through an ordered list of waypoints with a 3.5s timeout, a
+ * 15s cache and a movement threshold. Both the customer tracking map (two
+ * points) and the rider map (rider -> pickup stops -> customer) use this so
+ * they show the same road geometry, distance and per-leg ETA.
  */
 export function useOsrmRoute(
-  from: RoutePoint | null,
-  to: RoutePoint | null,
+  points: (RoutePoint | null)[],
 ): OsrmRoute | null {
   const [route, setRoute] = useState<OsrmRoute | null>(null);
   const cacheRef = useRef<{
-    from: RoutePoint;
-    to: RoutePoint;
+    points: RoutePoint[];
     at: number;
     result: OsrmRoute;
   } | null>(null);
   const inFlightRef = useRef(false);
+  const pointsRef = useRef(points);
+  pointsRef.current = points;
 
-  const fromLat = from?.lat;
-  const fromLng = from?.lng;
-  const toLat = to?.lat;
-  const toLng = to?.lng;
+  const valid = points.filter(isPoint);
+  const key = valid
+    .map((point) => `${point.lat.toFixed(5)},${point.lng.toFixed(5)}`)
+    .join("|");
 
   useEffect(() => {
-    if (
-      fromLat === undefined ||
-      fromLng === undefined ||
-      toLat === undefined ||
-      toLng === undefined
-    ) {
-      setRoute(null);
-      return;
-    }
+    const current = pointsRef.current.filter(isPoint);
 
-    const fromPoint = { lat: fromLat, lng: fromLng };
-    const toPoint = { lat: toLat, lng: toLng };
-
-    if (!isPoint(fromPoint) || !isPoint(toPoint)) {
+    if (current.length < 2) {
       setRoute(null);
       return;
     }
@@ -167,17 +242,14 @@ export function useOsrmRoute(
 
     if (
       cache &&
-      cache.to.lat === toPoint.lat &&
-      cache.to.lng === toPoint.lng &&
-      haversineKm(
-        cache.from.lat,
-        cache.from.lng,
-        fromPoint.lat,
-        fromPoint.lng,
-      ) < MOVE_THRESHOLD_KM &&
-      now - cache.at < CACHE_TTL_MS
+      now - cache.at < CACHE_TTL_MS &&
+      similarRoute(cache.points, current)
     ) {
       setRoute(cache.result);
+      return;
+    }
+
+    if (inFlightRef.current) {
       return;
     }
 
@@ -187,23 +259,17 @@ export function useOsrmRoute(
       OSRM_TIMEOUT_MS,
     );
 
-    if (inFlightRef.current) {
-      window.clearTimeout(timer);
-      return;
-    }
-
     inFlightRef.current = true;
     let cancelled = false;
 
-    void fetchOsrmRoute(fromPoint, toPoint, controller.signal)
+    void fetchOsrmRoute(current, controller.signal)
       .then((result) => {
         if (cancelled) {
           return;
         }
 
         cacheRef.current = {
-          from: fromPoint,
-          to: toPoint,
+          points: current,
           at: Date.now(),
           result,
         };
@@ -217,7 +283,7 @@ export function useOsrmRoute(
     return () => {
       cancelled = true;
     };
-  }, [fromLat, fromLng, toLat, toLng]);
+  }, [key]);
 
   return route;
 }

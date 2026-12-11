@@ -260,7 +260,7 @@ export default function OrderTrackingHero({
       120_000;
 
   const fromPoint = riderPoint ?? hubPoint;
-  const routeState = useOsrmRoute(fromPoint, customerPoint);
+  const routeState = useOsrmRoute([fromPoint, customerPoint]);
   const active = tracking !== null && ACTIVE_STATUSES.includes(tracking.status);
   const currentStage = tracking ? stageIndex(tracking.status) : -1;
   const headline = tracking

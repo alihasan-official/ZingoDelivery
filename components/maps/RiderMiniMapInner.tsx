@@ -17,15 +17,35 @@ import { haversineKm } from "@/lib/delivery/geo";
 
 const FOLLOW_THRESHOLD_KM = 0.15;
 
+export type RiderMapStop = {
+  key: string;
+  label: string;
+  kind: "hub" | "supplier";
+  point: MapPoint;
+};
+
+function createStopIcon(index: number, kind: RiderMapStop["kind"]): L.DivIcon {
+  const tone = kind === "hub" ? "#047857" : "#b45309";
+
+  return L.divIcon({
+    className: "zingo-marker",
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:9999px;background:${tone};color:#fff;font:800 11px/1 system-ui;border:2px solid #fff;box-shadow:0 4px 10px rgba(15,23,42,.32)">${index}</span>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+}
+
 export default function RiderMiniMapInner({
   rider,
   customer,
+  stops = [],
   route,
   routeFallback = false,
   follow = true,
 }: {
   rider: MapPoint;
   customer: MapPoint | null;
+  stops?: RiderMapStop[];
   route: [number, number][] | null;
   routeFallback?: boolean;
   follow?: boolean;
@@ -34,16 +54,12 @@ export default function RiderMiniMapInner({
   const mapRef = useRef<L.Map | null>(null);
   const riderRef = useRef<L.Marker | null>(null);
   const customerRef = useRef<L.Marker | null>(null);
+  const stopsLayerRef = useRef<L.LayerGroup | null>(null);
   const routeRef = useRef<L.Polyline | null>(null);
   const casingRef = useRef<L.Polyline | null>(null);
   const hasFitRef = useRef(false);
   const lastFollowRef = useRef<MapPoint | null>(null);
   const initialRiderRef = useRef(rider);
-  const dataRef = useRef({ rider, customer });
-
-  useEffect(() => {
-    dataRef.current = { rider, customer };
-  }, [rider, customer]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -64,6 +80,7 @@ export default function RiderMiniMapInner({
       mapRef.current = null;
       riderRef.current = null;
       customerRef.current = null;
+      stopsLayerRef.current = null;
       routeRef.current = null;
       casingRef.current = null;
     };
@@ -89,7 +106,12 @@ export default function RiderMiniMapInner({
     if (!hasFitRef.current) {
       hasFitRef.current = true;
       lastFollowRef.current = rider;
-      fitMapToPoints(map, [rider, customer].filter(isValidPoint));
+      fitMapToPoints(
+        map,
+        [rider, ...stops.map((stop) => stop.point), customer].filter(
+          isValidPoint,
+        ),
+      );
       return;
     }
 
@@ -107,7 +129,7 @@ export default function RiderMiniMapInner({
       lastFollowRef.current = rider;
       map.panTo([rider.lat, rider.lng], { animate: true, duration: 0.6 });
     }
-  }, [rider, customer, follow]);
+  }, [rider, customer, stops, follow]);
 
   // Customer drop-off pin.
   useEffect(() => {
@@ -134,6 +156,33 @@ export default function RiderMiniMapInner({
       customerRef.current = marker;
     }
   }, [customer]);
+
+  // Numbered pickup stops (hub + suppliers) in riding order.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) {
+      return;
+    }
+
+    if (!stopsLayerRef.current) {
+      stopsLayerRef.current = L.layerGroup().addTo(map);
+    }
+
+    const layer = stopsLayerRef.current;
+    layer.clearLayers();
+
+    stops.forEach((stop, index) => {
+      const marker = L.marker([stop.point.lat, stop.point.lng], {
+        icon: createStopIcon(index + 1, stop.kind),
+        keyboard: false,
+        zIndexOffset: 300,
+      }).addTo(layer);
+      marker.bindTooltip(`${index + 1}. ${stop.label}`, {
+        direction: "top",
+        offset: [0, -16],
+      });
+    });
+  }, [stops]);
 
   // OSRM road route, with the straight-line fallback when routing fails.
   useEffect(() => {
@@ -182,8 +231,8 @@ export default function RiderMiniMapInner({
     <div className="relative overflow-hidden rounded-xl border border-slate-200">
       <div
         ref={containerRef}
-        className="h-44 w-full bg-slate-100"
-        aria-label="Mini map showing your live position, road route, and the drop-off point"
+        className="h-48 w-full bg-slate-100 sm:h-52"
+        aria-label="Mini map showing your live position, pickup stops, road route, and the drop-off point"
       />
       <span className="pointer-events-none absolute left-2 top-2 z-[500] inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm backdrop-blur">
         <span className="zingo-live-pulse text-emerald-500" aria-hidden="true" />
@@ -197,11 +246,12 @@ export default function RiderMiniMapInner({
             return;
           }
 
-          const data = dataRef.current;
-          lastFollowRef.current = data.rider;
+          lastFollowRef.current = rider;
           fitMapToPoints(
             map,
-            [data.rider, data.customer].filter(isValidPoint),
+            [rider, ...stops.map((stop) => stop.point), customer].filter(
+              isValidPoint,
+            ),
           );
         }}
         className="absolute bottom-2 right-2 z-[500] inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/90 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm backdrop-blur transition hover:bg-white"

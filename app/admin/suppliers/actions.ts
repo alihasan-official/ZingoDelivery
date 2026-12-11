@@ -24,6 +24,8 @@ export async function saveSupplier(
   const phone = readOptionalString(formData, "phone");
   const area = readOptionalString(formData, "area");
   const notes = readOptionalString(formData, "notes");
+  const latRaw = readOptionalString(formData, "lat");
+  const lngRaw = readOptionalString(formData, "lng");
 
   if (name.length < 2 || name.length > MAX_NAME) {
     return {
@@ -44,7 +46,30 @@ export async function saveSupplier(
     return { error: "Notes are too long.", success: null };
   }
 
-  const values = { name, phone, area, notes };
+  let lat: number | null = null;
+  let lng: number | null = null;
+
+  if (latRaw !== null || lngRaw !== null) {
+    const parsedLat = latRaw === null ? Number.NaN : Number(latRaw);
+    const parsedLng = lngRaw === null ? Number.NaN : Number(lngRaw);
+
+    if (
+      !Number.isFinite(parsedLat) ||
+      !Number.isFinite(parsedLng) ||
+      Math.abs(parsedLat) > 90 ||
+      Math.abs(parsedLng) > 180
+    ) {
+      return {
+        error: "Pin a valid location on the map, or clear the pin.",
+        success: null,
+      };
+    }
+
+    lat = parsedLat;
+    lng = parsedLng;
+  }
+
+  const values = { name, phone, area, notes, lat, lng };
 
   if (id) {
     const { error } = await supabase

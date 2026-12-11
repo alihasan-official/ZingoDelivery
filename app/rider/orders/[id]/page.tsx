@@ -46,6 +46,8 @@ function extractStops(payload: Json, orderId: string): RiderPickupStop[] {
         label: typeof s.label === "string" ? s.label : kind === "hub" ? "Zingo Central Hub" : "Supplier pickup",
         area: typeof s.area === "string" ? s.area : null,
         phone: typeof s.phone === "string" ? s.phone : null,
+        lat: typeof s.lat === "number" && Number.isFinite(s.lat) ? s.lat : null,
+        lng: typeof s.lng === "number" && Number.isFinite(s.lng) ? s.lng : null,
         items: itemsRaw.flatMap((it) => {
           if (!isObject(it)) return [];
           return [{ name: typeof it.name === "string" ? it.name : "", quantity: typeof it.quantity === "number" ? it.quantity : 0 }];
@@ -95,7 +97,7 @@ export default async function RiderOrderPage({
     order.zone_id
       ? supabase
           .from("zones")
-          .select("name")
+          .select("name, hub_lat, hub_lng")
           .eq("id", order.zone_id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -136,6 +138,8 @@ export default async function RiderOrderPage({
         delivery_lat: order.delivery_lat,
         delivery_lng: order.delivery_lng,
         zone_name: zone?.name ?? "Zone",
+        hub_lat: zone?.hub_lat ?? null,
+        hub_lng: zone?.hub_lng ?? null,
         pickup_stops: pickupStops,
         items: items.map((item) => ({
           name: item.product_name_snapshot,
