@@ -1,9 +1,10 @@
 "use client";
 
-import { Loader2, Lock, LogIn, Mail } from "lucide-react";
+import { AlertCircle, Loader2, LogIn, Mail, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import PasswordField from "@/components/auth/PasswordField";
 import { resolveHomePath } from "@/lib/auth/resolve-home";
 import { createClient } from "@/lib/supabase/client";
 
@@ -58,9 +59,10 @@ export default function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <p role="alert" className="alert alert-error text-sm">
-          {error}
-        </p>
+        <div role="alert" className="alert alert-error items-start text-sm">
+          <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
       )}
 
       <div>
@@ -77,7 +79,11 @@ export default function LoginForm() {
             id="email"
             type="email"
             required
+            inputMode="email"
             autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="next"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@example.com"
@@ -86,28 +92,14 @@ export default function LoginForm() {
         </div>
       </div>
 
-      <div>
-        <label htmlFor="password" className="label">
-          Password
-        </label>
-        <div className="relative">
-          <Lock
-            size={16}
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-subtle"
-            aria-hidden="true"
-          />
-          <input
-            id="password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Your password"
-            className="field pl-11"
-          />
-        </div>
-      </div>
+      <PasswordField
+        id="password"
+        label="Password"
+        value={password}
+        onChange={setPassword}
+        autoComplete="current-password"
+        placeholder="Your password"
+      />
 
       <button
         type="submit"
@@ -122,9 +114,13 @@ export default function LoginForm() {
         {isPending ? "Logging in..." : "Log in"}
       </button>
 
-      <p className="text-center text-[11px] leading-relaxed text-subtle">
-        Your account keeps your checkout details and order history in one
-        place.
+      <p className="flex items-center justify-center gap-1.5 text-center text-[11px] leading-relaxed text-subtle">
+        <ShieldCheck
+          size={13}
+          className="shrink-0 text-brand-600 dark:text-brand-400"
+          aria-hidden="true"
+        />
+        Your checkout details and order history stay in one account.
       </p>
     </form>
   );

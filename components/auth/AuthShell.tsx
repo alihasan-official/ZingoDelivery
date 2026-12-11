@@ -105,6 +105,21 @@ export default function AuthShell({
           <div className="card mt-6 rounded-3xl p-5 sm:p-7">{children}</div>
 
           <div className="mt-5 text-center text-sm text-muted">{footer}</div>
+
+          <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-semibold text-subtle lg:hidden">
+            <li className="inline-flex items-center gap-1">
+              <Wallet size={12} aria-hidden="true" />
+              Cash on delivery
+            </li>
+            <li className="inline-flex items-center gap-1">
+              <Bike size={12} aria-hidden="true" />
+              Chittagong riders
+            </li>
+            <li className="inline-flex items-center gap-1">
+              <ShieldCheck size={12} aria-hidden="true" />
+              Secure account
+            </li>
+          </ul>
         </section>
       </div>
     </main>

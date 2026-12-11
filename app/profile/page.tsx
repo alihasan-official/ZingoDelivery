@@ -28,20 +28,42 @@ export default async function ProfilePage({
     .eq("is_open", true)
     .order("name", { ascending: true });
 
+  const displayName = profile.full_name?.trim() || user.email || "Zingo customer";
+  const initials =
+    displayName
+      .split(/\s+/)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "Z";
+
   return (
     <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-16">
       <div className="container-page max-w-3xl py-7 sm:py-10">
-        <div className="mb-6">
-          <p className="eyebrow">Account</p>
-          <h1 className="title-1 mt-1.5 text-content">Profile</h1>
-          <p className="mt-1.5 text-sm text-muted">
-            These details prefill your checkout. Customers never see sourcing
-            data.
-          </p>
+        <div className="mb-6 flex items-center gap-3.5">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br from-brand-500 to-brand-700 text-lg font-black text-white shadow-glow"
+          >
+            {initials}
+          </span>
+          <div className="min-w-0">
+            <p className="eyebrow">Account</p>
+            <h1 className="title-1 mt-1 truncate text-content">
+              {displayName}
+            </h1>
+            <p className="mt-0.5 truncate text-sm text-muted">{user.email}</p>
+          </div>
+          <span className="badge ml-auto hidden shrink-0 border border-line bg-surface text-muted shadow-sm sm:inline-flex">
+            <ShieldCheck size={12} aria-hidden="true" />
+            <span className="capitalize">{profile.role}</span>
+          </span>
         </div>
 
         {saved === "1" && (
-          <FormFeedback error={null} success="Profile saved." />
+          <div className="mb-4">
+            <FormFeedback error={null} success="Profile saved." />
+          </div>
         )}
 
         <ProfileForm
@@ -60,7 +82,7 @@ export default async function ProfilePage({
             href="/orders"
             className="card card-hover flex items-center gap-3 p-4 text-sm font-bold text-content"
           >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
               <ClipboardList size={19} aria-hidden="true" />
             </span>
             <span className="min-w-0">
@@ -69,23 +91,28 @@ export default async function ProfilePage({
                 Track deliveries and receipts
               </span>
             </span>
-            <ArrowRight size={15} className="ml-auto" aria-hidden="true" />
+            <ArrowRight size={15} className="ml-auto shrink-0" aria-hidden="true" />
           </Link>
 
           <div className="card flex items-center gap-3 p-4 text-sm text-muted">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300">
               <ShieldCheck size={19} aria-hidden="true" />
             </span>
-            <span>
-              Account role:{" "}
-              <strong className="capitalize text-content">
-                {profile.role}
+            <span className="min-w-0">
+              <span className="block text-[11px] font-medium text-subtle">
+                Account type
+              </span>
+              <strong className="block capitalize text-content">
+                {profile.role} account
               </strong>
             </span>
           </div>
         </div>
 
-        <div className="mt-4">
+        <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
+          <p className="text-[11px] leading-relaxed text-subtle">
+            Your profile details stay with your account across visits.
+          </p>
           <LogoutButton />
         </div>
       </div>

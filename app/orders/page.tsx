@@ -1,4 +1,11 @@
-import { ArrowRight, Package, ReceiptText, ShoppingBag } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronRight,
+  Package,
+  ReceiptText,
+  ShoppingBag,
+  Wallet,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -7,7 +14,7 @@ import OrderTrackingHero from "@/components/orders/OrderTrackingHero";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
 import { requireUser } from "@/lib/auth/require-user";
 import { formatBdt, formatDhakaDateTime } from "@/lib/utils/format";
-import type { OrderStatus } from "@/types/database";
+import type { OrderStatus, PaymentStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "My orders · ZingoDelivery" };
 
@@ -18,6 +25,12 @@ const ACTIVE_STATUSES: OrderStatus[] = [
   "ready_for_pickup",
   "out_for_delivery",
 ];
+
+const PAYMENT_LABEL: Record<PaymentStatus, string> = {
+  unpaid: "Cash on delivery",
+  collected_by_rider: "Cash collected",
+  deposited: "Cash settled",
+};
 
 type SummaryItem = {
   id: string;
@@ -139,9 +152,15 @@ export default async function OrdersPage() {
         ) : (
           <>
             {featured && (
-              <div className="space-y-3">
+              <section aria-labelledby="featured-order" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      id="featured-order"
+                      className="badge bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-950/50 dark:text-brand-300 dark:ring-brand-900"
+                    >
+                      {activeOrders.length > 0 ? "Active order" : "Latest order"}
+                    </span>
                     <p className="text-sm font-black tracking-tight text-content">
                       {featured.order_number}
                     </p>
@@ -162,14 +181,22 @@ export default async function OrdersPage() {
                   address={featured.delivery_address}
                   detailHref={`/orders/${featured.id}`}
                 />
-              </div>
+              </section>
             )}
 
             {history.length > 0 && (
-              <section className="mt-8">
-                <h2 className="mb-3 text-[11px] font-black uppercase tracking-[0.16em] text-subtle">
-                  Past orders
-                </h2>
+              <section className="mt-8" aria-labelledby="past-orders">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2
+                    id="past-orders"
+                    className="text-[11px] font-black uppercase tracking-[0.16em] text-subtle"
+                  >
+                    Past orders
+                  </h2>
+                  <span className="text-[11px] font-semibold text-subtle">
+                    {history.length} order{history.length === 1 ? "" : "s"}
+                  </span>
+                </div>
 
                 <ul className="space-y-3">
                   {history.map((order) => {
@@ -181,7 +208,7 @@ export default async function OrdersPage() {
                           href={`/orders/${order.id}`}
                           className="card card-hover group block p-4"
                         >
-                          <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-sm font-black tracking-tight text-content">
@@ -192,12 +219,21 @@ export default async function OrdersPage() {
                               <p className="mt-1.5 text-xs text-subtle">
                                 {formatDhakaDateTime(order.created_at)} ·{" "}
                                 {itemCount} item{itemCount === 1 ? "" : "s"}
+                                {order.delivered_at
+                                  ? ` · Delivered ${formatDhakaDateTime(order.delivered_at)}`
+                                  : ""}
                               </p>
                             </div>
 
-                            <p className="text-base font-black tracking-tight text-content">
-                              {formatBdt(Number(order.total_payable))}
-                            </p>
+                            <div className="shrink-0 text-right">
+                              <p className="text-base font-black tracking-tight text-content">
+                                {formatBdt(Number(order.total_payable))}
+                              </p>
+                              <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-subtle">
+                                <Wallet size={11} aria-hidden="true" />
+                                {PAYMENT_LABEL[order.payment_status]}
+                              </p>
+                            </div>
                           </div>
 
                           <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
@@ -211,7 +247,11 @@ export default async function OrdersPage() {
                             </p>
                             <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-brand-700 dark:text-brand-300">
                               Details
-                              <ArrowRight size={13} aria-hidden="true" />
+                              <ChevronRight
+                                size={13}
+                                className="transition group-hover:translate-x-0.5"
+                                aria-hidden="true"
+                              />
                             </span>
                           </div>
                         </Link>

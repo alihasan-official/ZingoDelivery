@@ -2,14 +2,17 @@
 
 import {
   ArrowLeft,
+  CheckCircle2,
   Info,
   MapPin,
+  Package,
   ShieldCheck,
   ShoppingBag,
+  UserRound,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
 import { placeOrder } from "@/app/checkout/actions";
 import type { MapPoint } from "@/components/map/mapConfig";
@@ -28,6 +31,28 @@ type CheckoutDefaults = {
   zoneId: string;
 };
 
+function StepHeader({
+  step,
+  title,
+  icon: Icon,
+}: {
+  step: number;
+  title: string;
+  icon: typeof UserRound;
+}) {
+  return (
+    <div className="flex items-center gap-3 border-b border-line px-4 py-3.5 sm:px-6">
+      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+        <Icon size={16} aria-hidden="true" />
+      </span>
+      <h2 className="text-sm font-black text-content">{title}</h2>
+      <span className="badge ml-auto border border-line bg-surface text-muted">
+        Step {step} of 3
+      </span>
+    </div>
+  );
+}
+
 export default function CheckoutForm({
   zones,
   defaults,
@@ -37,6 +62,7 @@ export default function CheckoutForm({
 }) {
   const { items, subtotal, itemCount, isReady } = useCart();
   const [state, formAction] = useActionState(placeOrder, emptyFormState);
+  const errorRef = useRef<HTMLParagraphElement>(null);
 
   const initialZone =
     zones.find((zone) => zone.id === defaults.zoneId) ?? zones[0] ?? null;
@@ -81,9 +107,30 @@ export default function CheckoutForm({
     ? Number(zone.min_order_amount) - subtotal
     : 0;
 
+  const minOrderAmount = zone ? Number(zone.min_order_amount) : 0;
+  const minOrderProgress = belowMinimum
+    ? Math.min(
+        100,
+        Math.round((subtotal / Math.max(1, minOrderAmount)) * 100),
+      )
+    : 100;
+  const freeDeliveryRemaining =
+    zone && zone.free_delivery_min !== null && !freeDelivery
+      ? Math.max(0, Number(zone.free_delivery_min) - subtotal)
+      : 0;
+
   const payload = JSON.stringify(
     items.map((item) => ({ product_id: item.id, quantity: item.quantity })),
   );
+
+  useEffect(() => {
+    if (state.error) {
+      errorRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [state.error]);
 
   if (!isReady) {
     return (
@@ -135,7 +182,7 @@ export default function CheckoutForm({
   return (
     <form
       action={formAction}
-      className="container-page max-w-6xl py-6 sm:py-8"
+      className="container-page max-w-6xl py-6 pb-28 sm:py-8 sm:pb-28 lg:pb-8"
     >
       <div className="mb-6">
         <Link
@@ -148,7 +195,8 @@ export default function CheckoutForm({
         <p className="eyebrow mt-3">Almost there</p>
         <h1 className="title-1 mt-1.5 text-content">Checkout</h1>
         <p className="mt-1 text-sm text-muted">
-          Cash on delivery · {itemCount} item{itemCount === 1 ? "" : "s"}
+          Cash on delivery · {itemCount} item{itemCount === 1 ? "" : "s"} · pay
+          when it arrives
         </p>
       </div>
 
@@ -166,151 +214,202 @@ export default function CheckoutForm({
 
       <div className="grid gap-5 lg:grid-cols-[1fr_350px]">
         <div className="space-y-4">
-          <section className="card p-4 sm:p-6">
-            <h2 className="eyebrow">Recipient</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="checkout-name" className="label">
-                  Full name
-                </label>
-                <input
-                  id="checkout-name"
-                  name="customer_name"
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  defaultValue={defaults.name}
-                  autoComplete="name"
-                  className="field"
-                />
-              </div>
+          <section className="card overflow-hidden">
+            <StepHeader step={1} title="Recipient" icon={UserRound} />
+            <div className="p-4 sm:p-6">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="checkout-name" className="label">
+                    Full name
+                  </label>
+                  <input
+                    id="checkout-name"
+                    name="customer_name"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    defaultValue={defaults.name}
+                    autoComplete="name"
+                    enterKeyHint="next"
+                    className="field"
+                  />
+                </div>
 
-              <div>
-                <label htmlFor="checkout-phone" className="label">
-                  Mobile number
-                </label>
-                <input
-                  id="checkout-phone"
-                  name="customer_phone"
-                  type="tel"
-                  required
-                  maxLength={20}
-                  defaultValue={defaults.phone}
-                  autoComplete="tel"
-                  placeholder="01712345678"
-                  className="field"
-                />
+                <div>
+                  <label htmlFor="checkout-phone" className="label">
+                    Mobile number
+                  </label>
+                  <input
+                    id="checkout-phone"
+                    name="customer_phone"
+                    type="tel"
+                    required
+                    maxLength={20}
+                    defaultValue={defaults.phone}
+                    autoComplete="tel"
+                    inputMode="tel"
+                    enterKeyHint="next"
+                    placeholder="01712345678"
+                    className="field"
+                  />
+                  <p className="hint">The rider calls this number on arrival.</p>
+                </div>
               </div>
             </div>
           </section>
 
-          <section className="card p-4 sm:p-6">
-            <h2 className="eyebrow">Delivery</h2>
-
-            <div className="mt-4">
-              <label htmlFor="checkout-zone" className="label">
-                Zone
-              </label>
-              <select
-                id="checkout-zone"
-                name="zone_id"
-                required
-                value={zoneId}
-                onChange={(event) => setZoneId(event.target.value)}
-                className="field"
-              >
-                {zones.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {zone && (
-              <div className="mt-3 rounded-2xl border border-line bg-surface-2 px-3.5 py-3 text-xs text-muted">
-                <p>{zone.areas_description ?? "Coverage as configured."}</p>
-                <p className="mt-1">
-                  Base {formatBdt(Number(zone.base_fee))} +{" "}
-                  {formatBdt(Number(zone.per_km_rate))}/km · Min order{" "}
-                  {formatBdt(Number(zone.min_order_amount))}
-                  {zone.free_delivery_min !== null &&
-                    ` · Free over ${formatBdt(Number(zone.free_delivery_min))}`}
-                </p>
+          <section className="card overflow-hidden">
+            <StepHeader step={2} title="Delivery" icon={MapPin} />
+            <div className="p-4 sm:p-6">
+              <div>
+                <label htmlFor="checkout-zone" className="label">
+                  Zone
+                </label>
+                <select
+                  id="checkout-zone"
+                  name="zone_id"
+                  required
+                  value={zoneId}
+                  onChange={(event) => setZoneId(event.target.value)}
+                  className="field"
+                >
+                  {zones.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
 
-            <div className="mt-4">
-              <label htmlFor="checkout-address" className="label">
-                Address
-              </label>
-              <textarea
-                id="checkout-address"
-                name="delivery_address"
-                required
-                rows={3}
-                minLength={5}
-                maxLength={500}
-                value={address}
-                onChange={(event) => setAddress(event.target.value)}
-                autoComplete="street-address"
-                placeholder="House, road, landmark, area…"
-                className="field"
-              />
-            </div>
-
-            <div className="mt-5">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
-                  Pin location{" "}
-                  <span className="font-medium normal-case tracking-normal text-subtle">
-                    (optional, improves distance)
-                  </span>
-                </p>
-                {point && straightKm !== null && (
-                  <p className="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
-                    ~{formatNumber(straightKm)} km straight-line
+              {zone && (
+                <div className="mt-3 rounded-2xl border border-line bg-surface-2 px-3.5 py-3 text-xs text-muted">
+                  <p>{zone.areas_description ?? "Coverage as configured."}</p>
+                  <p className="mt-1">
+                    Base {formatBdt(Number(zone.base_fee))} +{" "}
+                    {formatBdt(Number(zone.per_km_rate))}/km · Min order{" "}
+                    {formatBdt(Number(zone.min_order_amount))}
+                    {zone.free_delivery_min !== null &&
+                      ` · Free over ${formatBdt(Number(zone.free_delivery_min))}`}
                   </p>
-                )}
+                </div>
+              )}
+
+              <div className="mt-4">
+                <label htmlFor="checkout-address" className="label">
+                  Address
+                </label>
+                <textarea
+                  id="checkout-address"
+                  name="delivery_address"
+                  required
+                  rows={3}
+                  minLength={5}
+                  maxLength={500}
+                  value={address}
+                  onChange={(event) => setAddress(event.target.value)}
+                  autoComplete="street-address"
+                  enterKeyHint="done"
+                  placeholder="House, road, landmark, area…"
+                  className="field"
+                />
               </div>
 
-              <DeliveryMap
-                hub={hub}
-                value={point}
-                onChange={setPoint}
-                onAddressSelect={(label) => setAddress(label)}
-                onLocatingChange={setLocating}
-              />
+              <div className="mt-5">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
+                    Pin location{" "}
+                    <span className="font-medium normal-case tracking-normal text-subtle">
+                      (optional, improves distance)
+                    </span>
+                  </p>
+                  {point && straightKm !== null ? (
+                    <p className="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+                      ~{formatNumber(straightKm)} km straight-line
+                    </p>
+                  ) : locating ? (
+                    <p className="text-[11px] font-semibold text-subtle">
+                      Locating…
+                    </p>
+                  ) : null}
+                </div>
+
+                <DeliveryMap
+                  hub={hub}
+                  value={point}
+                  onChange={setPoint}
+                  onAddressSelect={(label) => setAddress(label)}
+                  onLocatingChange={setLocating}
+                />
+              </div>
             </div>
           </section>
 
-          <section className="card p-4 sm:p-6">
-            <h2 className="eyebrow">Payment</h2>
-            <div className="alert alert-info mt-4">
-              <Wallet size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-              <div>
-                <p className="font-bold">Cash on delivery</p>
-                <p className="mt-0.5 text-xs leading-relaxed">
-                  Pay the rider the total shown here in BDT when your order
-                  arrives. No card or online payment is needed.
-                </p>
+          <section className="card overflow-hidden">
+            <StepHeader step={3} title="Payment" icon={Wallet} />
+            <div className="p-4 sm:p-6">
+              <div className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3.5 dark:border-brand-900 dark:bg-brand-950/40">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-surface text-brand-700 shadow-sm dark:text-brand-300">
+                  <Wallet size={18} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-black text-content">
+                    Cash on delivery
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                    Pay the rider the total shown here in BDT when your order
+                    arrives. No card or online payment is needed.
+                  </p>
+                </div>
               </div>
+
+              <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-subtle">
+                <ShieldCheck
+                  size={13}
+                  className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400"
+                  aria-hidden="true"
+                />
+                Prices are locked when you place the order. The final delivery
+                fee is confirmed before it is accepted.
+              </p>
             </div>
           </section>
         </div>
 
         <aside className="h-fit space-y-3 lg:sticky lg:top-24">
           <div className="card p-4 sm:p-5">
-            <h2 className="eyebrow">Order summary</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="eyebrow">Order summary</h2>
+              <span className="badge bg-surface-2 text-muted">
+                {itemCount} item{itemCount === 1 ? "" : "s"}
+              </span>
+            </div>
 
-            <ul className="mt-4 max-h-56 space-y-2 overflow-auto pr-1">
+            <ul className="mt-4 max-h-56 space-y-2.5 overflow-auto pr-1">
               {items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-2 text-xs"
-                >
-                  <span className="min-w-0 truncate text-muted">
-                    {item.quantity} × {item.name}
+                <li key={item.id} className="flex items-center gap-2.5 text-xs">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2">
+                    {item.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.imageUrl}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Package
+                        size={14}
+                        className="text-subtle"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-content">
+                      {item.name}
+                    </span>
+                    <span className="text-subtle">
+                      {item.quantity} × {formatBdt(item.price)}
+                    </span>
                   </span>
                   <span className="shrink-0 font-bold text-content">
                     {formatBdt(item.price * item.quantity)}
@@ -318,6 +417,54 @@ export default function CheckoutForm({
                 </li>
               ))}
             </ul>
+
+            {zone && (
+              <div className="mt-4 space-y-2 rounded-2xl border border-line bg-surface-2/60 px-3 py-2.5">
+                {belowMinimum ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      <span className="text-amber-700 dark:text-amber-400">
+                        Minimum order
+                      </span>
+                      <span className="text-muted">
+                        {formatBdt(subtotal)} / {formatBdt(minOrderAmount)}
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 overflow-hidden rounded-full bg-surface"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={minOrderAmount}
+                      aria-valuenow={Math.round(subtotal)}
+                      aria-label="Progress toward minimum order"
+                    >
+                      <div
+                        className="h-full rounded-full bg-amber-400 transition-all"
+                        style={{ width: `${minOrderProgress}%` }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <p className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 dark:text-brand-300">
+                    <CheckCircle2 size={12} aria-hidden="true" />
+                    Minimum order met
+                  </p>
+                )}
+
+                {zone.free_delivery_min !== null &&
+                  (freeDelivery ? (
+                    <p className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 dark:text-brand-300">
+                      <CheckCircle2 size={12} aria-hidden="true" />
+                      Free delivery unlocked
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-muted">
+                      Add {formatBdt(freeDeliveryRemaining)} more for free
+                      delivery.
+                    </p>
+                  ))}
+              </div>
+            )}
 
             <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
               <div className="flex items-center justify-between">
@@ -344,8 +491,8 @@ export default function CheckoutForm({
 
             <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-subtle">
               <Info size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
-              Delivery uses driving distance. Pin your location for the
-              closest estimate; the final fee is confirmed before the order is
+              Delivery uses driving distance. Pin your location for the closest
+              estimate; the final fee is confirmed before the order is
               accepted.
             </p>
 
@@ -360,12 +507,16 @@ export default function CheckoutForm({
             )}
 
             {state.error && (
-              <p role="alert" className="alert alert-error mt-3 text-xs">
+              <p
+                ref={errorRef}
+                role="alert"
+                className="alert alert-error mt-3 text-xs"
+              >
                 {state.error}
               </p>
             )}
 
-            <div className="mt-4">
+            <div className="mt-4 hidden lg:block">
               <SubmitButton
                 pendingLabel="Placing order…"
                 disabled={belowMinimum || locating}
@@ -377,11 +528,37 @@ export default function CheckoutForm({
               </SubmitButton>
             </div>
 
-            <p className="mt-2.5 text-center text-[11px] text-subtle">
+            <p className="mt-2.5 hidden text-center text-[11px] text-subtle lg:block">
               You can cancel while the order is still pending.
             </p>
           </div>
         </aside>
+      </div>
+
+      <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-3 pt-2.5 backdrop-blur-xl lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-subtle">
+              Pay on delivery
+            </p>
+            <p className="truncate text-lg font-black leading-tight text-content">
+              {totalFrom !== null ? `${formatBdt(totalFrom)}+` : "Choose a zone"}
+            </p>
+            {belowMinimum && (
+              <p className="truncate text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                Add {formatBdt(shortfall)} to meet the minimum
+              </p>
+            )}
+          </div>
+          <SubmitButton
+            pendingLabel="Placing…"
+            disabled={belowMinimum || locating}
+            className="min-h-[48px] shrink-0 !rounded-2xl px-5 text-sm font-black"
+          >
+            <ShieldCheck size={16} aria-hidden="true" />
+            Place order
+          </SubmitButton>
+        </div>
       </div>
     </form>
   );
