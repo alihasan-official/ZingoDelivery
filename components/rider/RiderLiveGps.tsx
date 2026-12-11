@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MapPoint } from "@/components/map/mapConfig";
 import { createClient } from "@/lib/supabase/client";
+import { pushRiderLocation } from "@/lib/supabase/rider-location";
 import type { RiderActiveOrder } from "@/types/database";
 
 const RiderMiniMapInner = dynamic(
@@ -31,9 +32,10 @@ type RiderFix = {
   lat: number;
   lng: number;
   accuracy: number | null;
+  heading: number | null;
 };
 
-const PUSH_INTERVAL_MS = 5000;
+const PUSH_INTERVAL_MS = 4000;
 
 function directionsHref(target: RiderActiveOrder): string {
   if (target.delivery_lat !== null && target.delivery_lng !== null) {
@@ -81,10 +83,11 @@ export default function RiderLiveGps({
       supabaseRef.current = supabase;
       const results = await Promise.all(
         activeOrders.map((order) =>
-          supabase.rpc("update_rider_location", {
-            p_order_id: order.id,
-            p_lat: current.lat,
-            p_lng: current.lng,
+          pushRiderLocation(supabase, {
+            orderId: order.id,
+            lat: current.lat,
+            lng: current.lng,
+            heading: current.heading,
           }),
         ),
       );
@@ -98,7 +101,7 @@ export default function RiderLiveGps({
         } else if (/not assigned|no longer active/i.test(message)) {
           setPushError("A delivery ended. GPS is still on for your other orders.");
         } else {
-          setPushError("GPS is on, but the last update did not reach the server.");
+          setPushError(`GPS is on, but the last update did not reach the server: ${message}`);
         }
         return;
       }
@@ -136,6 +139,9 @@ export default function RiderLiveGps({
           accuracy: Number.isFinite(position.coords.accuracy)
             ? position.coords.accuracy
             : null,
+          heading: Number.isFinite(position.coords.heading)
+            ? position.coords.heading
+            : null,
         };
 
         fixRef.current = next;
@@ -165,6 +171,56 @@ export default function RiderLiveGps({
     void pushLocation();
     const id = window.setInterval(() => void pushLocation(), PUSH_INTERVAL_MS);
     return () => window.clearInterval(id);
+  }, [orders.length, pushLocation]);
+
+  // Seed a single high-accuracy fix on mount / claim so the customer map shows
+  // the rider within a second or two instead of waiting for the watch tick.
+  useEffect(() => {
+    if (orders.length === 0) {
+      return;
+    }
+
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      return;
+    }
+
+    let cancelled = false;
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (cancelled) {
+          return;
+        }
+
+        fixRef.current = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: Number.isFinite(position.coords.accuracy)
+            ? position.coords.accuracy
+            : null,
+          heading: Number.isFinite(position.coords.heading)
+            ? position.coords.heading
+            : null,
+        };
+        setFix(fixRef.current);
+        setGpsState("on");
+        void pushLocation();
+      },
+      (error) => {
+        if (cancelled) {
+          return;
+        }
+
+        if (error.code === error.PERMISSION_DENIED) {
+          setGpsState("denied");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 },
+    );
+
+    return () => {
+      cancelled = true;
+    };
   }, [orders.length, pushLocation]);
 
   const activeOrders = useMemo(

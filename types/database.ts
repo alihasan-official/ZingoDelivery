@@ -622,6 +622,7 @@ export type Database = {
           p_order_id: string;
           p_lat: number;
           p_lng: number;
+          p_heading?: number;
         };
         Returns: Json;
       };
