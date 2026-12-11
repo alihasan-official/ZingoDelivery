@@ -1,23 +1,34 @@
 "use client";
 
 import {
-  Banknote,
   Bike,
   Loader2,
+  MapPin,
+  Navigation,
   Satellite,
   ShieldAlert,
-  Wallet,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import type { MapPoint } from "@/components/map/mapConfig";
 import { createClient } from "@/lib/supabase/client";
 import { pushRiderLocation } from "@/lib/supabase/rider-location";
-import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type { RiderActiveOrder } from "@/types/database";
+
+const RiderMiniMapInner = dynamic(
+  () => import("@/components/maps/RiderMiniMapInner"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-40 w-full animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
+    ),
+  },
+);
 
 type GpsState = "starting" | "on" | "denied" | "unsupported" | "error";
 
-export type RiderFix = {
+type RiderFix = {
   lat: number;
   lng: number;
   accuracy: number | null;
@@ -25,22 +36,21 @@ export type RiderFix = {
 };
 
 const PUSH_INTERVAL_MS = 4000;
-const MAX_ACTIVE_ORDERS = 2;
 
-function accuracyLabel(accuracy: number | null): string {
-  return accuracy === null ? "" : ` ±${Math.round(accuracy)}m`;
+function directionsHref(target: RiderActiveOrder): string {
+  if (target.delivery_lat !== null && target.delivery_lng !== null) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${target.delivery_lat},${target.delivery_lng}&travelmode=driving`;
+  }
+
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+    target.delivery_address,
+  )}&travelmode=driving`;
 }
 
 export default function RiderLiveGps({
   orders,
-  cashHeld,
-  cashLimit,
-  onFixChange,
 }: {
   orders: RiderActiveOrder[];
-  cashHeld: number;
-  cashLimit: number;
-  onFixChange?: (fix: RiderFix | null) => void;
 }) {
   const [fix, setFix] = useState<RiderFix | null>(null);
   const [gpsState, setGpsState] = useState<GpsState>("starting");
@@ -52,39 +62,10 @@ export default function RiderLiveGps({
   const ordersRef = useRef<RiderActiveOrder[]>(orders);
   const pushInFlightRef = useRef(false);
   const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
-  const onFixChangeRef = useRef(onFixChange);
 
   useEffect(() => {
     ordersRef.current = orders;
   }, [orders]);
-
-  useEffect(() => {
-    onFixChangeRef.current = onFixChange;
-  }, [onFixChange]);
-
-  const applyFix = useCallback((next: RiderFix | null) => {
-    fixRef.current = next;
-    setFix(next);
-    onFixChangeRef.current?.(next);
-
-    if (next) {
-      setGpsState("on");
-    }
-  }, []);
-
-  const toFix = useCallback(
-    (position: GeolocationPosition): RiderFix => ({
-      lat: position.coords.latitude,
-      lng: position.coords.longitude,
-      accuracy: Number.isFinite(position.coords.accuracy)
-        ? position.coords.accuracy
-        : null,
-      heading: Number.isFinite(position.coords.heading)
-        ? position.coords.heading
-        : null,
-    }),
-    [],
-  );
 
   const pushLocation = useCallback(async () => {
     const current = fixRef.current;
@@ -120,9 +101,7 @@ export default function RiderLiveGps({
         } else if (/not assigned|no longer active/i.test(message)) {
           setPushError("A delivery ended. GPS is still on for your other orders.");
         } else {
-          setPushError(
-            `GPS is on, but the last update did not reach the server: ${message}`,
-          );
+          setPushError(`GPS is on, but the last update did not reach the server: ${message}`);
         }
         return;
       }
@@ -137,37 +116,12 @@ export default function RiderLiveGps({
     }
   }, []);
 
-  const requestFix = useCallback(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setGpsState("unsupported");
-      return;
-    }
-
-    setGpsState("starting");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        applyFix(toFix(position));
-        void pushLocation();
-      },
-      (error) => {
-        if (error.code === error.PERMISSION_DENIED) {
-          setGpsState("denied");
-          return;
-        }
-
-        setGpsState((current) => (current === "on" ? "on" : "error"));
-      },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 },
-    );
-  }, [applyFix, pushLocation, toFix]);
-
   // Watch the rider's position while at least one order is active.
   useEffect(() => {
     if (orders.length === 0) {
-      applyFix(null);
+      setFix(null);
+      fixRef.current = null;
       setGpsState("starting");
-      setLastPushAt(null);
-      setPushError(null);
       return;
     }
 
@@ -179,7 +133,20 @@ export default function RiderLiveGps({
     setGpsState("starting");
     const watchId = navigator.geolocation.watchPosition(
       (position) => {
-        applyFix(toFix(position));
+        const next: RiderFix = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: Number.isFinite(position.coords.accuracy)
+            ? position.coords.accuracy
+            : null,
+          heading: Number.isFinite(position.coords.heading)
+            ? position.coords.heading
+            : null,
+        };
+
+        fixRef.current = next;
+        setFix(next);
+        setGpsState("on");
       },
       (error) => {
         if (error.code === error.PERMISSION_DENIED) {
@@ -193,7 +160,7 @@ export default function RiderLiveGps({
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [orders.length, applyFix, toFix]);
+  }, [orders.length]);
 
   // Push the latest fix to every active order on a fixed cadence.
   useEffect(() => {
@@ -213,112 +180,135 @@ export default function RiderLiveGps({
       return;
     }
 
-    requestFix();
-  }, [orders.length, requestFix]);
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      return;
+    }
 
-  const idle = orders.length === 0;
-  const live = gpsState === "on" && !idle;
-  const needsPermission =
-    !idle && (gpsState === "denied" || gpsState === "unsupported");
-  const cashRatio =
-    cashLimit > 0 ? Math.min(1, Math.max(0, cashHeld / cashLimit)) : 0;
+    let cancelled = false;
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (cancelled) {
+          return;
+        }
+
+        fixRef.current = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: Number.isFinite(position.coords.accuracy)
+            ? position.coords.accuracy
+            : null,
+          heading: Number.isFinite(position.coords.heading)
+            ? position.coords.heading
+            : null,
+        };
+        setFix(fixRef.current);
+        setGpsState("on");
+        void pushLocation();
+      },
+      (error) => {
+        if (cancelled) {
+          return;
+        }
+
+        if (error.code === error.PERMISSION_DENIED) {
+          setGpsState("denied");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [orders.length, pushLocation]);
+
+  const activeOrders = useMemo(
+    () => orders.filter((order) => order.status === "out_for_delivery"),
+    [orders],
+  );
+
+  const mapTarget = useMemo(() => {
+    const withDropOff = orders.find(
+      (order) => order.delivery_lat !== null && order.delivery_lng !== null,
+    );
+    return withDropOff ?? orders[0] ?? null;
+  }, [orders]);
+
+  if (orders.length === 0) {
+    return null;
+  }
+
+  const customerPoint: MapPoint | null =
+    mapTarget &&
+    mapTarget.delivery_lat !== null &&
+    mapTarget.delivery_lng !== null
+      ? { lat: mapTarget.delivery_lat, lng: mapTarget.delivery_lng }
+      : null;
+
+  const riderPoint: MapPoint | null = fix ? { lat: fix.lat, lng: fix.lng } : null;
 
   const stateCopy: Record<GpsState, string> = {
     starting: "Starting GPS…",
-    on: "GPS Live",
+    on: "LIVE GPS ON",
     denied: "GPS permission denied",
     unsupported: "GPS not supported",
     error: "GPS signal weak",
   };
-  const statusLabel = idle
-    ? "GPS idle — claim an order to go live"
-    : stateCopy[gpsState];
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {needsPermission ? (
-          <button
-            type="button"
-            onClick={requestFix}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-amber-600 active:scale-[0.98]"
-          >
-            <ShieldAlert size={14} aria-hidden="true" />
-            Tap to Enable GPS
-          </button>
-        ) : (
+    <div className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 shadow-sm sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
           <span
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black ring-1 ring-inset ${
-              live
-                ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                : "bg-slate-100 text-slate-700 ring-slate-200"
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full ${
+              gpsState === "on"
+                ? "bg-emerald-600 text-white"
+                : "bg-white text-emerald-700 ring-1 ring-inset ring-emerald-300"
             }`}
           >
-            {(!idle && gpsState === "starting") || pushing ? (
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            {gpsState === "starting" || pushing ? (
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+            ) : gpsState === "denied" ? (
+              <ShieldAlert size={16} aria-hidden="true" />
             ) : (
-              <Satellite size={14} aria-hidden="true" />
+              <Satellite size={16} aria-hidden="true" />
             )}
-            {live && (
-              <span
-                className="zingo-live-pulse text-emerald-500"
-                aria-hidden="true"
-              />
-            )}
-            {statusLabel}
           </span>
-        )}
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-emerald-800">
+              {gpsState === "on" && (
+                <span
+                  className="zingo-live-pulse text-emerald-500"
+                  aria-hidden="true"
+                />
+              )}
+              {stateCopy[gpsState]}
+            </p>
+            <p className="mt-0.5 text-[11px] text-emerald-900/80">
+              {fix
+                ? `${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}${
+                    fix.accuracy !== null
+                      ? ` · ±${Math.round(fix.accuracy)}m`
+                      : ""
+                  }`
+                : "Waiting for a location fix. Keep GPS on."}
+              {lastPushAt
+                ? ` · Sent ${lastPushAt.toLocaleTimeString()}`
+                : ""}
+            </p>
+          </div>
+        </div>
 
-        <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-700 ring-1 ring-inset ring-slate-200">
-          <Bike size={14} aria-hidden="true" />
-          Active: {formatNumber(orders.length)} / {MAX_ACTIVE_ORDERS}
-        </span>
-
-        <span
-          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black ring-1 ring-inset ${
-            cashHeld >= cashLimit
-              ? "bg-red-50 text-red-700 ring-red-200"
-              : "bg-amber-50 text-amber-800 ring-amber-200"
-          }`}
-        >
-          <Banknote size={14} aria-hidden="true" />
-          COD Held: {formatBdt(cashHeld)} / {formatBdt(cashLimit)}
+        <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">
+          {activeOrders.length} en route
         </span>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-        <span className="inline-flex items-center gap-1">
-          <Wallet size={12} aria-hidden="true" />
-          {fix
-            ? `${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}${accuracyLabel(fix.accuracy)}`
-            : idle
-              ? "GPS starts automatically when you claim an order."
-              : "Waiting for a location fix. Keep GPS on."}
-        </span>
-        {lastPushAt && (
-          <span>
-            Synced {lastPushAt.toLocaleTimeString()} · pushes every 4 seconds
-          </span>
-        )}
-        {!lastPushAt && orders.length > 0 && (
-          <span>Customer map updates every 4 seconds once a fix is ready.</span>
-        )}
-      </div>
-
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-        <div
-          className={`h-full rounded-full ${
-            cashHeld >= cashLimit ? "bg-red-500" : "bg-amber-500"
-          }`}
-          style={{ width: `${cashRatio * 100}%` }}
-        />
-      </div>
-
-      {needsPermission && (
+      {gpsState === "denied" && (
         <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-          {gpsState === "unsupported"
-            ? "This browser cannot share GPS. Open the rider app in Chrome or Safari with location enabled."
-            : "Allow location access for this site in your browser settings so the customer can see you live."}
+          Allow location access for this site in your browser settings so the
+          customer can see you live.
         </p>
       )}
 
@@ -328,10 +318,34 @@ export default function RiderLiveGps({
         </p>
       )}
 
-      {!idle && gpsState === "error" && !pushError && (
-        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-          GPS signal is weak. Move to an open area; the map will update as soon
-          as a fix is available.
+      {mapTarget && riderPoint && (
+        <div className="mt-3">
+          <RiderMiniMapInner rider={riderPoint} customer={customerPoint} />
+        </div>
+      )}
+
+      {mapTarget && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <a
+            href={directionsHref(mapTarget)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-800"
+          >
+            <Navigation size={14} aria-hidden="true" />
+            Turn-by-turn to {mapTarget.order_number}
+          </a>
+          <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-emerald-800">
+            <MapPin size={14} aria-hidden="true" />
+            {mapTarget.zone_name}
+          </span>
+        </div>
+      )}
+
+      {!mapTarget && (
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-emerald-900/80">
+          <Bike size={13} aria-hidden="true" />
+          GPS is streaming to the customer map for your active deliveries.
         </p>
       )}
     </div>

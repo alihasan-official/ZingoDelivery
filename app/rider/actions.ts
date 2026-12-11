@@ -29,12 +29,8 @@ function pickupErrorMessage(message: string | undefined): string {
     return "This delivery is no longer assigned to you. Refresh the list.";
   }
 
-  if (/already on the way/i.test(message)) {
-    return "This delivery is already on the way. Open the delivery card to continue.";
-  }
-
-  if (/no longer be picked up|not ready for pickup/i.test(message)) {
-    return "This order can no longer be picked up. Refresh the list.";
+  if (/not ready for pickup/i.test(message)) {
+    return "This order is not ready for pickup yet.";
   }
 
   if (/active rider profile/i.test(message)) {
@@ -194,8 +190,6 @@ function parseStops(
       label: asString(entry.label),
       area: asNullableString(entry.area),
       phone: asNullableString(entry.phone),
-      lat: asNullableNumber(entry.lat),
-      lng: asNullableNumber(entry.lng),
       items: parsePickupItems(entry.items),
     });
   }
@@ -238,8 +232,6 @@ function parsePoolOrder(value: Json): RiderPoolOrder | null {
     delivery_lat: asNullableNumber(value.delivery_lat),
     delivery_lng: asNullableNumber(value.delivery_lng),
     zone_name: asString(value.zone_name) || "Zone",
-    hub_lat: asNullableNumber(value.hub_lat),
-    hub_lng: asNullableNumber(value.hub_lng),
     item_count: asNumber(value.item_count),
     pickup_stops: parseStops(value.pickup_stops),
     items: parsePickupItems(value.items),
@@ -277,7 +269,6 @@ function parseActiveOrder(value: Json): RiderMyOrdersPayload["active"][number] |
   }
 
   if (
-    status !== "pending" &&
     status !== "confirmed" &&
     status !== "preparing" &&
     status !== "ready_for_pickup" &&
@@ -299,8 +290,6 @@ function parseActiveOrder(value: Json): RiderMyOrdersPayload["active"][number] |
     delivery_lat: asNullableNumber(value.delivery_lat),
     delivery_lng: asNullableNumber(value.delivery_lng),
     zone_name: asString(value.zone_name) || "Zone",
-    hub_lat: asNullableNumber(value.hub_lat),
-    hub_lng: asNullableNumber(value.hub_lng),
     pickup_stops: parseStops(value.pickup_stops),
     items: parsePickupItems(value.items),
   };
@@ -398,9 +387,9 @@ export async function loadRiderDispatch(): Promise<{
           delivered_today: [],
           cash: { pending_total: 0, pending_count: 0, limit: 5000 },
         },
-    // Never hide the server's reason. The rider screen shows this in a
-    // persistent banner so auth / schema problems are actionable.
-    error,
+    error: error
+      ? "Some rider data could not be loaded. Pull to refresh."
+      : null,
   };
 }
 

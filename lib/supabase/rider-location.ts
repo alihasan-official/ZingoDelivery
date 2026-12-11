@@ -1,25 +1,10 @@
 import type { createClient } from "@/lib/supabase/client";
-import type { Json } from "@/types/database";
 
 type RiderBrowserClient = ReturnType<typeof createClient>;
 
 export type RiderLocationPush = {
   error: { message: string; code: string | undefined } | null;
 };
-
-function wrappedFailure(value: Json): string | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return null;
-  }
-
-  if (value.ok === false) {
-    return typeof value.error === "string"
-      ? value.error
-      : "The rider location update was rejected by the server.";
-  }
-
-  return null;
-}
 
 /**
  * The customer map needs at least one rider fix immediately after a claim.
@@ -59,8 +44,7 @@ export async function pushRiderLocation(
   });
 
   if (!primary.error) {
-    const wrapped = wrappedFailure(primary.data);
-    return wrapped ? { error: { message: wrapped, code: undefined } } : { error: null };
+    return { error: null };
   }
 
   const message = primary.error.message ?? "";
@@ -75,15 +59,7 @@ export async function pushRiderLocation(
     p_lng: args.lng,
   });
 
-  if (legacy.error) {
-    return {
-      error: {
-        message: legacy.error.message ?? "",
-        code: legacy.error.code,
-      },
-    };
-  }
-
-  const wrapped = wrappedFailure(legacy.data);
-  return wrapped ? { error: { message: wrapped, code: undefined } } : { error: null };
+  return legacy.error
+    ? { error: { message: legacy.error.message ?? "", code: legacy.error.code } }
+    : { error: null };
 }
