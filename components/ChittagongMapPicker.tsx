@@ -331,7 +331,7 @@ export default function ChittagongMapPicker({
   return (
     <div className="relative">
       <div className="card-flat overflow-hidden">
-        <div className="relative rounded-t-2xl border-b border-line p-2.5">
+        <div className="relative rounded-t-2xl border-b border-line p-2">
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -349,7 +349,7 @@ export default function ChittagongMapPicker({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search area, road or landmark in Chittagong"
-                className="field py-2.5 pl-9 pr-8 text-base"
+                className="field-compact pl-9 pr-8"
                 aria-label="Search for a location in Chittagong"
               />
               {query.length > 0 && (
@@ -416,13 +416,13 @@ export default function ChittagongMapPicker({
             </p>
           )}
 
-          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="hide-scrollbar mt-1.5 flex gap-1.5 overflow-x-auto pb-0.5">
             {CHITTAGONG_AREAS.map((area) => (
               <button
                 key={area.name}
                 type="button"
                 onClick={() => chooseArea(area)}
-                className="chip px-2.5 py-1.5 text-[11px]"
+                className="chip min-h-9 shrink-0 touch-manipulation px-2.5 py-1.5 text-[11px]"
               >
                 {area.name}
               </button>
@@ -433,7 +433,7 @@ export default function ChittagongMapPicker({
         <div className="relative">
           <div
             ref={containerRef}
-            className="h-56 w-full overflow-hidden bg-surface-2 sm:h-72"
+            className="h-[220px] w-full overflow-hidden bg-surface-2 sm:h-[260px]"
           />
 
           <div className="glass pointer-events-none absolute left-2 top-2 z-[500] rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted shadow-sm">
@@ -466,12 +466,12 @@ export default function ChittagongMapPicker({
             )}
           </div>
 
-          <div className="glass pointer-events-none absolute inset-x-2 bottom-2 z-[500] rounded-xl px-3 py-1.5 text-[10px] font-medium text-muted shadow-sm">
-            Tap the map or drag the green pin to set your exact delivery point.
+          <div className="glass pointer-events-none absolute inset-x-2 bottom-2 z-[500] truncate rounded-xl px-3 py-1.5 text-[10px] font-medium text-muted shadow-sm">
+            Tap map or drag pin to set delivery point.
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-line px-3 py-1.5">
           <p className="text-[11px] text-subtle">
             {value
               ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`

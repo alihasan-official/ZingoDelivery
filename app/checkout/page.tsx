@@ -16,7 +16,7 @@ export default async function CheckoutPage() {
     .order("name", { ascending: true });
 
   return (
-    <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-16">
+    <main className="min-h-[calc(100dvh-4rem)] bg-canvas">
       <CheckoutForm
         zones={zones ?? []}
         defaults={{

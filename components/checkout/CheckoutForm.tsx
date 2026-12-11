@@ -2,15 +2,18 @@
 
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   ChevronDown,
   Info,
   MapPin,
   Package,
+  Search,
   ShieldCheck,
   ShoppingBag,
   UserRound,
   Wallet,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
@@ -42,12 +45,12 @@ function StepHeader({
   icon: typeof UserRound;
 }) {
   return (
-    <div className="flex items-center gap-3 border-b border-line px-4 py-3.5 sm:px-6">
-      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
-        <Icon size={16} aria-hidden="true" />
+    <div className="flex items-center gap-2.5 border-b border-line px-3.5 py-2.5 sm:px-5">
+      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+        <Icon size={14} aria-hidden="true" />
       </span>
       <h2 className="text-sm font-black text-content">{title}</h2>
-      <span className="badge ml-auto border border-line bg-surface text-muted">
+      <span className="badge ml-auto hidden border border-line bg-surface text-muted min-[400px]:inline-flex">
         Step {step} of 3
       </span>
     </div>
@@ -73,8 +76,45 @@ export default function CheckoutForm({
   const [address, setAddress] = useState(defaults.address);
   const [locating, setLocating] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [zoneSheetOpen, setZoneSheetOpen] = useState(false);
+  const [zoneSearch, setZoneSearch] = useState("");
+  const [mapOpen, setMapOpen] = useState(false);
+  const zoneTriggerRef = useRef<HTMLButtonElement>(null);
 
   const zone = zones.find((entry) => entry.id === zoneId) ?? null;
+
+  const filteredZones = useMemo(() => {
+    const query = zoneSearch.trim().toLowerCase();
+    if (!query) {
+      return zones;
+    }
+    return zones.filter(
+      (entry) =>
+        entry.name.toLowerCase().includes(query) ||
+        (entry.areas_description ?? "").toLowerCase().includes(query),
+    );
+  }, [zones, zoneSearch]);
+
+  const closeZoneSheet = () => {
+    setZoneSheetOpen(false);
+    setZoneSearch("");
+    zoneTriggerRef.current?.focus();
+  };
+
+  const selectZone = (id: string) => {
+    setZoneId(id);
+    closeZoneSheet();
+  };
+
+  const toggleMap = () => {
+    setMapOpen((open) => {
+      if (open && locating) {
+        // Unmounting the picker mid-fix would strand the submitting state.
+        setLocating(false);
+      }
+      return !open;
+    });
+  };
 
   const hub = useMemo<MapPoint>(
     () => ({
@@ -158,13 +198,37 @@ export default function CheckoutForm({
     }
   }, [state.error]);
 
+  // Zone bottom sheet: Escape closes, page scroll locks behind the sheet.
+  useEffect(() => {
+    if (!zoneSheetOpen) {
+      return;
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeZoneSheet();
+      }
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+    // closeZoneSheet reads stable refs/setters only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoneSheetOpen]);
+
   if (!isReady) {
     return (
-      <div className="container-page max-w-6xl py-8">
-        <div className="skeleton h-8 w-44" />
-        <div className="mt-4 grid gap-5 lg:grid-cols-[1fr_350px]">
-          <div className="skeleton h-[26rem] rounded-3xl" />
-          <div className="skeleton h-72 rounded-3xl" />
+      <div className="container-page max-w-3xl py-4 lg:max-w-6xl">
+        <div className="skeleton h-7 w-36" />
+        <div className="mt-3 grid gap-3 lg:grid-cols-[1fr_350px]">
+          <div className="skeleton h-64 rounded-3xl" />
+          <div className="skeleton h-52 rounded-3xl" />
         </div>
       </div>
     );
@@ -208,27 +272,30 @@ export default function CheckoutForm({
   return (
     <form
       action={formAction}
-      className="container-page max-w-6xl py-6 pb-28 sm:py-8 sm:pb-28 lg:pb-8"
+      className="container-page max-w-3xl py-3 pb-28 sm:py-5 sm:pb-28 lg:max-w-6xl lg:pb-8"
     >
-      <div className="mb-6">
+      <div className="mb-3">
         <div className="flex items-center gap-3">
           <Link
             href="/cart"
-            className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+            className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
           >
             <ArrowLeft size={13} aria-hidden="true" />
             Back to cart
           </Link>
           <p className="eyebrow">Almost there</p>
         </div>
-        <h1 className="title-1 mt-1.5 text-content">Checkout</h1>
-        <p className="mt-1 text-sm text-muted">
+        <h1 className="title-1 mt-0.5 text-xl text-content sm:text-2xl">
+          Checkout
+        </h1>
+        <p className="mt-0.5 text-xs text-muted sm:text-sm">
           Cash on delivery · {itemCount} item{itemCount === 1 ? "" : "s"} · pay
           when it arrives
         </p>
       </div>
 
       <input type="hidden" name="items" value={payload} />
+      <input type="hidden" name="zone_id" value={zoneId} />
       <input
         type="hidden"
         name="delivery_lat"
@@ -240,8 +307,18 @@ export default function CheckoutForm({
         value={point ? point.lng.toFixed(6) : ""}
       />
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_350px]">
-        <div className="space-y-4">
+      <div className="grid gap-3 lg:grid-cols-[1fr_350px] lg:gap-5">
+        <div className="space-y-3">
+          {state.error && (
+            <p
+              ref={errorRef}
+              role="alert"
+              className="alert alert-error text-xs"
+            >
+              {state.error}
+            </p>
+          )}
+
           <details className="card group overflow-hidden dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100 lg:hidden">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
               <ShoppingBag
@@ -249,10 +326,13 @@ export default function CheckoutForm({
                 className="shrink-0 text-brand-600 dark:text-brand-400"
                 aria-hidden="true"
               />
-              <span className="text-sm font-bold text-content">
+              <span className="shrink-0 text-sm font-bold text-content">
                 Review order
               </span>
-              <span className="ml-auto text-sm font-black text-content">
+              <span className="truncate text-xs font-medium text-subtle">
+                {itemCount} item{itemCount === 1 ? "" : "s"}
+              </span>
+              <span className="ml-auto shrink-0 text-sm font-black text-content">
                 {formatBdt(subtotal)}
               </span>
               <ChevronDown
@@ -301,12 +381,27 @@ export default function CheckoutForm({
                   </dd>
                 </div>
               </dl>
+              {belowMinimum && zone && (
+                <p className="mt-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                  Add {formatBdt(shortfall)} more to meet this zone&apos;s{" "}
+                  {formatBdt(Number(zone.min_order_amount))} minimum.{" "}
+                  <Link href="/cart" className="underline">
+                    Edit cart
+                  </Link>
+                </p>
+              )}
+              {freeDeliveryRemaining > 0 && (
+                <p className="mt-1.5 text-[11px] text-muted">
+                  Add {formatBdt(freeDeliveryRemaining)} more for free
+                  delivery.
+                </p>
+              )}
             </div>
           </details>
 
-          <section className="card overflow-hidden dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100">
+          <section className="card overflow-hidden">
             <StepHeader step={1} title="Recipient" icon={UserRound} />
-            <div className="p-4 sm:p-6">
+            <div className="p-3.5 sm:p-5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="checkout-name" className="label">
@@ -321,7 +416,7 @@ export default function CheckoutForm({
                     defaultValue={defaults.name}
                     autoComplete="name"
                     enterKeyHint="next"
-                    className="field dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                    className="field-compact"
                   />
                 </div>
 
@@ -340,68 +435,106 @@ export default function CheckoutForm({
                     inputMode="tel"
                     enterKeyHint="next"
                     placeholder="01712345678"
-                    className="field dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                    className="field-compact"
+                    aria-describedby="checkout-phone-hint"
                   />
-                  <p className="hint">The rider calls this number on arrival.</p>
+                  <p id="checkout-phone-hint" className="hint">
+                    The rider calls this number on arrival.
+                  </p>
                 </div>
               </div>
             </div>
           </section>
 
-          <section className="card overflow-hidden dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100">
+          <section className="card overflow-hidden">
             <StepHeader step={2} title="Delivery" icon={MapPin} />
-            <div className="p-4 sm:p-6">
+            <div className="p-3.5 sm:p-5">
               <div>
-                <label htmlFor="checkout-zone" className="label">
+                <span id="checkout-zone-label" className="label">
                   Zone
-                </label>
-                <select
+                </span>
+                <button
+                  ref={zoneTriggerRef}
                   id="checkout-zone"
-                  name="zone_id"
-                  required
-                  value={zoneId}
-                  onChange={(event) => setZoneId(event.target.value)}
-                  className="field dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                  type="button"
+                  aria-labelledby="checkout-zone-label checkout-zone-value"
+                  aria-haspopup="dialog"
+                  aria-expanded={zoneSheetOpen}
+                  aria-controls="zone-sheet"
+                  onClick={() => {
+                    setZoneSearch("");
+                    setZoneSheetOpen(true);
+                  }}
+                  className="field-compact flex items-center gap-2 text-left"
                 >
-                  {zones.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="mt-3 flex overflow-x-auto gap-2 pb-2 no-scrollbar hide-scrollbar">
-                  {zones.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      aria-pressed={entry.id === zoneId}
-                      onClick={() => setZoneId(entry.id)}
-                      className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition ${
-                        entry.id === zoneId
-                          ? "border-brand-600 bg-brand-600 text-white"
-                          : "border-line bg-surface text-muted dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
-                      }`}
-                    >
-                      {entry.name}
-                    </button>
-                  ))}
-                </div>
+                  <span
+                    id="checkout-zone-value"
+                    className="min-w-0 flex-1 truncate font-semibold"
+                  >
+                    {zone ? zone.name : "Choose a zone"}
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    className="shrink-0 text-subtle"
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
 
               {zone && (
-                <div className="mt-3 rounded-2xl border border-line bg-surface-2 px-3.5 py-3 text-xs text-muted">
-                  <p>{zone.areas_description ?? "Coverage as configured."}</p>
-                  <p className="mt-1">
-                    Base {formatBdt(Number(zone.base_fee))} +{" "}
-                    {formatBdt(Number(zone.per_km_rate))}/km · Min order{" "}
-                    {formatBdt(Number(zone.min_order_amount))}
-                    {zone.free_delivery_min !== null &&
-                      ` · Free over ${formatBdt(Number(zone.free_delivery_min))}`}
+                <div className="mt-2.5 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-xs text-muted">
+                  <p className="leading-relaxed">
+                    {zone.areas_description ?? "Coverage as configured."}
                   </p>
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                    <div>
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-subtle">
+                        Base fee
+                      </dt>
+                      <dd className="font-semibold text-content">
+                        {formatBdt(Number(zone.base_fee))}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-subtle">
+                        Per km
+                      </dt>
+                      <dd className="font-semibold text-content">
+                        {formatBdt(Number(zone.per_km_rate))}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-subtle">
+                        Min order
+                      </dt>
+                      <dd className="font-semibold text-content">
+                        {formatBdt(Number(zone.min_order_amount))}
+                      </dd>
+                    </div>
+                    {zone.free_delivery_min !== null && (
+                      <div>
+                        <dt className="text-[10px] font-bold uppercase tracking-wider text-subtle">
+                          Free delivery
+                        </dt>
+                        <dd className="font-semibold text-content">
+                          Over {formatBdt(Number(zone.free_delivery_min))}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  {belowMinimum && (
+                    <p className="mt-2 font-semibold text-amber-700 dark:text-amber-400 lg:hidden">
+                      Add {formatBdt(shortfall)} more to meet the{" "}
+                      {formatBdt(Number(zone.min_order_amount))} minimum.{" "}
+                      <Link href="/cart" className="underline">
+                        Edit cart
+                      </Link>
+                    </p>
+                  )}
                 </div>
               )}
 
-              <div className="mt-4">
+              <div className="mt-3.5">
                 <label htmlFor="checkout-address" className="label">
                   Address
                 </label>
@@ -409,7 +542,7 @@ export default function CheckoutForm({
                   id="checkout-address"
                   name="delivery_address"
                   required
-                  rows={3}
+                  rows={2}
                   minLength={5}
                   maxLength={500}
                   value={address}
@@ -417,59 +550,101 @@ export default function CheckoutForm({
                   autoComplete="street-address"
                   enterKeyHint="done"
                   placeholder="House, road, landmark, area…"
-                  className="field dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                  className="field-compact resize-y"
                 />
               </div>
 
-              <div className="mt-5">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
-                    Pin location{" "}
-                    <span className="font-medium normal-case tracking-normal text-subtle">
-                      (optional, improves distance)
+              <div className="mt-3.5">
+                <button
+                  type="button"
+                  onClick={toggleMap}
+                  aria-expanded={mapOpen}
+                  aria-controls="checkout-map-panel"
+                  className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left shadow-sm transition hover:border-brand-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
+                >
+                  <MapPin
+                    size={16}
+                    className="shrink-0 text-brand-600 dark:text-brand-400"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-content">
+                      {point
+                        ? "Location pinned"
+                        : "Pin location on map"}
+                      <span className="ml-1.5 text-[11px] font-medium text-subtle">
+                        optional
+                      </span>
                     </span>
-                  </p>
-                  {point && straightKm !== null ? (
-                    <p className="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
-                      ~{formatNumber(straightKm)} km straight-line
-                    </p>
-                  ) : locating ? (
-                    <p className="text-[11px] font-semibold text-subtle">
-                      Locating…
-                    </p>
-                  ) : null}
-                </div>
+                    <span className="block truncate text-[11px] text-subtle">
+                      {locating
+                        ? "Locating…"
+                        : point && straightKm !== null
+                          ? `~${formatNumber(straightKm)} km straight-line from hub`
+                          : "Improves the delivery distance estimate"}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    className={`shrink-0 text-subtle transition-transform ${mapOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
 
-                <DeliveryMap
-                  hub={hub}
-                  value={point}
-                  onChange={setPoint}
-                  onAddressSelect={(label) => setAddress(label)}
-                  onLocatingChange={setLocating}
-                />
+                {mapOpen && (
+                  <div id="checkout-map-panel" className="mt-2.5">
+                    <DeliveryMap
+                      hub={hub}
+                      value={point}
+                      onChange={setPoint}
+                      onAddressSelect={(label) => setAddress(label)}
+                      onLocatingChange={setLocating}
+                    />
+                    <button
+                      type="button"
+                      onClick={toggleMap}
+                      className="mt-2 inline-flex min-h-9 items-center gap-1 px-1 text-xs font-bold text-brand-700 dark:text-brand-300"
+                    >
+                      <ChevronDown
+                        size={13}
+                        className="rotate-180"
+                        aria-hidden="true"
+                      />
+                      Hide map
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </section>
 
-          <section className="card overflow-hidden dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100">
+          <section className="card overflow-hidden">
             <StepHeader step={3} title="Payment" icon={Wallet} />
-            <div className="p-4 sm:p-6">
-              <div className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3.5 dark:border-brand-900 dark:bg-brand-950/40">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-surface text-brand-700 shadow-sm dark:text-brand-300">
-                  <Wallet size={18} aria-hidden="true" />
+            <div className="p-3.5 sm:p-5">
+              <div
+                className="flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50/70 px-3.5 py-2.5 dark:border-brand-900 dark:bg-brand-950/40"
+                aria-label="Cash on delivery selected"
+              >
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-brand-700 shadow-sm dark:text-brand-300">
+                  <Wallet size={15} aria-hidden="true" />
                 </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-black text-content">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 text-sm font-black text-content">
                     Cash on delivery
+                    <CheckCircle2
+                      size={14}
+                      className="shrink-0 text-brand-600 dark:text-brand-400"
+                      aria-hidden="true"
+                    />
                   </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                    Pay the rider the total shown here in BDT when your order
-                    arrives. No card or online payment is needed.
+                    Pay the rider in BDT when your order arrives. No card or
+                    online payment is needed.
                   </p>
                 </div>
               </div>
 
-              <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-subtle">
+              <p className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-subtle">
                 <ShieldCheck
                   size={13}
                   className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400"
@@ -482,8 +657,8 @@ export default function CheckoutForm({
           </section>
         </div>
 
-        <aside className="h-fit space-y-3 lg:sticky lg:top-24">
-          <div className="card p-4 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100 sm:p-5">
+        <aside className="hidden h-fit space-y-3 lg:sticky lg:top-24 lg:block">
+          <div className="card p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="eyebrow">Order summary</h2>
               <span className="badge bg-surface-2 text-muted">
@@ -613,21 +788,11 @@ export default function CheckoutForm({
               </p>
             )}
 
-            {state.error && (
-              <p
-                ref={errorRef}
-                role="alert"
-                className="alert alert-error mt-3 text-xs"
-              >
-                {state.error}
-              </p>
-            )}
-
-            <div className="mt-4 hidden lg:block">
+            <div className="mt-4">
               <SubmitButton
                 pendingLabel="Placing order…"
                 disabled={belowMinimum || locating}
-                className="min-h-[52px] w-full !rounded-2xl text-base font-black"
+                className="min-h-12 w-full !rounded-2xl text-base font-black"
               >
                 <ShieldCheck size={17} aria-hidden="true" />
                 Place COD Order
@@ -641,6 +806,152 @@ export default function CheckoutForm({
           </div>
         </aside>
       </div>
+
+      {zoneSheetOpen && (
+        <div
+          id="zone-sheet"
+          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+        >
+          <button
+            type="button"
+            aria-label="Close zone selector"
+            onClick={closeZoneSheet}
+            className="absolute inset-0 cursor-default bg-black/50"
+            tabIndex={-1}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="zone-sheet-title"
+            className="animate-sheet-up relative flex max-h-[85dvh] w-full flex-col rounded-t-3xl border border-line bg-surface shadow-lift sm:max-w-md sm:rounded-3xl"
+          >
+            <div className="flex items-start gap-2 px-4 pb-2 pt-4">
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="zone-sheet-title"
+                  className="text-base font-black text-content"
+                >
+                  Choose delivery zone
+                </h2>
+                <p className="mt-0.5 text-xs text-muted">
+                  Search by zone or area — fees and minimums update instantly.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeZoneSheet}
+                aria-label="Close zone selector"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-content"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="px-4 pb-2">
+              <div className="relative">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
+                  aria-hidden="true"
+                />
+                <input
+                  autoFocus
+                  value={zoneSearch}
+                  onChange={(event) => setZoneSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                    }
+                  }}
+                  placeholder="Search zone or area…"
+                  aria-label="Search zones and areas"
+                  className="field-compact pl-9 pr-9"
+                />
+                {zoneSearch.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setZoneSearch("")}
+                    aria-label="Clear zone search"
+                    className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-subtle transition hover:bg-surface-2 hover:text-content"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-label="Delivery zones"
+              className="min-h-0 flex-1 overflow-y-auto px-2 pb-3"
+            >
+              {filteredZones.length === 0 ? (
+                <p className="px-3 py-6 text-center text-sm text-muted">
+                  No zone matches “{zoneSearch}”. Try another area name.
+                </p>
+              ) : (
+                <ul className="space-y-1">
+                  {filteredZones.map((entry) => {
+                    const selected = entry.id === zoneId;
+                    return (
+                      <li key={entry.id}>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => selectZone(entry.id)}
+                          className={`flex min-h-11 w-full items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                            selected
+                              ? "border-brand-600 bg-brand-50 dark:bg-brand-950/50"
+                              : "border-transparent hover:bg-surface-2"
+                          }`}
+                        >
+                          <span
+                            className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                              selected
+                                ? "border-brand-600 bg-brand-600 text-white"
+                                : "border-line bg-surface text-transparent"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            <Check size={12} strokeWidth={3} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-2">
+                              <span className="truncate text-sm font-bold text-content">
+                                {entry.name}
+                              </span>
+                              {selected && (
+                                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
+                                  Selected
+                                </span>
+                              )}
+                            </span>
+                            <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                              {entry.areas_description ??
+                                "Coverage as configured."}
+                            </span>
+                            <span className="mt-0.5 block text-[11px] text-subtle">
+                              Base {formatBdt(Number(entry.base_fee))} +{" "}
+                              {formatBdt(Number(entry.per_km_rate))}/km · Min{" "}
+                              {formatBdt(Number(entry.min_order_amount))}
+                              {entry.free_delivery_min !== null &&
+                                ` · Free over ${formatBdt(Number(entry.free_delivery_min))}`}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            <p className="safe-bottom px-4 pb-3 pt-1 text-center text-[11px] text-subtle">
+              Fees use driving distance from the zone hub.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div
         className={`safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-3 pt-2.5 backdrop-blur-xl dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100 lg:hidden ${
@@ -668,7 +979,7 @@ export default function CheckoutForm({
           <SubmitButton
             pendingLabel="Placing…"
             disabled={belowMinimum || locating}
-            className="min-h-[48px] shrink-0 !rounded-2xl px-5 text-sm font-black"
+            className="min-h-11 shrink-0 !rounded-2xl px-5 text-sm font-black"
           >
             <ShieldCheck size={16} aria-hidden="true" />
             Place order

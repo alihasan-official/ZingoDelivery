@@ -51,6 +51,9 @@
   body {
     @apply bg-canvas font-sans text-content antialiased;
     font-feature-settings: "ss01" on, "cv11" on;
+    /* `clip` (not `hidden`) prevents horizontal scrolling without creating a
+       scroll container, so position: sticky keeps working. */
+    overflow-x: clip;
   }
 
   ::selection {
@@ -224,6 +227,16 @@ html.dark .bg-slate-50 {
 
   .field-lg {
     @apply rounded-2xl px-4 py-3.5 text-base;
+  }
+
+  /* Compact checkout variant: 44px touch target, 16px text (no iOS zoom). */
+  .field-compact {
+    @apply min-h-11 w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-base text-content shadow-sm outline-none transition placeholder:text-subtle hover:border-brand-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle;
+  }
+
+  /* Mobile bottom-sheet entrance (zone picker). */
+  .animate-sheet-up {
+    animation: zingo-sheet-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .label {
@@ -476,6 +489,17 @@ html.dark .bg-slate-50 {
   }
 }
 
+@keyframes zingo-sheet-up {
+  0% {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .leaflet-container {
   font-family: inherit;
   background: #e7ecf2;
@@ -582,6 +606,10 @@ html.dark .bg-slate-50 {
   .card-hover,
   .btn {
     transition: none;
+  }
+
+  .animate-sheet-up {
+    animation: none;
   }
 
   .skeleton::after {
