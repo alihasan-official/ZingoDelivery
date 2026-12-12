@@ -1,4 +1,5 @@
 import {
+  Bell,
   Bike,
   LayoutDashboard,
   ReceiptText,
@@ -48,6 +49,7 @@ export default async function Navbar() {
 
   let role: UserRole | null = null;
   let isActive = false;
+  let unreadCount = 0;
 
   if (user) {
     const { data: profile } = await supabase
@@ -58,6 +60,14 @@ export default async function Navbar() {
 
     role = profile?.role ?? "customer";
     isActive = profile?.is_active ?? false;
+
+    const { count } = await supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("is_read", false);
+
+    unreadCount = count ?? 0;
   }
 
   return (
@@ -106,6 +116,29 @@ export default async function Navbar() {
           >
             <ReceiptText size={16} aria-hidden="true" />
           </Link>
+
+          {user && (
+            <Link
+              href="/notifications"
+              aria-label={
+                unreadCount > 0
+                  ? `Notifications, ${unreadCount} unread`
+                  : "Notifications"
+              }
+              title="Notifications"
+              className="hit-area relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300"
+            >
+              <Bell size={16} aria-hidden="true" />
+              {unreadCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-0.5 -top-0.5 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white"
+                >
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </Link>
+          )}
 
           <CartBadge />
           <ThemeToggle />

@@ -15,6 +15,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import ProofUpload from "@/components/rider/ProofUpload";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
@@ -117,6 +118,14 @@ export default async function RiderOrderPage({
     order.delivery_lat !== null && order.delivery_lng !== null
       ? `https://www.google.com/maps/search/?api=1&query=${order.delivery_lat},${order.delivery_lng}`
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.delivery_address)}`;
+
+  let proofUrl: string | null = null;
+  if (order.proof_photo_path) {
+    const { data: signed } = await supabase.storage
+      .from("delivery-proofs")
+      .createSignedUrl(order.proof_photo_path, 3600);
+    proofUrl = signed?.signedUrl ?? null;
+  }
 
   const gpsEligible =
     order.status === "confirmed" ||
@@ -243,6 +252,9 @@ export default async function RiderOrderPage({
       {canDeliver && (
         <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Complete delivery</h2>
+          <div className="mt-3">
+            <ProofUpload orderId={order.id} initialProofUrl={proofUrl} />
+          </div>
           <div className="mt-3"><DeliveryForm orderId={order.id} total={total} /></div>
         </section>
       )}
@@ -255,6 +267,14 @@ export default async function RiderOrderPage({
               ? `${formatBdt(Number(cod.collected_amount))} collected. ${formatBdt(Math.max(0, Number(cod.collected_amount) - Number(cod.deposited_amount)))} still to deposit with the admin team.`
               : "Cash collection is recorded in your COD ledger."}
           </p>
+          {proofUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={proofUrl}
+              alt="Proof of delivery"
+              className="mt-2 h-40 w-full rounded-xl object-cover"
+            />
+          )}
         </section>
       )}
 

@@ -2,20 +2,25 @@ import { Package } from "lucide-react";
 import Link from "next/link";
 
 import AddToCart from "@/components/storefront/AddToCart";
+import FavoriteButton from "@/components/storefront/FavoriteButton";
 import { formatBdt } from "@/lib/utils/format";
 import type { PublicProductViewRow } from "@/types/database";
 
 export default function ProductCard({
   product,
+  isFavorite = false,
+  isLoggedIn = false,
 }: {
   product: PublicProductViewRow;
+  isFavorite?: boolean;
+  isLoggedIn?: boolean;
 }) {
   const available = Math.max(0, product.available_stock);
   const outOfStock = available <= 0;
   const lowStock = !outOfStock && available <= 5;
 
   return (
-    <article className="card card-hover group flex flex-col overflow-hidden">
+    <article className="card card-hover group relative flex flex-col overflow-hidden">
       <Link
         href={`/products/${product.slug}`}
         tabIndex={-1}
@@ -56,6 +61,15 @@ export default function ProductCard({
           </span>
         )}
       </Link>
+
+      <div className="absolute right-2.5 top-2.5 z-10">
+        <FavoriteButton
+          productId={product.id}
+          productName={product.name}
+          initialFavorite={isFavorite}
+          isLoggedIn={isLoggedIn}
+        />
+      </div>
 
       <div className="flex flex-1 flex-col p-3 sm:p-3.5">
         <div className="min-w-0 flex-1">

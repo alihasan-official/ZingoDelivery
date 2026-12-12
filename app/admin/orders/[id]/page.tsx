@@ -220,6 +220,20 @@ export default async function AdminOrderDetailPage({
     ? Number(cod.collected_amount) - Number(cod.deposited_amount)
     : 0;
 
+  let proofUrl: string | null = null;
+  if (order.proof_photo_path) {
+    const { data: signed } = await supabase.storage
+      .from("delivery-proofs")
+      .createSignedUrl(order.proof_photo_path, 3600);
+    proofUrl = signed?.signedUrl ?? null;
+  }
+
+  const { data: review } = await supabase
+    .from("order_reviews")
+    .select("*")
+    .eq("order_id", order.id)
+    .maybeSingle();
+
   return (
     <div>
       <PageHeader
@@ -504,6 +518,30 @@ export default async function AdminOrderDetailPage({
               {order.delivery_note && (
                 <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 sm:col-span-2">
                   Delivery note: {order.delivery_note}
+                </p>
+              )}
+              {proofUrl && (
+                <div className="sm:col-span-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={proofUrl}
+                    alt="Proof of delivery"
+                    className="max-h-64 w-full rounded-xl object-cover"
+                  />
+                  <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                    Proof of delivery{order.proof_attached_at
+                      ? ` · ${formatDhakaDateTime(order.proof_attached_at)}`
+                      : ""}
+                  </p>
+                </div>
+              )}
+              {review && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 sm:col-span-2">
+                  Customer rating: {review.overall_rating}/5 overall
+                  {review.rider_rating !== null
+                    ? ` · Rider ${review.rider_rating}/5`
+                    : ""}
+                  {review.comment ? ` — “${review.comment}”` : ""}
                 </p>
               )}
               {zone?.areas_description && (

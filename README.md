@@ -62,6 +62,10 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
 10. `supabase/migrations/010_ops_clarity.sql` — customer read access to own
     order status history (timeline timestamps) and the rider-safe
     `get_rider_payouts()` payout maps for pool and active orders
+11. `supabase/migrations/011_trust.sql` — saved addresses, product favorites,
+    in-app notifications (order-status trigger + support alerts), order
+    ratings/reviews, support tickets/messages, private `delivery-proofs`
+    bucket with `attach_delivery_proof()`, and `get_best_seller_ids()`
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -71,6 +75,12 @@ Run migration `010` **before** deploying the matching web build so rider
 payouts and customer timeline timestamps appear. Both are additive: without
 010 the rider console shows "Pending" payouts and the order timeline simply
 omits per-step times.
+
+Run migration `011` **before** deploying the matching web build so saved
+addresses, favorites, notifications, reviews, support, proof photos, and best
+sellers appear. Everything is additive: without 011 those features show
+"not available yet" states and proof upload stays optional — delivery,
+checkout, and COD flows are unchanged.
 
 Run migration `008` **before** deploying the matching web build. The migration
 adds `public.rider_locations` to the `supabase_realtime` publication when that

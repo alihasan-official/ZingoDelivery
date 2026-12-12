@@ -177,3 +177,73 @@ export async function requestReturn(
     success: "Return requested. Our team will review it within 24 hours.",
   };
 }
+
+export async function submitReview(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase, user } = await requireUser();
+  const orderId = readString(formData, "order_id");
+  const overallRaw = readString(formData, "overall_rating");
+  const riderRaw = readString(formData, "rider_rating");
+  const comment = readString(formData, "comment");
+
+  if (!isUuid(orderId)) {
+    return { error: "Invalid order.", success: null };
+  }
+
+  const overall = Number(overallRaw);
+  if (!Number.isInteger(overall) || overall < 1 || overall > 5) {
+    return { error: "Choose an overall rating from 1 to 5 stars.", success: null };
+  }
+
+  let riderRating: number | null = null;
+  if (riderRaw !== "") {
+    const parsed = Number(riderRaw);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 5) {
+      return { error: "Rider rating must be 1 to 5 stars, or leave it blank.", success: null };
+    }
+    riderRating = parsed;
+  }
+
+  if (comment.length > 500) {
+    return { error: "Comment is too long (500 characters max).", success: null };
+  }
+
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .select("id, status")
+    .eq("id", orderId)
+    .eq("customer_id", user.id)
+    .maybeSingle();
+
+  if (orderError || !order) {
+    return { error: "That order was not found on your account.", success: null };
+  }
+
+  if (order.status !== "delivered") {
+    return { error: "You can rate this order once it is delivered.", success: null };
+  }
+
+  const { error: insertError } = await supabase.from("order_reviews").insert({
+    order_id: orderId,
+    customer_id: user.id,
+    overall_rating: overall,
+    rider_rating: riderRating,
+    comment: comment.length > 0 ? comment : null,
+  });
+
+  if (insertError) {
+    if (/duplicate|unique/i.test(insertError.message)) {
+      return { error: "You already rated this order. Thank you!", success: null };
+    }
+    return {
+      error: "Your rating could not be saved yet. Please try again shortly.",
+      success: null,
+    };
+  }
+
+  revalidatePath(`/orders/${orderId}`);
+
+  return { error: null, success: "Thank you! Your rating was saved." };
+}

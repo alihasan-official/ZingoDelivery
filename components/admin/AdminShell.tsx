@@ -5,6 +5,7 @@ import {
   Bike,
   ClipboardList,
   LayoutDashboard,
+  LifeBuoy,
   MapPin,
   Menu,
   Package,
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { href: "/admin/riders", label: "Riders", icon: Bike },
   { href: "/admin/cod", label: "COD desk", icon: Wallet },
   { href: "/admin/returns", label: "Returns", icon: RotateCcw },
+  { href: "/admin/support", label: "Support", icon: LifeBuoy },
   { href: "/admin/reports", label: "Reports", icon: BarChart3 },
 ] as const;
 

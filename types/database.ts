@@ -220,6 +220,8 @@ export type OrderRow = {
   rider_cost: number;
   packaging_cost: number;
   admin_notes: string | null;
+  proof_photo_path: string | null;
+  proof_attached_at: string | null;
   created_at: string;
   delivered_at: string | null;
 };
@@ -250,6 +252,8 @@ export type OrderInsert = {
   rider_cost?: number;
   packaging_cost?: number;
   admin_notes?: string | null;
+  proof_photo_path?: string | null;
+  proof_attached_at?: string | null;
   created_at?: string;
   delivered_at?: string | null;
 };
@@ -275,6 +279,156 @@ export type OrderStatusEventInsert = {
 };
 
 export type OrderStatusEventUpdate = Partial<OrderStatusEventRow>;
+
+export type AddressLabel = "Home" | "Work" | "Other";
+
+export type UserAddressRow = {
+  id: string;
+  user_id: string;
+  label: AddressLabel;
+  recipient_name: string;
+  phone: string;
+  address_text: string;
+  zone_id: string | null;
+  lat: number | null;
+  lng: number | null;
+  delivery_note: string | null;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UserAddressInsert = {
+  id?: string;
+  user_id: string;
+  label?: AddressLabel;
+  recipient_name: string;
+  phone: string;
+  address_text: string;
+  zone_id?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  delivery_note?: string | null;
+  is_default?: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type UserAddressUpdate = Partial<UserAddressRow>;
+
+export type ProductFavoriteRow = {
+  id: string;
+  user_id: string;
+  product_id: string;
+  created_at: string;
+};
+
+export type ProductFavoriteInsert = {
+  id?: string;
+  user_id: string;
+  product_id: string;
+  created_at?: string;
+};
+
+export type ProductFavoriteUpdate = Partial<ProductFavoriteRow>;
+
+export type SupportTicketStatus = "open" | "in_progress" | "resolved" | "closed";
+
+export type SupportTicketRow = {
+  id: string;
+  customer_id: string;
+  order_id: string | null;
+  subject: string;
+  status: SupportTicketStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SupportTicketInsert = {
+  id?: string;
+  customer_id: string;
+  order_id?: string | null;
+  subject: string;
+  status?: SupportTicketStatus;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type SupportTicketUpdate = Partial<SupportTicketRow>;
+
+export type SupportMessageRow = {
+  id: string;
+  ticket_id: string;
+  sender_id: string;
+  sender_role: UserRole;
+  body: string;
+  created_at: string;
+};
+
+export type SupportMessageInsert = {
+  id?: string;
+  ticket_id: string;
+  sender_id: string;
+  sender_role: UserRole;
+  body: string;
+  created_at?: string;
+};
+
+export type SupportMessageUpdate = Partial<SupportMessageRow>;
+
+export type NotificationType =
+  | "order_status"
+  | "support_reply"
+  | "support_new"
+  | "system";
+
+export type NotificationRow = {
+  id: string;
+  user_id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  order_id: string | null;
+  ticket_id: string | null;
+  is_read: boolean;
+  created_at: string;
+};
+
+export type NotificationInsert = {
+  id?: string;
+  user_id: string;
+  type?: NotificationType;
+  title: string;
+  body?: string;
+  order_id?: string | null;
+  ticket_id?: string | null;
+  is_read?: boolean;
+  created_at?: string;
+};
+
+export type NotificationUpdate = Partial<NotificationRow>;
+
+export type OrderReviewRow = {
+  id: string;
+  order_id: string;
+  customer_id: string;
+  overall_rating: number;
+  rider_rating: number | null;
+  comment: string | null;
+  created_at: string;
+};
+
+export type OrderReviewInsert = {
+  id?: string;
+  order_id: string;
+  customer_id: string;
+  overall_rating: number;
+  rider_rating?: number | null;
+  comment?: string | null;
+  created_at?: string;
+};
+
+export type OrderReviewUpdate = Partial<OrderReviewRow>;
 
 export type OrderItemRow = {
   id: string;
@@ -643,6 +797,42 @@ export type Database = {
         Update: RiderLocationUpdate;
         Relationships: [];
       };
+      user_addresses: {
+        Row: UserAddressRow;
+        Insert: UserAddressInsert;
+        Update: UserAddressUpdate;
+        Relationships: [];
+      };
+      product_favorites: {
+        Row: ProductFavoriteRow;
+        Insert: ProductFavoriteInsert;
+        Update: ProductFavoriteUpdate;
+        Relationships: [];
+      };
+      support_tickets: {
+        Row: SupportTicketRow;
+        Insert: SupportTicketInsert;
+        Update: SupportTicketUpdate;
+        Relationships: [];
+      };
+      support_messages: {
+        Row: SupportMessageRow;
+        Insert: SupportMessageInsert;
+        Update: SupportMessageUpdate;
+        Relationships: [];
+      };
+      notifications: {
+        Row: NotificationRow;
+        Insert: NotificationInsert;
+        Update: NotificationUpdate;
+        Relationships: [];
+      };
+      order_reviews: {
+        Row: OrderReviewRow;
+        Insert: OrderReviewInsert;
+        Update: OrderReviewUpdate;
+        Relationships: [];
+      };
     };
     Views: {
       public_products_view: {
@@ -702,6 +892,19 @@ export type Database = {
       get_rider_payouts: {
         Args: Record<string, never>;
         Returns: Json;
+      };
+      attach_delivery_proof: {
+        Args: {
+          p_order_id: string;
+          p_path: string;
+        };
+        Returns: Json;
+      };
+      get_best_seller_ids: {
+        Args: {
+          p_limit?: number;
+        };
+        Returns: string[];
       };
       get_rider_my_orders: {
         Args: Record<string, never>;

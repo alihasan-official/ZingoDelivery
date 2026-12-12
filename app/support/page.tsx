@@ -1,0 +1,114 @@
+import { ArrowLeft, LifeBuoy, MessageSquareText } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import NewTicketForm from "@/components/support/NewTicketForm";
+import { requireUser } from "@/lib/auth/require-user";
+import {
+  SUPPORT_STATUS_BADGE,
+  SUPPORT_STATUS_LABEL,
+} from "@/lib/support/status";
+import { formatDhakaDateTime } from "@/lib/utils/format";
+
+export const metadata: Metadata = { title: "Support · ZingoDelivery" };
+
+export default async function SupportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ order?: string }>;
+}) {
+  const { order: orderParam } = await searchParams;
+  const { supabase, user } = await requireUser();
+
+  const [ticketsResult, ordersResult] = await Promise.all([
+    supabase
+      .from("support_tickets")
+      .select("*")
+      .eq("customer_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(30),
+    supabase
+      .from("orders")
+      .select("id, order_number, status")
+      .eq("customer_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+
+  const tickets = ticketsResult.data ?? [];
+  const orders = ordersResult.data ?? [];
+  const preselectedOrder = orderParam
+    ? orders.find((order) => order.id === orderParam)?.id ?? ""
+    : "";
+
+  return (
+    <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-16">
+      <div className="container-page max-w-3xl py-6 sm:py-8">
+        <Link
+          href="/profile"
+          className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700"
+        >
+          <ArrowLeft size={13} aria-hidden="true" />
+          Profile
+        </Link>
+
+        <h1 className="title-1 mt-2 flex items-center gap-2 text-content">
+          <LifeBuoy size={22} className="text-brand-600" aria-hidden="true" />
+          Support
+        </h1>
+        <p className="mt-1 text-sm text-muted">
+          Missing items, wrong order, or a delivery question? Message us here —
+          replies also arrive in Notifications.
+        </p>
+
+        {ticketsResult.error ? (
+          <div className="card mt-5 px-5 py-8 text-center">
+            <p className="text-sm font-semibold text-content">
+              Support is not available yet
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              It will appear here once the latest database update is applied.
+            </p>
+          </div>
+        ) : (
+          <>
+            {tickets.length > 0 && (
+              <ul className="mt-5 space-y-2.5">
+                {tickets.map((ticket) => (
+                  <li key={ticket.id}>
+                    <Link
+                      href={`/support/${ticket.id}`}
+                      className="card card-hover flex items-center gap-3 p-4"
+                    >
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+                        <MessageSquareText size={18} aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold text-content">
+                          {ticket.subject}
+                        </span>
+                        <span className="block text-[11px] text-subtle">
+                          {formatDhakaDateTime(ticket.created_at)}
+                        </span>
+                      </span>
+                      <span
+                        className={`badge shrink-0 border ${SUPPORT_STATUS_BADGE[ticket.status]}`}
+                      >
+                        {SUPPORT_STATUS_LABEL[ticket.status]}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <section className="card mt-5 p-4 sm:p-5">
+              <h2 className="text-base font-black text-content">New ticket</h2>
+              <NewTicketForm orders={orders} preselectedOrder={preselectedOrder} />
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

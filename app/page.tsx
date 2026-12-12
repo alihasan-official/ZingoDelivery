@@ -1,3 +1,4 @@
+import { Flame, Heart, Tag } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -5,6 +6,7 @@ import Catalog from "@/components/storefront/Catalog";
 import CatalogSkeleton from "@/components/storefront/CatalogSkeleton";
 import BuyAgainRail from "@/components/storefront/BuyAgainRail";
 import HomeHero from "@/components/storefront/HomeHero";
+import ProductRail from "@/components/storefront/ProductRail";
 import SiteFooter from "@/components/storefront/SiteFooter";
 import StickyCartBar from "@/components/storefront/StickyCartBar";
 import { createClient } from "@/lib/supabase/server";
@@ -52,6 +54,7 @@ export default async function StorefrontHome({
   } = await supabase.auth.getUser();
 
   let buyAgainProducts: PublicProductViewRow[] = [];
+  let favoriteProducts: PublicProductViewRow[] = [];
 
   if (user) {
     const { data: recentOrders } = await supabase
@@ -91,7 +94,63 @@ export default async function StorefrontHome({
           .slice(0, 8);
       }
     }
+
+    // Favorites rail (additive: empty until migration 011 is applied).
+    const { data: favoriteRows } = await supabase
+      .from("product_favorites")
+      .select("product_id")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(8);
+
+    const favoriteIds = (favoriteRows ?? []).map((row) => row.product_id);
+
+    if (favoriteIds.length > 0) {
+      const { data: favoriteProductRows } = await supabase
+        .from("public_products_view")
+        .select("*")
+        .in("id", favoriteIds)
+        .eq("status", "published");
+
+      const favoriteRank = new Map(favoriteIds.map((id, index) => [id, index]));
+      favoriteProducts = (favoriteProductRows ?? []).sort(
+        (a, b) => (favoriteRank.get(a.id) ?? 99) - (favoriteRank.get(b.id) ?? 99),
+      );
+    }
   }
+
+  // Best sellers rail (needs migration 011 RPC; empty without it).
+  let bestSellerProducts: PublicProductViewRow[] = [];
+
+  const { data: bestSellerIds } = await supabase.rpc("get_best_seller_ids", {
+    p_limit: 8,
+  });
+
+  if (bestSellerIds && bestSellerIds.length > 0) {
+    const { data: bestSellerRows } = await supabase
+      .from("public_products_view")
+      .select("*")
+      .in("id", bestSellerIds)
+      .eq("status", "published")
+      .gt("available_stock", 0);
+
+    const bestRank = new Map(bestSellerIds.map((id, index) => [id, index]));
+    bestSellerProducts = (bestSellerRows ?? []).sort(
+      (a, b) => (bestRank.get(a.id) ?? 99) - (bestRank.get(b.id) ?? 99),
+    );
+  }
+
+  // Everyday essentials rail.
+  const { data: essentialRows } = await supabase
+    .from("public_products_view")
+    .select("*")
+    .eq("status", "published")
+    .gt("available_stock", 0)
+    .lte("selling_price", 200)
+    .order("selling_price", { ascending: true })
+    .limit(8);
+
+  const essentialProducts = essentialRows ?? [];
 
   return (
     <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-36 sm:pb-32">
@@ -107,6 +166,30 @@ export default async function StorefrontHome({
       )}
 
       <BuyAgainRail products={buyAgainProducts} />
+
+      <ProductRail
+        eyebrow="Favorites"
+        eyebrowIcon={Heart}
+        title="Saved for later"
+        titleId="favorites"
+        products={favoriteProducts}
+      />
+
+      <ProductRail
+        eyebrow="Best sellers"
+        eyebrowIcon={Flame}
+        title="Most loved in Chittagong"
+        titleId="best-sellers"
+        products={bestSellerProducts}
+      />
+
+      <ProductRail
+        eyebrow="Everyday essentials"
+        eyebrowIcon={Tag}
+        title="Under ৳200"
+        titleId="essentials"
+        products={essentialProducts}
+      />
 
       <div className="container-page">
         <Suspense

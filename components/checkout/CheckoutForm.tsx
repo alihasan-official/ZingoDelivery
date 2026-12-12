@@ -11,6 +11,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
+  Star,
   UserRound,
   Wallet,
   X,
@@ -26,13 +27,14 @@ import { useCart } from "@/context/CartContext";
 import { haversineKm } from "@/lib/delivery/geo";
 import { emptyFormState } from "@/lib/forms/types";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
-import type { ZoneRow } from "@/types/database";
+import type { UserAddressRow, ZoneRow } from "@/types/database";
 
 type CheckoutDefaults = {
   name: string;
   phone: string;
   address: string;
   zoneId: string;
+  point: MapPoint | null;
 };
 
 function StepHeader({
@@ -60,9 +62,11 @@ function StepHeader({
 export default function CheckoutForm({
   zones,
   defaults,
+  savedAddresses = [],
 }: {
   zones: ZoneRow[];
   defaults: CheckoutDefaults;
+  savedAddresses?: UserAddressRow[];
 }) {
   const { items, subtotal, itemCount, isReady } = useCart();
   const [state, formAction] = useActionState(placeOrder, emptyFormState);
@@ -72,7 +76,10 @@ export default function CheckoutForm({
     zones.find((zone) => zone.id === defaults.zoneId) ?? zones[0] ?? null;
 
   const [zoneId, setZoneId] = useState(initialZone?.id ?? "");
-  const [point, setPoint] = useState<MapPoint | null>(null);
+  const [point, setPoint] = useState<MapPoint | null>(defaults.point);
+  const [name, setName] = useState(defaults.name);
+  const [phone, setPhone] = useState(defaults.phone);
+  const [selectedSavedId, setSelectedSavedId] = useState<string | null>(null);
   const [address, setAddress] = useState(defaults.address);
   const [deliveryNote, setDeliveryNote] = useState("");
   const [locating, setLocating] = useState(false);
@@ -128,6 +135,28 @@ export default function CheckoutForm({
         });
       });
     });
+  };
+
+  const applySavedAddress = (saved: UserAddressRow) => {
+    setSelectedSavedId(saved.id);
+    setName(saved.recipient_name);
+    setPhone(saved.phone);
+    setAddress(saved.address_text);
+    setDeliveryNote(saved.delivery_note ?? "");
+
+    if (saved.zone_id && zones.some((entry) => entry.id === saved.zone_id)) {
+      setZoneId(saved.zone_id);
+    }
+
+    const savedPoint =
+      saved.lat !== null && saved.lng !== null
+        ? { lat: saved.lat, lng: saved.lng }
+        : null;
+    setPoint(savedPoint);
+
+    if (savedPoint) {
+      revealMap();
+    }
   };
 
   const hub = useMemo<MapPoint>(
@@ -427,7 +456,8 @@ export default function CheckoutForm({
                     required
                     minLength={2}
                     maxLength={120}
-                    defaultValue={defaults.name}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
                     autoComplete="name"
                     enterKeyHint="next"
                     className="field-compact"
@@ -444,7 +474,8 @@ export default function CheckoutForm({
                     type="tel"
                     required
                     maxLength={20}
-                    defaultValue={defaults.phone}
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
                     autoComplete="tel"
                     inputMode="tel"
                     enterKeyHint="next"
@@ -463,6 +494,61 @@ export default function CheckoutForm({
           <section className="card overflow-hidden overflow-x-hidden max-w-full">
             <StepHeader step={2} title="Delivery" icon={MapPin} />
             <div className="p-3.5 sm:p-5">
+              {savedAddresses.length > 0 && (
+                <div className="mb-3.5">
+                  <span className="label flex items-center justify-between gap-2">
+                    <span>Saved addresses</span>
+                    <Link
+                      href="/profile/addresses"
+                      className="text-[11px] font-bold normal-case tracking-normal text-brand-700 hover:text-brand-800 dark:text-brand-300"
+                    >
+                      Manage
+                    </Link>
+                  </span>
+                  <div className="hide-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                    {savedAddresses.map((saved) => {
+                      const selected = selectedSavedId === saved.id;
+
+                      return (
+                        <button
+                          key={saved.id}
+                          type="button"
+                          onClick={() => applySavedAddress(saved)}
+                          aria-pressed={selected}
+                          className={`w-[172px] shrink-0 rounded-2xl border p-3 text-left transition ${
+                            selected
+                              ? "border-brand-600 bg-brand-50 ring-1 ring-brand-200 dark:bg-brand-950/40"
+                              : "border-line bg-surface hover:border-brand-300"
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-brand-700 dark:text-brand-300">
+                            {saved.is_default && (
+                              <Star size={11} aria-hidden="true" />
+                            )}
+                            {saved.label}
+                          </span>
+                          <span className="mt-1 block truncate text-xs font-bold text-content">
+                            {saved.recipient_name}
+                          </span>
+                          <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-muted">
+                            {saved.address_text}
+                          </span>
+                          <span className="mt-1 block text-[10px] font-semibold text-subtle">
+                            {saved.lat !== null && saved.lng !== null
+                              ? "Pin saved"
+                              : "Pin on the map below"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1 text-[11px] text-subtle">
+                    Tapping an address fills the form. You can still move the
+                    map pin.
+                  </p>
+                </div>
+              )}
+
               <div>
                 <span id="checkout-zone-label" className="label">
                   Zone

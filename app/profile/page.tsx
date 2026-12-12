@@ -1,4 +1,11 @@
-import { ArrowRight, ClipboardList, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  ClipboardList,
+  LifeBuoy,
+  MapPin,
+  ShieldCheck,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -89,6 +96,54 @@ export default async function ProfilePage({
               My orders
               <span className="block text-[11px] font-medium text-subtle">
                 Track deliveries and receipts
+              </span>
+            </span>
+            <ArrowRight size={15} className="ml-auto shrink-0" aria-hidden="true" />
+          </Link>
+
+          <Link
+            href="/profile/addresses"
+            className="card card-hover flex items-center gap-3 p-4 text-sm font-bold text-content"
+          >
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+              <MapPin size={19} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              Saved addresses
+              <span className="block text-[11px] font-medium text-subtle">
+                Home &amp; work addresses for one-tap checkout
+              </span>
+            </span>
+            <ArrowRight size={15} className="ml-auto shrink-0" aria-hidden="true" />
+          </Link>
+
+          <Link
+            href="/notifications"
+            className="card card-hover flex items-center gap-3 p-4 text-sm font-bold text-content"
+          >
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+              <Bell size={19} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              Notifications
+              <span className="block text-[11px] font-medium text-subtle">
+                Order updates and support replies
+              </span>
+            </span>
+            <ArrowRight size={15} className="ml-auto shrink-0" aria-hidden="true" />
+          </Link>
+
+          <Link
+            href="/support"
+            className="card card-hover flex items-center gap-3 p-4 text-sm font-bold text-content"
+          >
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+              <LifeBuoy size={19} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              Support
+              <span className="block text-[11px] font-medium text-subtle">
+                Help with any order, in-app
               </span>
             </span>
             <ArrowRight size={15} className="ml-auto shrink-0" aria-hidden="true" />

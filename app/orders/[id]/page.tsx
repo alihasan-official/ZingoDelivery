@@ -6,7 +6,9 @@ import {
   MapPin,
   Package,
   Phone,
+  LifeBuoy,
   RotateCcw,
+  Star,
   Wallet,
   XCircle,
 } from "lucide-react";
@@ -17,6 +19,7 @@ import { notFound } from "next/navigation";
 import ClearCartOnOrder from "@/components/cart/ClearCartOnOrder";
 import CancelOrderForm from "@/components/orders/CancelOrderForm";
 import OrderReceipt from "@/components/orders/OrderReceipt";
+import OrderReviewForm from "@/components/orders/OrderReviewForm";
 import OrderTrackingHero from "@/components/orders/OrderTrackingHero";
 import ReorderButton from "@/components/orders/ReorderButton";
 import ReturnRequestForm from "@/components/orders/ReturnRequestForm";
@@ -152,7 +155,8 @@ export default async function OrderDetailPage({
     notFound();
   }
 
-  const [itemsResult, returnResult, noteResult, eventsResult] = await Promise.all([
+  const [itemsResult, returnResult, noteResult, eventsResult, proofResult, reviewResult] =
+    await Promise.all([
     supabase
       .from("order_items")
       .select("id, product_id, product_name_snapshot, quantity, unit_price")
@@ -180,7 +184,18 @@ export default async function OrderDetailPage({
       .select("id, order_id, from_status, to_status, actor_id, created_at")
       .eq("order_id", order.id)
       .order("created_at", { ascending: true }),
-  ]);
+    // Proof + review are additive (migration 011); tolerate them missing.
+    supabase
+      .from("orders")
+      .select("proof_photo_path")
+      .eq("id", order.id)
+      .maybeSingle(),
+    supabase
+      .from("order_reviews")
+      .select("*")
+      .eq("order_id", order.id)
+      .maybeSingle(),
+    ]);
 
   const items = itemsResult.data ?? [];
   const openReturn = returnResult.data;
@@ -191,6 +206,18 @@ export default async function OrderDetailPage({
   const cancelledAt =
     statusEvents.filter((event) => event.to_status === "cancelled").at(-1)
       ?.created_at ?? null;
+  const existingReview = reviewResult.error ? null : (reviewResult.data ?? null);
+  const proofPath = proofResult.error
+    ? null
+    : (proofResult.data?.proof_photo_path ?? null);
+
+  let proofUrl: string | null = null;
+  if (proofPath) {
+    const { data: signed } = await supabase.storage
+      .from("delivery-proofs")
+      .createSignedUrl(proofPath, 3600);
+    proofUrl = signed?.signedUrl ?? null;
+  }
   const productIds = items
     .map((item) => item.product_id)
     .filter((value): value is string => typeof value === "string");
@@ -353,6 +380,21 @@ export default async function OrderDetailPage({
               address={order.delivery_address}
             />
 
+            {proofUrl && (
+              <section className="card p-4 sm:p-5">
+                <h2 className="eyebrow">Proof of delivery</h2>
+                <p className="mt-1 text-xs text-muted">
+                  Photo from your rider at handover.
+                </p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={proofUrl}
+                  alt="Proof of delivery from rider"
+                  className="mt-3 max-h-72 w-full rounded-2xl object-cover"
+                />
+              </section>
+            )}
+
             <section className="card p-4 sm:p-5">
               <h2 className="eyebrow">Contact &amp; payment</h2>
 
@@ -470,6 +512,63 @@ export default async function OrderDetailPage({
             )}
 
             {canReturn && <ReturnRequestForm orderId={order.id} />}
+
+            {existingReview ? (
+              <section className="card p-4 sm:p-5">
+                <h2 className="text-base font-black text-content">Your rating</h2>
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="flex" aria-hidden="true">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          size={16}
+                          className={
+                            star <= existingReview.overall_rating
+                              ? "fill-amber-400 text-amber-500"
+                              : "text-slate-300 dark:text-slate-600"
+                          }
+                        />
+                      ))}
+                    </span>
+                    <span className="font-bold text-content">
+                      {existingReview.overall_rating}/5 overall
+                    </span>
+                  </span>
+                  {existingReview.rider_rating !== null && (
+                    <span>
+                      Rider {existingReview.rider_rating}/5
+                    </span>
+                  )}
+                </div>
+                {existingReview.comment && (
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    “{existingReview.comment}”
+                  </p>
+                )}
+              </section>
+            ) : (
+              order.status === "delivered" && (
+                <OrderReviewForm orderId={order.id} />
+              )
+            )}
+
+            <Link
+              href={`/support?order=${order.id}`}
+              className="card card-hover flex items-center gap-3 p-4"
+            >
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+                <LifeBuoy size={18} aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-content">
+                  Need help with this order?
+                </span>
+                <span className="block text-[11px] font-medium text-subtle">
+                  Open a support ticket and we will reply in-app
+                </span>
+              </span>
+            </Link>
 
             {canCancel && (
               <CancelOrderForm

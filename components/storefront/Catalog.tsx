@@ -84,6 +84,20 @@ export default async function Catalog({
   });
   const products = sortProducts(filtered, query.sort);
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  // Favorites are additive: without migration 011 this simply returns empty.
+  let favoriteIds = new Set<string>();
+  if (user) {
+    const { data: favoriteRows } = await supabase
+      .from("product_favorites")
+      .select("product_id")
+      .eq("user_id", user.id);
+    favoriteIds = new Set((favoriteRows ?? []).map((row) => row.product_id));
+  }
+
   const counts = allProducts.reduce<Record<string, number>>(
     (accumulator, product) => {
       if (product.category_slug) {
@@ -190,7 +204,12 @@ export default async function Catalog({
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard
+                key={product.id}
+                product={product}
+                isFavorite={favoriteIds.has(product.id)}
+                isLoggedIn={Boolean(user)}
+              />
             ))}
           </div>
         )}
