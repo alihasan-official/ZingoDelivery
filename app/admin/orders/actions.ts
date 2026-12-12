@@ -36,9 +36,10 @@ type AdminSupabase = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
 /**
  * Best-effort push: only an already-assigned rider is notified here.
  * Unassigned ready orders are announced by the auto-dispatch engine
- * (migration 019) once the batching window passes — as a trip push when
- * grouped, or a one-time legacy pool push when left single — so riders are
- * not spammed the moment an order is packed.
+ * (migrations 019/021): as a trip push when grouped, or a one-time legacy
+ * pool push when left single — immediately in quiet zones, otherwise once
+ * the batching window passes — so riders are not spammed with orders that
+ * are about to be batched.
  */
 async function notifyOrderReady(
   supabase: AdminSupabase,

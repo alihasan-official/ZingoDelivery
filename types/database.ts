@@ -223,6 +223,7 @@ export type OrderRow = {
   ready_at: string | null;
   pool_notified_at: string | null;
   auto_batch_available_at: string | null;
+  auto_batch_excluded: boolean;
   rider_cost: number;
   packaging_cost: number;
   admin_notes: string | null;
@@ -258,6 +259,7 @@ export type OrderInsert = {
   ready_at?: string | null;
   pool_notified_at?: string | null;
   auto_batch_available_at?: string | null;
+  auto_batch_excluded?: boolean;
   rider_cost?: number;
   packaging_cost?: number;
   admin_notes?: string | null;
@@ -704,7 +706,6 @@ export type AutomationSettingsRow = {
   max_orders: number;
   max_pin_km: number;
   unclaimed_expiry_minutes: number;
-  retry_backoff_minutes: number;
   updated_by: string | null;
   updated_at: string;
 };
@@ -724,9 +725,15 @@ export type AutomationRunRow = {
   finished_at: string | null;
 };
 
+export type AutoDispatchCandidateKind =
+  | "batch"
+  | "immediate_single"
+  | "released_single";
+
 export type AutoDispatchCandidate = {
   id: string;
   order_number: string;
+  candidate_kind: AutoDispatchCandidateKind;
   status: OrderStatus;
   created_at: string;
   ready_at: string | null;
@@ -1464,7 +1471,6 @@ export type Database = {
       system_expire_unclaimed_trips: {
         Args: {
           p_expiry_minutes: number;
-          p_backoff_minutes: number;
         };
         Returns: Json;
       };

@@ -45,7 +45,7 @@ export default function AutoDispatchControls({
     return (
       <p className="text-sm text-muted">
         Automation settings are not available yet. Apply migration{" "}
-        <strong>019</strong>, then refresh.
+        <strong>019</strong> (and <strong>021</strong>), then refresh.
       </p>
     );
   }
@@ -69,8 +69,10 @@ export default function AutoDispatchControls({
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted">
             Ready orders wait {formatNumber(settings.wait_minutes)} min, then
-            group into trips of up to {formatNumber(settings.max_orders)}.
-            Unclaimed trips expire after{" "}
+            group into trips of up to {formatNumber(settings.max_orders)} with
+            pins within {formatNumber(settings.max_pin_km)} km — unless the
+            zone is quiet, when a lone order goes to the pool immediately.
+            Unclaimed trips split into single orders after{" "}
             {formatNumber(settings.unclaimed_expiry_minutes)} min.{" "}
             {formatNumber(waitingSingles)} lone order(s) currently waiting for
             a batch or the legacy pool.
@@ -132,23 +134,24 @@ export default function AutoDispatchControls({
           />
         </div>
         <div>
-          <label htmlFor="retry_backoff_minutes" className={adminLabel}>
-            Retry backoff (min)
+          <label htmlFor="max_pin_km" className={adminLabel}>
+            Max pin spread (km)
           </label>
           <input
-            id="retry_backoff_minutes"
-            name="retry_backoff_minutes"
+            id="max_pin_km"
+            name="max_pin_km"
             type="number"
-            min={0}
-            max={1440}
-            defaultValue={settings.retry_backoff_minutes}
+            min={1}
+            max={6}
+            step={0.5}
+            defaultValue={settings.max_pin_km}
             className={adminInput}
           />
         </div>
         <div className="flex items-end">
           <button type="submit" className={`${adminButtonSecondary} w-full`}>
             <Timer size={15} aria-hidden="true" />
-            Save timings
+            Save settings
           </button>
         </div>
       </form>

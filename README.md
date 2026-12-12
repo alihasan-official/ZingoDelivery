@@ -93,7 +93,7 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
      and `eta_minutes` fields with the same privacy projection as 008
 19. `supabase/migrations/019_auto_dispatch.sql` — fully automatic trip
      creation: `orders.ready_at` trigger, `automation_settings` singleton
-     (kill switch + batching window/expiry/backoff, starts disabled),
+     (kill switch + batching window/expiry, starts disabled),
      `automation_runs` audit log with a one-running-at-a-time lock, and
      service-role-only engine RPCs (candidates after the wait window,
      eligible-rider check, `system_create_delivery_trip`,
@@ -104,6 +104,18 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
      precedence-valid stop order and locks it against the Haversine
      sequencer. Optional enhancement — trips keep the 016 sequence when the
      OSRM Table API is unavailable
+21. `supabase/migrations/021_auto_dispatch_safety.sql` — auto-dispatch
+     safety tweaks: candidates are tagged `candidate_kind` (`batch` /
+     `immediate_single` / `released_single`) so a lone ready order in a
+     quiet zone (no other available order in the zone) reaches the legacy
+     pool immediately instead of waiting out the window; expired unclaimed
+     trips split their orders into the legacy pool with
+     `orders.auto_batch_excluded = true` (never re-bundled this ready
+     episode; the old `retry_backoff_minutes` setting is retired); and
+     `automation_settings.max_pin_km` starts conservatively at 3.5 km
+     (capped at 6) with `system_create_delivery_trip` reading the setting
+     instead of a hard-coded 6 km. Manual trip creation keeps its 6 km cap
+     as an admin override
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -126,7 +138,7 @@ availability, earnings, deposit requests, and issue reports appear. Without
 deposit/issue submissions fail with a try-again message — dispatch, GPS, and
 COD reconciliation are unchanged.
 
-Run migrations `016`–`020` **before** deploying the matching web build, in
+Run migrations `016`–`021` **before** deploying the matching web build, in
 order. Without them the rider console simply hides trip cards (legacy
 single-order claiming, pickup, GPS, and COD all keep working) and the admin
 trip board (`/admin/dispatch`) shows a not-yet-applied notice; customer
@@ -135,22 +147,29 @@ orders in one zone (max 3 orders, delivery pins within 6 km), claimed
 atomically by a rider with no other active orders, and completed stop by
 stop with server-side COD amounts.
 
-**Auto-dispatch (fully automatic trips):** after `019`/`020`, set two
+**Auto-dispatch (fully automatic trips):** after `019`–`021`, set two
 **server-only** environment variables in the deployment (never in client
 code): `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET`. Schedule a request
 every minute to `GET/POST /api/cron/auto-dispatch` with header
 `Authorization: Bearer <CRON_SECRET>` (Vercel Cron, or a free external cron
 such as cron-job.org). The engine then, each run: expires unclaimed trips
-past the settings window (orders return to the pool in backoff), batches
+past the settings window and splits their orders straight into the legacy
+single-order pool (they are not re-batched this ready episode), batches
 ready orders that waited out the window (default 5 min) into trips of 2–3
-same-zone orders with nearby pins and at least one eligible rider, applies
+same-zone orders with nearby pins (default max spread 3.5 km, adjustable
+1–6 km in Admin → Trip dispatch) and at least one eligible rider, applies
 an OSRM-optimized stop order when available, and pushes only eligible
-riders. Lone orders keep the legacy pool with a one-time push. Control it
-from **Admin → Trip dispatch**: on/off kill switch, timings, "Run now",
-and the recent-runs audit log. Automation ships **disabled**; turn it on
-from that page after the first manual run looks right. Without the env
-vars or cron schedule nothing breaks — manual trip creation and all legacy
-flows keep working, and the admin board says what is missing.
+riders. A lone ready order in a quiet zone (no other available
+confirmed/preparing/ready order in that zone) skips the wait window and
+gets its one-time legacy pool push immediately; other lone orders keep the
+legacy pool after the window. Control it from **Admin → Trip dispatch**:
+on/off kill switch, timings and pin spread, "Run now", and the recent-runs
+audit log. Automation ships **disabled**; turn it on from that page after
+the first manual run looks right. Without the env vars or cron schedule
+nothing breaks — manual trip creation and all legacy flows keep working,
+and the admin board says what is missing. Review the first week's
+`automation_runs` expiry/held counts plus trip claim-to-complete times
+before raising the pin spread from the conservative 3.5 km default.
 
 Run migrations `014` and `015` **before** deploying the matching web build.
 Without 014, per-stop ticking stays hidden and whole-order pickup still works

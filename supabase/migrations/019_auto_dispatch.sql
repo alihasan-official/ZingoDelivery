@@ -56,9 +56,19 @@ CREATE TRIGGER orders_set_ready_at
   FOR EACH ROW EXECUTE FUNCTION public.set_order_ready_at();
 
 -- Backfill orders that are already ready when this migration runs.
-UPDATE public.orders
-SET ready_at = COALESCE(updated_at, created_at)
-WHERE status = 'ready_for_pickup' AND ready_at IS NULL;
+-- orders has no updated_at column (001); use the latest ready_for_pickup
+-- status event (recorded since 009) as the ready time, else created_at.
+UPDATE public.orders AS o
+SET ready_at = COALESCE(
+  (
+    SELECT MAX(e.created_at)
+    FROM public.order_status_events AS e
+    WHERE e.order_id = o.id
+      AND e.to_status = 'ready_for_pickup'
+  ),
+  o.created_at
+)
+WHERE o.status = 'ready_for_pickup' AND o.ready_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS public.automation_settings (
   id integer PRIMARY KEY CONSTRAINT automation_settings_singleton CHECK (id = 1),

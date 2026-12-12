@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { runAutoDispatch } from "@/lib/delivery/autoDispatch";
-import { isUuid, readInteger, readString } from "@/lib/forms/parse";
+import {
+  isUuid,
+  readDecimal,
+  readInteger,
+  readString,
+} from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -31,7 +36,7 @@ function tripErrorMessage(message: string | undefined): string {
     return "Your admin session expired. Log in again.";
   }
   if (/function .*does not exist|42883/i.test(message)) {
-    return "Trip dispatch is not available yet. Apply migrations 016-020 first.";
+    return "Trip dispatch is not available yet. Apply migrations 016-021 first.";
   }
   return message.length <= 180
     ? message
@@ -85,6 +90,18 @@ function clampInt(value: number | null, fallback: number, min: number, max: numb
   return Math.min(max, Math.max(min, value));
 }
 
+function clampDecimal(
+  value: number | null,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  if (value === null || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(max, Math.max(min, value));
+}
+
 export async function setAutomationEnabled(formData: FormData): Promise<void> {
   const { supabase, user } = await requireAdmin();
   const enabled = readString(formData, "enabled") === "true";
@@ -110,12 +127,7 @@ export async function updateAutomationSettings(formData: FormData): Promise<void
         1,
         1440,
       ),
-      retry_backoff_minutes: clampInt(
-        readInteger(formData, "retry_backoff_minutes"),
-        10,
-        0,
-        1440,
-      ),
+      max_pin_km: clampDecimal(readDecimal(formData, "max_pin_km"), 3.5, 1, 6),
       updated_by: user.id,
       updated_at: new Date().toISOString(),
     })

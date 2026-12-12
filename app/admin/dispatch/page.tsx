@@ -272,7 +272,7 @@ export default async function AdminDispatchPage() {
       {!board ? (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           The trip board is not available yet. Apply migrations{" "}
-          <strong>016–020</strong> in the Supabase SQL editor, then refresh.
+          <strong>016–021</strong> in the Supabase SQL editor, then refresh.
         </p>
       ) : (
         <div className="space-y-6">

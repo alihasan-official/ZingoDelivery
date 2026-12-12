@@ -84,9 +84,15 @@ function parseCandidate(value: Json): AutoDispatchCandidate | null {
         (entry): entry is string => typeof entry === "string",
       )
     : [];
+  const candidateKind =
+    value.candidate_kind === "immediate_single" ||
+    value.candidate_kind === "released_single"
+      ? value.candidate_kind
+      : "batch";
   return {
     id,
     order_number: orderNumber,
+    candidate_kind: candidateKind,
     status: asString(value.status) as AutoDispatchCandidate["status"],
     created_at: asString(value.created_at),
     ready_at: asNullableString(value.ready_at),
@@ -356,12 +362,13 @@ export async function runAutoDispatch(
   summary.runId = runRow.id;
 
   try {
-    // 1) Release trips nobody claimed in time.
+    // 1) Expire trips nobody claimed in time; their orders split into the
+    // legacy single-order pool (migration 021) and are picked up below as
+    // released_single candidates in this same run.
     const { data: expireData, error: expireError } = await client.rpc(
       "system_expire_unclaimed_trips",
       {
         p_expiry_minutes: settings.unclaimed_expiry_minutes,
-        p_backoff_minutes: settings.retry_backoff_minutes,
       },
     );
     if (expireError) {
@@ -371,7 +378,9 @@ export async function runAutoDispatch(
       summary.expired = asNumber(expireData.expired_count);
     }
 
-    // 2) Candidates that have waited out the batching window.
+    // 2) Candidates: aged 'batch' rows cluster; 'immediate_single' (quiet
+    // zone) and 'released_single' (split from an expired trip) rows go
+    // straight to the one-time legacy pool push in step 4.
     const { data: candidateData, error: candidateError } = await client.rpc(
       "get_auto_dispatch_candidates",
     );
@@ -381,11 +390,21 @@ export async function runAutoDispatch(
     const candidates = parseCandidates(candidateData);
     summary.candidates = candidates.length;
 
-    const { clusters, singles } = clusterAutoDispatchCandidates(candidates, {
-      maxOrders: settings.max_orders,
-      maxPinKm: Number(settings.max_pin_km),
-      cashLimit: CASH_LIMIT_BDT,
-    });
+    const batchCandidates = candidates.filter(
+      (candidate) => candidate.candidate_kind === "batch",
+    );
+    const directSingles = candidates.filter(
+      (candidate) => candidate.candidate_kind !== "batch",
+    );
+    const { clusters, singles: batchSingles } = clusterAutoDispatchCandidates(
+      batchCandidates,
+      {
+        maxOrders: settings.max_orders,
+        maxPinKm: Number(settings.max_pin_km),
+        cashLimit: CASH_LIMIT_BDT,
+      },
+    );
+    const singles = [...batchSingles, ...directSingles];
 
     // 3) Create a trip per cluster and push it to eligible riders.
     for (const cluster of clusters) {
