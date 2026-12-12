@@ -103,6 +103,10 @@ export function parseLiveOrderTracking(
     rider_lat: asNumber(value.rider_lat),
     rider_lng: asNumber(value.rider_lng),
     rider_location_updated_at: asString(value.rider_location_updated_at),
+    // Trip fields (migration 018) are additive; older snapshots omit them.
+    trip_id: asString(value.trip_id),
+    stops_before_mine: asNumber(value.stops_before_mine),
+    eta_minutes: asNumber(value.eta_minutes),
     created_at: createdAt,
     delivered_at: asString(value.delivered_at),
   };

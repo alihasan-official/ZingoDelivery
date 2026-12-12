@@ -154,15 +154,22 @@ function headlineFor(
             title: "Waiting for a nearby rider",
             detail: "We are assigning the closest Zingo delivery partner.",
           };
-    case "out_for_delivery":
+    case "out_for_delivery": {
+      const stopsBefore =
+        tracking.stops_before_mine !== null && tracking.stops_before_mine > 0
+          ? ` · ${tracking.stops_before_mine} stop${
+              tracking.stops_before_mine === 1 ? "" : "s"
+            } before you`
+          : "";
       return {
         title: "On the way",
         detail: route
           ? `Rider is on the way to you! Arriving in ~${route.etaMin} mins (${formatNumber(
               route.distanceKm,
-            )} km)`
-          : "Rider is on the way to you!",
+            )} km)${stopsBefore}`
+          : `Rider is on the way to you!${stopsBefore}`,
       };
+    }
     case "delivered":
       return {
         title: "Delivered — enjoy!",

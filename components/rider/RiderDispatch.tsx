@@ -17,9 +17,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
-import { claimOrder, loadRiderDispatch } from "@/app/rider/actions";
+import { claimOrder, claimTrip, loadRiderDispatch } from "@/app/rider/actions";
 import AvailabilityToggle from "@/components/rider/AvailabilityToggle";
 import PickupStops from "@/components/rider/PickupStops";
+import RiderTripView from "@/components/rider/RiderTrip";
 import PushSubscribeButton from "@/components/rider/PushSubscribeButton";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
@@ -29,7 +30,9 @@ import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type {
   RiderActiveOrder,
   RiderMyOrdersPayload,
+  RiderOpenTrip,
   RiderPoolOrder,
+  RiderTrip as RiderTripPayload,
 } from "@/types/database";
 
 type Tab = "pool" | "active" | "cash";
@@ -170,6 +173,107 @@ function ClaimButton({
       <Bike size={18} aria-hidden="true" />
       {pending ? "Claiming…" : "Accept Order"}
     </button>
+  );
+}
+
+function TripClaimButton({
+  tripId,
+  onClaimed,
+  onError,
+}: {
+  tripId: string;
+  onClaimed: (message: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => {
+        startTransition(async () => {
+          try {
+            const form = new FormData();
+            form.set("trip_id", tripId);
+            const result = await claimTrip({ error: null, success: null }, form);
+            if (result.error) {
+              onError(result.error);
+              return;
+            }
+            onClaimed(result.success ?? "Trip claimed.");
+          } catch {
+            onError(
+              "Could not reach the server while claiming the trip. Check your connection and try again.",
+            );
+          }
+        });
+      }}
+      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-brand-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <Bike size={18} aria-hidden="true" />
+      {pending ? "Claiming trip…" : "Accept Trip"}
+    </button>
+  );
+}
+
+function OpenTripCard({
+  trip,
+  onClaimed,
+  onError,
+}: {
+  trip: RiderOpenTrip;
+  onClaimed: (message: string) => void;
+  onError: (message: string) => void;
+}) {
+  return (
+    <article className="rounded-2xl border border-brand-300 bg-surface p-4 shadow-sm dark:border-brand-900">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-black tracking-tight text-content">
+            {trip.orders.map((order) => order.order_number).join(" + ")}
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
+              {trip.zone_name}
+            </span>
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-950/40 dark:text-brand-300 dark:ring-brand-900">
+              Trip · {formatNumber(trip.order_count)} orders ·{" "}
+              {formatNumber(trip.stop_count)} stops
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            {ageLabel(trip.created_at)} ·{" "}
+            {formatNumber(trip.estimated_distance_km)} km route
+            {trip.estimated_duration_min !== null &&
+              ` · ~${formatNumber(trip.estimated_duration_min)} min`}
+          </p>
+          <ul className="mt-2 space-y-1 text-xs text-muted">
+            {trip.orders.map((order) => (
+              <li key={order.id} className="min-w-0 truncate">
+                <span className="font-bold text-content">{order.order_number}</span>{" "}
+                · {order.customer_name} — {order.delivery_address} ·{" "}
+                {formatNumber(order.pickup_stop_count)} pickup stop
+                {order.pickup_stop_count === 1 ? "" : "s"}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="w-full rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-inset ring-emerald-200 sm:w-auto sm:min-w-36 sm:text-right dark:bg-emerald-950/40 dark:ring-emerald-900">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+            Trip payout
+          </p>
+          <p className="text-lg font-black text-emerald-900 dark:text-emerald-300">
+            {trip.total_payout > 0 ? formatBdt(trip.total_payout) : "Pending"}
+          </p>
+          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-muted sm:border-0 sm:pt-0 dark:border-emerald-900">
+            Collect COD{" "}
+            <span className="font-black text-content">{formatBdt(trip.total_cod)}</span>
+          </p>
+        </div>
+      </div>
+      <div className="mt-3">
+        <TripClaimButton tripId={trip.id} onClaimed={onClaimed} onError={onError} />
+      </div>
+    </article>
   );
 }
 
@@ -427,6 +531,8 @@ function ActiveOrderCard({
 export default function RiderDispatch({
   initialPool,
   initialMine,
+  initialOpenTrips = [],
+  initialActiveTrip = null,
   riderName,
   initialError,
   isAvailable = true,
@@ -434,6 +540,8 @@ export default function RiderDispatch({
 }: {
   initialPool: RiderPoolOrder[];
   initialMine: RiderMyOrdersPayload;
+  initialOpenTrips?: RiderOpenTrip[];
+  initialActiveTrip?: RiderTripPayload | null;
   riderName: string | null;
   initialError: string | null;
   isAvailable?: boolean;
@@ -445,6 +553,10 @@ export default function RiderDispatch({
   const [tab, setTab] = useState<Tab>("pool");
   const [pool, setPool] = useState(initialPool);
   const [mine, setMine] = useState(initialMine);
+  const [openTrips, setOpenTrips] = useState(initialOpenTrips);
+  const [activeTrip, setActiveTrip] = useState<RiderTripPayload | null>(
+    initialActiveTrip,
+  );
   const [toast, setToast] = useState<Toast | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
@@ -481,6 +593,8 @@ export default function RiderDispatch({
       initialized.current = true;
       setPool(result.pool);
       setMine(result.mine);
+      setOpenTrips(result.openTrips);
+      setActiveTrip(result.activeTrip);
       setLastUpdated(new Date());
       if (result.error) {
         setToast({ tone: "error", message: result.error });
@@ -622,6 +736,22 @@ export default function RiderDispatch({
     router.refresh();
     void refresh(true);
   };
+
+  const onTripClaimed = (message: string) => {
+    setClaimError(null);
+    setToast({ tone: "success", message });
+    setTab("active");
+    router.refresh();
+    void refresh(true);
+    pushRiderLocation("");
+  };
+
+  const tripOrderIds = new Set(
+    (activeTrip?.orders ?? []).map((order) => order.id),
+  );
+  const visibleActiveOrders = mine.active.filter(
+    (order) => !tripOrderIds.has(order.id),
+  );
 
   return (
     <div>
@@ -811,6 +941,21 @@ export default function RiderDispatch({
 
       {tab === "pool" && (
         <section className="mt-4 space-y-3">
+          {isAvailable && openTrips.length > 0 && (
+            <>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
+                Grouped trips · one run, one stop list
+              </p>
+              {openTrips.map((trip) => (
+                <OpenTripCard
+                  key={trip.id}
+                  trip={trip}
+                  onClaimed={onTripClaimed}
+                  onError={onClaimError}
+                />
+              ))}
+            </>
+          )}
           {isAvailable && pool.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
@@ -871,7 +1016,16 @@ export default function RiderDispatch({
 
       {tab === "active" && (
         <section ref={activeSectionRef} className="mt-4 scroll-mt-16 space-y-3">
-          {mine.active.length === 0 ? (
+          {activeTrip && (
+            <RiderTripView
+              trip={activeTrip}
+              onChanged={onOrderChanged}
+              onError={(message) =>
+                setToast({ tone: "error", message })
+              }
+            />
+          )}
+          {visibleActiveOrders.length === 0 && !activeTrip ? (
             <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
               <Truck size={30} className="mx-auto text-subtle" aria-hidden="true" />
               <p className="mt-3 text-base font-bold text-content">No active deliveries</p>
@@ -881,7 +1035,7 @@ export default function RiderDispatch({
               </p>
             </div>
           ) : (
-            mine.active.map((order) => (
+            visibleActiveOrders.map((order) => (
               <ActiveOrderCard
                 key={order.id}
                 order={order}

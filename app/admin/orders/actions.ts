@@ -14,7 +14,7 @@ import {
   FULFILLMENT_LABEL,
   NEXT_FULFILLMENT_STATUS,
 } from "@/lib/orders/fulfillment";
-import { sendPushToAvailableRiders, sendPushToUsers } from "@/lib/push/send";
+import { sendPushToUsers } from "@/lib/push/send";
 import { friendlyDbError } from "@/lib/supabase/errors";
 import type { OrderStatus } from "@/types/database";
 
@@ -34,8 +34,11 @@ function revalidateOrder(orderId: string) {
 type AdminSupabase = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
 
 /**
- * Best-effort push: assigned rider hears "ready for pickup"; an unassigned
- * ready order pings every on-duty rider about the new pool order.
+ * Best-effort push: only an already-assigned rider is notified here.
+ * Unassigned ready orders are announced by the auto-dispatch engine
+ * (migration 019) once the batching window passes — as a trip push when
+ * grouped, or a one-time legacy pool push when left single — so riders are
+ * not spammed the moment an order is packed.
  */
 async function notifyOrderReady(
   supabase: AdminSupabase,
@@ -47,22 +50,16 @@ async function notifyOrderReady(
     .eq("id", orderId)
     .maybeSingle();
 
-  if (!order) {
+  if (!order?.rider_id) {
     return;
   }
 
-  const payload = {
+  await sendPushToUsers(supabase, [order.rider_id], {
     title: "Order ready for pickup",
-    body: `Order ${order.order_number} is packed and waiting. Open Zingo to ${order.rider_id ? "see pickup stops" : "claim it from the pool"}.`,
-    url: order.rider_id ? `/rider/orders/${orderId}` : "/rider",
+    body: `Order ${order.order_number} is packed and waiting. Open Zingo to see pickup stops.`,
+    url: `/rider/orders/${orderId}`,
     tag: `order-${orderId}`,
-  };
-
-  if (order.rider_id) {
-    await sendPushToUsers(supabase, [order.rider_id], payload);
-  } else {
-    await sendPushToAvailableRiders(supabase, payload);
-  }
+  });
 }
 
 async function transitionOrder(

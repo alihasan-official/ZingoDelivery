@@ -90,6 +90,41 @@ export async function sendPushToUsers(
   }
 }
 
+function isUuidLike(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value,
+  );
+}
+
+/**
+ * Pushes to riders who could actually claim a load of p_cod right now
+ * (auto-dispatch eligibility from migration 019: active, available, no
+ * active orders/trip, COD headroom). Returns the riders pushed to so the
+ * caller can record who was notified. Never throws.
+ */
+export async function sendPushToEligibleRiders(
+  supabase: SupabaseClient,
+  payload: PushPayload,
+  cod: number,
+): Promise<string[]> {
+  const { data, error } = await supabase.rpc(
+    "get_eligible_rider_ids_for_cod",
+    { p_cod: cod },
+  );
+  if (error || !Array.isArray(data)) {
+    return [];
+  }
+  const riderIds = data.filter(
+    (value): value is string =>
+      typeof value === "string" && isUuidLike(value),
+  );
+  if (riderIds.length === 0) {
+    return [];
+  }
+  await sendPushToUsers(supabase, riderIds, payload);
+  return riderIds;
+}
+
 export async function sendPushToAvailableRiders(
   supabase: SupabaseClient,
   payload: PushPayload,

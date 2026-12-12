@@ -79,6 +79,31 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
      both rider earnings summaries
 15. `supabase/migrations/015_push_subscriptions.sql` — Web Push subscriptions
      (`push_subscriptions`) for background rider order alerts
+16. `supabase/migrations/016_delivery_trips.sql` — multi-order delivery trips
+     (`delivery_trips`, `trip_orders`, `delivery_stops`, `trip_stop_orders`,
+     `trip_events`, `orders.trip_id`): admin trip creation, atomic rider trip
+     claiming, one sequenced stop list per trip (shared physical pickup stops
+     + one delivery stop per order), idempotent `complete_trip_stop()` COD
+     settlement, and sync triggers keeping legacy single-order flows
+     consistent with trip state
+17. `supabase/migrations/017_trip_backfill.sql` — backfills a single-order
+     trip for every already-assigned active order (idempotent)
+18. `supabase/migrations/018_trip_tracking_eta.sql` — trip-aware
+     `get_live_order_tracking()`: additive `trip_id`, `stops_before_mine`,
+     and `eta_minutes` fields with the same privacy projection as 008
+19. `supabase/migrations/019_auto_dispatch.sql` — fully automatic trip
+     creation: `orders.ready_at` trigger, `automation_settings` singleton
+     (kill switch + batching window/expiry/backoff, starts disabled),
+     `automation_runs` audit log with a one-running-at-a-time lock, and
+     service-role-only engine RPCs (candidates after the wait window,
+     eligible-rider check, `system_create_delivery_trip`,
+     `system_expire_unclaimed_trips`). Lone orders are never auto-tripped;
+     they keep the legacy single-order pool flow
+20. `supabase/migrations/020_trip_sequence_optimization.sql` —
+     `apply_trip_sequence()` (service-role only): writes an OSRM-optimized,
+     precedence-valid stop order and locks it against the Haversine
+     sequencer. Optional enhancement — trips keep the 016 sequence when the
+     OSRM Table API is unavailable
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -100,6 +125,32 @@ availability, earnings, deposit requests, and issue reports appear. Without
 012 riders stay available by default, earnings show as unavailable, and
 deposit/issue submissions fail with a try-again message — dispatch, GPS, and
 COD reconciliation are unchanged.
+
+Run migrations `016`–`020` **before** deploying the matching web build, in
+order. Without them the rider console simply hides trip cards (legacy
+single-order claiming, pickup, GPS, and COD all keep working) and the admin
+trip board (`/admin/dispatch`) shows a not-yet-applied notice; customer
+tracking omits stop/ETA fields. Trips are created by admins from ready
+orders in one zone (max 3 orders, delivery pins within 6 km), claimed
+atomically by a rider with no other active orders, and completed stop by
+stop with server-side COD amounts.
+
+**Auto-dispatch (fully automatic trips):** after `019`/`020`, set two
+**server-only** environment variables in the deployment (never in client
+code): `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET`. Schedule a request
+every minute to `GET/POST /api/cron/auto-dispatch` with header
+`Authorization: Bearer <CRON_SECRET>` (Vercel Cron, or a free external cron
+such as cron-job.org). The engine then, each run: expires unclaimed trips
+past the settings window (orders return to the pool in backoff), batches
+ready orders that waited out the window (default 5 min) into trips of 2–3
+same-zone orders with nearby pins and at least one eligible rider, applies
+an OSRM-optimized stop order when available, and pushes only eligible
+riders. Lone orders keep the legacy pool with a one-time push. Control it
+from **Admin → Trip dispatch**: on/off kill switch, timings, "Run now",
+and the recent-runs audit log. Automation ships **disabled**; turn it on
+from that page after the first manual run looks right. Without the env
+vars or cron schedule nothing breaks — manual trip creation and all legacy
+flows keep working, and the admin board says what is missing.
 
 Run migrations `014` and `015` **before** deploying the matching web build.
 Without 014, per-stop ticking stays hidden and whole-order pickup still works

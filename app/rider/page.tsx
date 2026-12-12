@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: "Deliveries · Zingo Rider" };
 
 export default async function RiderHomePage() {
   const { profile } = await requireRider();
-  const { pool, mine, error } = await loadRiderDispatch();
+  const { pool, mine, openTrips, activeTrip, error } =
+    await loadRiderDispatch();
   const firstName = profile.full_name?.trim().split(/\s+/)[0] ?? null;
 
   return (
@@ -37,6 +38,8 @@ export default async function RiderHomePage() {
       <RiderDispatch
         initialPool={pool}
         initialMine={mine}
+        initialOpenTrips={openTrips}
+        initialActiveTrip={activeTrip}
         riderName={firstName}
         initialError={error}
         isAvailable={profile.is_available !== false}

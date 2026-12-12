@@ -15,7 +15,9 @@ import type {
   RiderEarningsSummary,
   RiderIssueCategory,
   RiderMyOrdersPayload,
+  RiderOpenTrip,
   RiderPoolOrder,
+  RiderTrip,
 } from "@/types/database";
 
 function readStatus(result: Json): string | null {
@@ -437,18 +439,226 @@ function parseMyOrders(value: Json): RiderMyOrdersPayload {
   };
 }
 
+function asTripStatus(value: Json | undefined): RiderTrip["stops"][number]["status"] | null {
+  switch (value) {
+    case "pending":
+    case "arrived":
+    case "completed":
+    case "failed":
+    case "skipped":
+      return value;
+    default:
+      return null;
+  }
+}
+
+function parseTripStopOrders(
+  value: Json | undefined,
+): RiderTrip["stops"][number]["orders"] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const orders: RiderTrip["stops"][number]["orders"] = [];
+  for (const entry of value) {
+    if (!isObject(entry)) {
+      continue;
+    }
+    const orderId = asString(entry.order_id);
+    const orderNumber = asString(entry.order_number);
+    if (!isUuid(orderId) || !orderNumber) {
+      continue;
+    }
+    orders.push({
+      order_id: orderId,
+      order_number: orderNumber,
+      items: parsePickupItems(entry.items),
+    });
+  }
+  return orders;
+}
+
+function parseTripStop(value: Json): RiderTrip["stops"][number] | null {
+  if (!isObject(value)) {
+    return null;
+  }
+  const id = asString(value.id);
+  const kind = value.kind === "pickup" || value.kind === "delivery" ? value.kind : null;
+  const status = asTripStatus(value.status);
+  if (!isUuid(id) || !kind || !status) {
+    return null;
+  }
+  return {
+    id,
+    kind,
+    stop_key: asString(value.stop_key),
+    label: asString(value.label),
+    address: asNullableString(value.address),
+    area: asNullableString(value.area),
+    phone: asNullableString(value.phone),
+    lat: asNullableNumber(value.lat),
+    lng: asNullableNumber(value.lng),
+    sequence: asNumber(value.sequence),
+    status,
+    eta_minutes: asNullableNumber(value.eta_minutes),
+    distance_from_prev_km: asNumber(value.distance_from_prev_km),
+    cod_amount: asNullableNumber(value.cod_amount),
+    completed_at: asNullableString(value.completed_at),
+    is_next: value.is_next === true,
+    locked_reason: asNullableString(value.locked_reason),
+    orders: parseTripStopOrders(value.orders),
+  };
+}
+
+function parseRiderTrip(value: Json | null | undefined): RiderTrip | null {
+  if (value === null || value === undefined || !isObject(value)) {
+    return null;
+  }
+  const id = asString(value.id);
+  if (!isUuid(id)) {
+    return null;
+  }
+  const stops: RiderTrip["stops"] = [];
+  if (Array.isArray(value.stops)) {
+    for (const entry of value.stops) {
+      const parsed = parseTripStop(entry);
+      if (parsed) {
+        stops.push(parsed);
+      }
+    }
+  }
+  const orders: RiderTrip["orders"] = [];
+  if (Array.isArray(value.orders)) {
+    for (const entry of value.orders) {
+      if (!isObject(entry)) {
+        continue;
+      }
+      const orderId = asString(entry.id);
+      const orderNumber = asString(entry.order_number);
+      if (!isUuid(orderId) || !orderNumber) {
+        continue;
+      }
+      orders.push({
+        id: orderId,
+        order_number: orderNumber,
+        status: asString(entry.status) as RiderTrip["orders"][number]["status"],
+        created_at: asString(entry.created_at),
+        total_payable: asNumber(entry.total_payable),
+        rider_cost: asNumber(entry.rider_cost),
+        distance_km: asNumber(entry.distance_km),
+        customer_name: asString(entry.customer_name),
+        customer_phone: asString(entry.customer_phone),
+        delivery_address: asString(entry.delivery_address),
+        delivery_lat: asNullableNumber(entry.delivery_lat),
+        delivery_lng: asNullableNumber(entry.delivery_lng),
+      });
+    }
+  }
+  return {
+    id,
+    status: asString(value.status) || "claimed",
+    zone_name: asString(value.zone_name) || "Zone",
+    created_at: asString(value.created_at),
+    claimed_at: asNullableString(value.claimed_at),
+    estimated_distance_km: asNumber(value.estimated_distance_km),
+    estimated_duration_min: asNullableNumber(value.estimated_duration_min),
+    total_cod_remaining: asNumber(value.total_cod_remaining),
+    total_payout: asNumber(value.total_payout),
+    orders,
+    stops,
+  };
+}
+
+function parseOpenTripOrder(value: Json): RiderOpenTrip["orders"][number] | null {
+  if (!isObject(value)) {
+    return null;
+  }
+  const id = asString(value.id);
+  const orderNumber = asString(value.order_number);
+  if (!isUuid(id) || !orderNumber) {
+    return null;
+  }
+  return {
+    id,
+    order_number: orderNumber,
+    status: asString(value.status) as RiderOpenTrip["orders"][number]["status"],
+    created_at: asString(value.created_at),
+    total_payable: asNumber(value.total_payable),
+    distance_km: asNumber(value.distance_km),
+    customer_name: asString(value.customer_name),
+    delivery_address: asString(value.delivery_address),
+    delivery_lat: asNullableNumber(value.delivery_lat),
+    delivery_lng: asNullableNumber(value.delivery_lng),
+    item_count: asNumber(value.item_count),
+    pickup_stop_count: asNumber(value.pickup_stop_count),
+  };
+}
+
+function parseOpenTrip(value: Json): RiderOpenTrip | null {
+  if (!isObject(value)) {
+    return null;
+  }
+  const id = asString(value.id);
+  if (!isUuid(id)) {
+    return null;
+  }
+  const orders: RiderOpenTrip["orders"] = [];
+  if (Array.isArray(value.orders)) {
+    for (const entry of value.orders) {
+      const parsed = parseOpenTripOrder(entry);
+      if (parsed) {
+        orders.push(parsed);
+      }
+    }
+  }
+  return {
+    id,
+    status: asString(value.status) || "open",
+    rider_id: asNullableString(value.rider_id),
+    zone_name: asString(value.zone_name) || "Zone",
+    created_at: asString(value.created_at),
+    claimed_at: asNullableString(value.claimed_at),
+    estimated_distance_km: asNumber(value.estimated_distance_km),
+    estimated_duration_min: asNullableNumber(value.estimated_duration_min),
+    order_count: asNumber(value.order_count),
+    stop_count: asNumber(value.stop_count),
+    pending_stop_count: asNumber(value.pending_stop_count),
+    total_cod: asNumber(value.total_cod),
+    total_payout: asNumber(value.total_payout),
+    orders,
+  };
+}
+
+function parseOpenTrips(value: Json | null | undefined): RiderOpenTrip[] {
+  if (value === null || value === undefined || !Array.isArray(value)) {
+    return [];
+  }
+  const trips: RiderOpenTrip[] = [];
+  for (const entry of value) {
+    const parsed = parseOpenTrip(entry);
+    if (parsed) {
+      trips.push(parsed);
+    }
+  }
+  return trips;
+}
+
 export async function loadRiderDispatch(): Promise<{
   pool: RiderPoolOrder[];
   mine: RiderMyOrdersPayload;
+  openTrips: RiderOpenTrip[];
+  activeTrip: RiderTrip | null;
   error: string | null;
 }> {
   const { supabase } = await requireRider();
 
-  const [poolResult, mineResult, payoutResult] = await Promise.all([
-    supabase.rpc("get_available_rider_orders"),
-    supabase.rpc("get_rider_my_orders"),
-    supabase.rpc("get_rider_payouts"),
-  ]);
+  const [poolResult, mineResult, payoutResult, openTripsResult, activeTripResult] =
+    await Promise.all([
+      supabase.rpc("get_available_rider_orders"),
+      supabase.rpc("get_rider_my_orders"),
+      supabase.rpc("get_rider_payouts"),
+      supabase.rpc("get_open_trips"),
+      supabase.rpc("get_rider_active_trip"),
+    ]);
 
   const error =
     poolResult.error?.message ?? mineResult.error?.message ?? null;
@@ -467,6 +677,15 @@ export async function loadRiderDispatch(): Promise<{
   );
   const mine = mineResult.data ? parseMyOrders(mineResult.data) : emptyMyOrders();
 
+  // Trips are additive (migrations 016+). Before they are applied the RPCs
+  // error; keep the legacy dispatch console fully usable.
+  const openTrips = openTripsResult.error
+    ? []
+    : parseOpenTrips(openTripsResult.data);
+  const activeTrip = activeTripResult.error
+    ? null
+    : parseRiderTrip(activeTripResult.data);
+
   return {
     pool,
     mine: {
@@ -476,6 +695,8 @@ export async function loadRiderDispatch(): Promise<{
         rider_cost: payouts.active.get(order.id) ?? 0,
       })),
     },
+    openTrips,
+    activeTrip,
     error: error
       ? "Some rider data could not be loaded. Pull to refresh."
       : null,
@@ -556,6 +777,23 @@ export async function claimOrder(
 
   if (!isUuid(orderId)) {
     return { error: "Invalid order.", success: null };
+  }
+
+  // Trips and legacy single-order claims never mix (migrations 016+).
+  // Tolerate the RPC being unavailable before the migration is applied.
+  const { data: activeTripData, error: activeTripError } = await supabase.rpc(
+    "get_rider_active_trip",
+  );
+  if (
+    !activeTripError &&
+    activeTripData &&
+    isObject(activeTripData) &&
+    typeof activeTripData.id === "string"
+  ) {
+    return {
+      error: "Finish your active trip before claiming another order.",
+      success: null,
+    };
   }
 
   const { data, error } = await supabase.rpc("claim_order_by_rider", {
@@ -888,4 +1126,127 @@ export async function deletePushSubscription(
   }
 
   return { error: null, success: "Order alerts are off for this phone." };
+}
+
+function tripActionErrorMessage(message: string | undefined): string {
+  if (!message) {
+    return "That trip action could not be completed. Please try again.";
+  }
+  if (/already claimed/i.test(message)) {
+    return "Another rider claimed this trip first. Refreshing the pool.";
+  }
+  if (/no longer available|no longer active/i.test(message)) {
+    return "This trip is no longer available. Refresh the list.";
+  }
+  if (/finish your current delivery|finish your active trip/i.test(message)) {
+    return "Finish your current delivery before claiming a trip.";
+  }
+  if (/cash limit/i.test(message)) {
+    return "Cash limit reached (৳5,000). Deposit cash with admin before claiming more.";
+  }
+  if (/off duty/i.test(message)) {
+    return "You are off duty. Turn on availability to claim trips.";
+  }
+  if (/not assigned to you/i.test(message)) {
+    return "This trip is no longer assigned to you. Refresh the list.";
+  }
+  if (/pickup stop/i.test(message)) {
+    return "Collect every pickup stop for this order first.";
+  }
+  if (/already completed/i.test(message)) {
+    return "This stop is already completed. Refreshing the trip.";
+  }
+  if (/active rider profile/i.test(message)) {
+    return "Your rider account is suspended. Contact the admin team.";
+  }
+  if (/authentication required/i.test(message)) {
+    return "Your session expired. Log in again.";
+  }
+  if (/function .*does not exist|42883/i.test(message)) {
+    return "Trip deliveries are not available yet. Your single orders still work below.";
+  }
+  return message.length <= 180
+    ? message
+    : "That trip action could not be completed. Please try again.";
+}
+
+export async function claimTrip(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase, profile } = await requireRider();
+  const tripId = readString(formData, "trip_id");
+
+  if (profile.is_available === false) {
+    return {
+      error: "You are off duty. Turn on availability to claim trips.",
+      success: null,
+    };
+  }
+
+  if (!isUuid(tripId)) {
+    return { error: "Invalid trip.", success: null };
+  }
+
+  const { data, error } = await supabase.rpc("claim_delivery_trip", {
+    p_trip_id: tripId,
+  });
+
+  if (error) {
+    return { error: tripActionErrorMessage(error.message), success: null };
+  }
+
+  if (!isObject(data) || typeof data.id !== "string") {
+    return {
+      error: "The trip claim did not complete. Refresh and try again.",
+      success: null,
+    };
+  }
+
+  revalidatePath("/rider");
+  revalidatePath("/admin/dispatch");
+  return {
+    error: null,
+    success: "Trip claimed. Follow the stop list — first stop is highlighted.",
+  };
+}
+
+export async function completeTripStop(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase } = await requireRider();
+  const stopId = readString(formData, "stop_id");
+  const completionKey = readString(formData, "completion_key");
+
+  if (!isUuid(stopId) || !isUuid(completionKey)) {
+    return { error: "Invalid trip stop.", success: null };
+  }
+
+  const { data, error } = await supabase.rpc("complete_trip_stop", {
+    p_stop_id: stopId,
+    p_completion_key: completionKey,
+  });
+
+  if (error) {
+    return { error: tripActionErrorMessage(error.message), success: null };
+  }
+
+  if (!isObject(data) || data.status !== "completed") {
+    return {
+      error: "The stop did not complete. Refresh and try again.",
+      success: null,
+    };
+  }
+
+  revalidatePath("/rider");
+  revalidatePath("/admin/dispatch");
+  revalidatePath("/admin/cod");
+  return {
+    error: null,
+    success:
+      data.kind === "delivery"
+        ? "Delivered. Cash added to your COD ledger."
+        : "Stop collected. Next stop is ready.",
+  };
 }

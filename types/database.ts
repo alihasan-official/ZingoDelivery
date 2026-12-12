@@ -216,9 +216,13 @@ export type OrderRow = {
   status: OrderStatus;
   payment_status: PaymentStatus;
   rider_id: string | null;
+  trip_id: string | null;
   rider_lat: number | null;
   rider_lng: number | null;
   rider_location_updated_at: string | null;
+  ready_at: string | null;
+  pool_notified_at: string | null;
+  auto_batch_available_at: string | null;
   rider_cost: number;
   packaging_cost: number;
   admin_notes: string | null;
@@ -251,6 +255,9 @@ export type OrderInsert = {
   rider_lat?: number | null;
   rider_lng?: number | null;
   rider_location_updated_at?: string | null;
+  ready_at?: string | null;
+  pool_notified_at?: string | null;
+  auto_batch_available_at?: string | null;
   rider_cost?: number;
   packaging_cost?: number;
   admin_notes?: string | null;
@@ -690,6 +697,50 @@ export type PushSubscriptionInsert = {
 
 export type PushSubscriptionUpdate = Partial<PushSubscriptionRow>;
 
+export type AutomationSettingsRow = {
+  id: number;
+  enabled: boolean;
+  wait_minutes: number;
+  max_orders: number;
+  max_pin_km: number;
+  unclaimed_expiry_minutes: number;
+  retry_backoff_minutes: number;
+  updated_by: string | null;
+  updated_at: string;
+};
+
+export type AutomationRunRow = {
+  id: string;
+  source: "cron" | "admin";
+  status: "running" | "completed" | "failed" | "skipped";
+  candidates_count: number;
+  trips_created: number;
+  expired_count: number;
+  held_count: number;
+  singles_notified: number;
+  summary: Json;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+};
+
+export type AutoDispatchCandidate = {
+  id: string;
+  order_number: string;
+  status: OrderStatus;
+  created_at: string;
+  ready_at: string | null;
+  zone_id: string | null;
+  zone_name: string;
+  customer_name: string;
+  delivery_address: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  total_payable: number;
+  pool_notified_at: string | null;
+  pickup_stop_keys: string[];
+};
+
 export type RiderPoolOrder = {
   id: string;
   order_number: string;
@@ -814,8 +865,189 @@ export type LiveOrderTracking = {
   rider_lat: number | null;
   rider_lng: number | null;
   rider_location_updated_at: string | null;
+  trip_id: string | null;
+  stops_before_mine: number | null;
+  eta_minutes: number | null;
   created_at: string;
   delivered_at: string | null;
+};
+
+export type DeliveryTripRow = {
+  id: string;
+  rider_id: string | null;
+  status: string;
+  zone_id: string | null;
+  created_by: string | null;
+  route_version: number;
+  estimated_distance_km: number | null;
+  estimated_duration_min: number | null;
+  created_at: string;
+  claimed_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  updated_at: string;
+};
+
+export type TripOrderRow = {
+  trip_id: string;
+  order_id: string;
+  rider_cost_snapshot: number;
+  cod_snapshot: number;
+  added_at: string;
+};
+
+export type DeliveryStopRow = {
+  id: string;
+  trip_id: string;
+  kind: "pickup" | "delivery";
+  stop_key: string;
+  label: string;
+  address: string | null;
+  area: string | null;
+  phone: string | null;
+  lat: number | null;
+  lng: number | null;
+  order_id: string | null;
+  cod_amount: number | null;
+  sequence: number;
+  sequence_locked: boolean;
+  distance_from_prev_km: number | null;
+  eta_minutes: number | null;
+  status: string;
+  completion_key: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+
+export type TripStopOrderRow = {
+  stop_id: string;
+  order_id: string;
+  items: Json;
+};
+
+export type TripEventRow = {
+  id: string;
+  trip_id: string;
+  order_id: string | null;
+  stop_id: string | null;
+  actor_id: string | null;
+  event_type: string;
+  detail: Json;
+  created_at: string;
+};
+
+export type RiderTripStopOrder = {
+  order_id: string;
+  order_number: string;
+  items: RiderPickupItem[];
+};
+
+export type RiderTripStop = {
+  id: string;
+  kind: "pickup" | "delivery";
+  stop_key: string;
+  label: string;
+  address: string | null;
+  area: string | null;
+  phone: string | null;
+  lat: number | null;
+  lng: number | null;
+  sequence: number;
+  status: "pending" | "arrived" | "completed" | "failed" | "skipped";
+  eta_minutes: number | null;
+  distance_from_prev_km: number;
+  cod_amount: number | null;
+  completed_at: string | null;
+  is_next: boolean;
+  locked_reason: string | null;
+  orders: RiderTripStopOrder[];
+};
+
+export type RiderTripOrder = {
+  id: string;
+  order_number: string;
+  status: OrderStatus;
+  created_at: string;
+  total_payable: number;
+  rider_cost: number;
+  distance_km: number;
+  customer_name: string;
+  customer_phone: string;
+  delivery_address: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+};
+
+export type RiderTrip = {
+  id: string;
+  status: string;
+  zone_name: string;
+  created_at: string;
+  claimed_at: string | null;
+  estimated_distance_km: number;
+  estimated_duration_min: number | null;
+  total_cod_remaining: number;
+  total_payout: number;
+  orders: RiderTripOrder[];
+  stops: RiderTripStop[];
+};
+
+export type RiderOpenTripOrder = {
+  id: string;
+  order_number: string;
+  status: OrderStatus;
+  created_at: string;
+  total_payable: number;
+  distance_km: number;
+  customer_name: string;
+  delivery_address: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  item_count: number;
+  pickup_stop_count: number;
+};
+
+export type RiderOpenTrip = {
+  id: string;
+  status: string;
+  rider_id: string | null;
+  zone_name: string;
+  created_at: string;
+  claimed_at: string | null;
+  estimated_distance_km: number;
+  estimated_duration_min: number | null;
+  order_count: number;
+  stop_count: number;
+  pending_stop_count: number;
+  total_cod: number;
+  total_payout: number;
+  orders: RiderOpenTripOrder[];
+};
+
+export type AdminActiveTrip = RiderOpenTrip & {
+  rider_name: string | null;
+  rider_phone: string | null;
+};
+
+export type AdminReadyOrder = {
+  id: string;
+  order_number: string;
+  status: OrderStatus;
+  created_at: string;
+  total_payable: number;
+  distance_km: number;
+  customer_name: string;
+  delivery_address: string;
+  zone_id: string | null;
+  zone_name: string;
+  item_count: number;
+  pickup_stop_count: number;
+};
+
+export type AdminTripBoard = {
+  ready_orders: AdminReadyOrder[];
+  open_trips: RiderOpenTrip[];
+  active_trips: AdminActiveTrip[];
 };
 
 export type PlaceCodOrderArgs = {
@@ -971,6 +1203,83 @@ export type Database = {
         Update: PushSubscriptionUpdate;
         Relationships: [];
       };
+      delivery_trips: {
+        Row: DeliveryTripRow;
+        Insert: Omit<DeliveryTripRow, "id" | "created_at" | "updated_at"> & {
+          id?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<DeliveryTripRow>;
+        Relationships: [];
+      };
+      trip_orders: {
+        Row: TripOrderRow;
+        Insert: Omit<TripOrderRow, "added_at"> & { added_at?: string };
+        Update: Partial<TripOrderRow>;
+        Relationships: [];
+      };
+      delivery_stops: {
+        Row: DeliveryStopRow;
+        Insert: Omit<DeliveryStopRow, "id" | "created_at"> & {
+          id?: string;
+          created_at?: string;
+        };
+        Update: Partial<DeliveryStopRow>;
+        Relationships: [];
+      };
+      trip_stop_orders: {
+        Row: TripStopOrderRow;
+        Insert: TripStopOrderRow;
+        Update: Partial<TripStopOrderRow>;
+        Relationships: [];
+      };
+      trip_events: {
+        Row: TripEventRow;
+        Insert: Omit<TripEventRow, "id" | "created_at"> & {
+          id?: string;
+          created_at?: string;
+        };
+        Update: Partial<TripEventRow>;
+        Relationships: [];
+      };
+      automation_settings: {
+        Row: AutomationSettingsRow;
+        Insert: Omit<AutomationSettingsRow, "updated_at"> & {
+          updated_at?: string;
+        };
+        Update: Partial<AutomationSettingsRow>;
+        Relationships: [];
+      };
+      automation_runs: {
+        Row: AutomationRunRow;
+        Insert: Omit<
+          AutomationRunRow,
+          | "id"
+          | "started_at"
+          | "candidates_count"
+          | "trips_created"
+          | "expired_count"
+          | "held_count"
+          | "singles_notified"
+          | "summary"
+          | "error"
+          | "finished_at"
+        > & {
+          id?: string;
+          started_at?: string;
+          candidates_count?: number;
+          trips_created?: number;
+          expired_count?: number;
+          held_count?: number;
+          singles_notified?: number;
+          summary?: Json;
+          error?: string | null;
+          finished_at?: string | null;
+        };
+        Update: Partial<AutomationRunRow>;
+        Relationships: [];
+      };
     };
     Views: {
       public_products_view: {
@@ -1082,6 +1391,89 @@ export type Database = {
         Args: {
           p_phone: string;
           p_order_number: string;
+        };
+        Returns: Json;
+      };
+      create_delivery_trip: {
+        Args: {
+          p_order_ids: string[];
+        };
+        Returns: Json;
+      };
+      claim_delivery_trip: {
+        Args: {
+          p_trip_id: string;
+        };
+        Returns: Json;
+      };
+      get_open_trips: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      get_rider_active_trip: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      complete_trip_stop: {
+        Args: {
+          p_stop_id: string;
+          p_completion_key: string;
+        };
+        Returns: Json;
+      };
+      add_order_to_trip: {
+        Args: {
+          p_trip_id: string;
+          p_order_id: string;
+        };
+        Returns: Json;
+      };
+      remove_order_from_trip: {
+        Args: {
+          p_trip_id: string;
+          p_order_id: string;
+        };
+        Returns: Json;
+      };
+      cancel_delivery_trip: {
+        Args: {
+          p_trip_id: string;
+        };
+        Returns: Json;
+      };
+      get_admin_trip_board: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      get_eligible_rider_ids_for_cod: {
+        Args: {
+          p_cod: number;
+        };
+        Returns: Json;
+      };
+      get_auto_dispatch_candidates: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      system_create_delivery_trip: {
+        Args: {
+          p_order_ids: string[];
+        };
+        Returns: Json;
+      };
+      system_expire_unclaimed_trips: {
+        Args: {
+          p_expiry_minutes: number;
+          p_backoff_minutes: number;
+        };
+        Returns: Json;
+      };
+      apply_trip_sequence: {
+        Args: {
+          p_trip_id: string;
+          p_stop_ids: string[];
+          p_leg_km: number[];
+          p_leg_minutes: number[];
         };
         Returns: Json;
       };

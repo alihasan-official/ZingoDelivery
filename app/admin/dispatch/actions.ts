@@ -1,0 +1,188 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { requireAdmin } from "@/lib/auth/require-admin";
+import { runAutoDispatch } from "@/lib/delivery/autoDispatch";
+import { isUuid, readInteger, readString } from "@/lib/forms/parse";
+import type { FormState } from "@/lib/forms/types";
+import { getServiceSupabase } from "@/lib/supabase/service";
+
+function tripErrorMessage(message: string | undefined): string {
+  if (!message) {
+    return "The trip could not be saved. Please try again.";
+  }
+  if (/same zone/i.test(message)) {
+    return "Orders in one trip must be in the same zone. Tick orders from one zone only.";
+  }
+  if (/too far apart/i.test(message)) {
+    return "Those delivery addresses are too far apart for one trip (6 km max).";
+  }
+  if (/already assigned/i.test(message)) {
+    return "One of those orders was just assigned. Refresh the board.";
+  }
+  if (/at most 3|at least one/i.test(message)) {
+    return message;
+  }
+  if (/no longer be cancelled|already started/i.test(message)) {
+    return "This trip has already started and cannot be cancelled.";
+  }
+  if (/admin access required/i.test(message)) {
+    return "Your admin session expired. Log in again.";
+  }
+  if (/function .*does not exist|42883/i.test(message)) {
+    return "Trip dispatch is not available yet. Apply migrations 016-020 first.";
+  }
+  return message.length <= 180
+    ? message
+    : "The trip could not be saved. Please try again.";
+}
+
+export async function createTrip(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase } = await requireAdmin();
+
+  const orderIds = formData
+    .getAll("order_ids")
+    .map((value) => String(value))
+    .filter((value) => isUuid(value));
+
+  if (orderIds.length === 0 || orderIds.length > 3) {
+    return {
+      error: "Tick 1 to 3 orders from the same zone to create a trip.",
+      success: null,
+    };
+  }
+
+  if (new Set(orderIds).size !== orderIds.length) {
+    return { error: "Duplicate orders selected.", success: null };
+  }
+
+  const { error } = await supabase.rpc("create_delivery_trip", {
+    p_order_ids: orderIds,
+  });
+
+  if (error) {
+    return { error: tripErrorMessage(error.message), success: null };
+  }
+
+  revalidatePath("/admin/dispatch");
+  revalidatePath("/admin/orders");
+  revalidatePath("/rider");
+
+  return {
+    error: null,
+    success: "Trip created in the rider pool. Riders can claim it now.",
+  };
+}
+
+function clampInt(value: number | null, fallback: number, min: number, max: number): number {
+  if (value === null) {
+    return fallback;
+  }
+  return Math.min(max, Math.max(min, value));
+}
+
+export async function setAutomationEnabled(formData: FormData): Promise<void> {
+  const { supabase, user } = await requireAdmin();
+  const enabled = readString(formData, "enabled") === "true";
+
+  await supabase
+    .from("automation_settings")
+    .update({ enabled, updated_by: user.id, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+
+  revalidatePath("/admin/dispatch");
+}
+
+export async function updateAutomationSettings(formData: FormData): Promise<void> {
+  const { supabase, user } = await requireAdmin();
+
+  await supabase
+    .from("automation_settings")
+    .update({
+      wait_minutes: clampInt(readInteger(formData, "wait_minutes"), 5, 0, 120),
+      unclaimed_expiry_minutes: clampInt(
+        readInteger(formData, "unclaimed_expiry_minutes"),
+        15,
+        1,
+        1440,
+      ),
+      retry_backoff_minutes: clampInt(
+        readInteger(formData, "retry_backoff_minutes"),
+        10,
+        0,
+        1440,
+      ),
+      updated_by: user.id,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1);
+
+  revalidatePath("/admin/dispatch");
+}
+
+export async function runAutoDispatchNow(
+  _prevState: FormState,
+  _formData: FormData,
+): Promise<FormState> {
+  await requireAdmin();
+  const supabase = getServiceSupabase();
+  if (!supabase) {
+    return {
+      error:
+        "SUPABASE_SERVICE_ROLE_KEY is not set on the server, so auto-dispatch cannot run yet.",
+      success: null,
+    };
+  }
+
+  const summary = await runAutoDispatch(supabase, "admin");
+  revalidatePath("/admin/dispatch");
+  revalidatePath("/rider");
+
+  if (summary.status === "disabled") {
+    return {
+      error: "Auto-dispatch is off. Turn it on above, then run again.",
+      success: null,
+    };
+  }
+  if (summary.status === "skipped") {
+    return {
+      error: "An auto-dispatch run is already in progress. Try again in a moment.",
+      success: null,
+    };
+  }
+  if (summary.status === "failed") {
+    return {
+      error:
+        summary.errors[0] ??
+        "Auto-dispatch failed. Apply migrations 019-020 and check the server logs.",
+      success: null,
+    };
+  }
+
+  return {
+    error: null,
+    success:
+      `Run complete: ${summary.tripsCreated} trip(s) created, ` +
+      `${summary.expired} expired, ${summary.held} held (no eligible rider), ` +
+      `${summary.singlesNotified} single-order alert(s) sent.`,
+  };
+}
+
+export async function cancelTrip(formData: FormData): Promise<void> {
+  const { supabase } = await requireAdmin();
+  const tripId = readString(formData, "trip_id");
+
+  if (!isUuid(tripId)) {
+    return;
+  }
+
+  await supabase.rpc("cancel_delivery_trip", { p_trip_id: tripId });
+
+  revalidatePath("/admin/dispatch");
+  revalidatePath("/admin/orders");
+  revalidatePath("/rider");
+}
