@@ -94,7 +94,7 @@ export default async function SupportTicketPage({
                 key={message.id}
                 className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 ${
                   mine
-                    ? "ml-auto bg-slate-900 text-white"
+                    ? "ml-auto bg-content text-canvas"
                     : isAdmin
                       ? "border border-line bg-surface text-content shadow-sm"
                       : "border border-line bg-surface-2 text-content"

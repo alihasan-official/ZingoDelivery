@@ -60,7 +60,7 @@ export default async function NotificationsPage() {
             <form action={markAllNotificationsRead}>
               <button
                 type="submit"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-slate-700"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-content px-3.5 py-2 text-sm font-bold text-canvas shadow-sm transition hover:bg-content/90"
               >
                 <CheckCheck size={15} aria-hidden="true" />
                 Mark all read

@@ -83,16 +83,6 @@
   }
 }
 
-html.dark .bg-white {
-  background-color: #131d1a !important;
-}
-
-html.dark .bg-emerald-50,
-html.dark .bg-brand-50,
-html.dark .bg-slate-50 {
-  background-color: #131d1a !important;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Component system                                                           */
 /* -------------------------------------------------------------------------- */

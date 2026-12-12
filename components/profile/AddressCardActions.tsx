@@ -20,7 +20,7 @@ export default function AddressCardActions({
           <input type="hidden" name="address_id" value={addressId} />
           <button
             type="submit"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-muted shadow-sm transition hover:bg-surface-2"
           >
             <Star size={13} aria-hidden="true" />
             Set default

@@ -75,7 +75,7 @@ export default function FavoriteButton({
       <Heart
         size={17}
         aria-hidden="true"
-        className={favorite ? "text-red-500" : "text-slate-500"}
+        className={favorite ? "text-red-500" : "text-muted"}
         fill={favorite ? "currentColor" : "none"}
       />
     </button>
