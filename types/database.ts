@@ -730,6 +730,18 @@ export type AutoDispatchCandidateKind =
   | "immediate_single"
   | "released_single";
 
+export type AutoDispatchOutboxRow = {
+  id: string;
+  kind: "trip" | "single";
+  trip_id: string | null;
+  order_id: string | null;
+  cod_snapshot: number;
+  order_numbers: string;
+  zone_name: string;
+  created_at: string;
+  sent_at: string | null;
+};
+
 export type AutoDispatchCandidate = {
   id: string;
   order_number: string;
@@ -1285,6 +1297,16 @@ export type Database = {
           finished_at?: string | null;
         };
         Update: Partial<AutomationRunRow>;
+        Relationships: [];
+      };
+      auto_dispatch_outbox: {
+        Row: AutoDispatchOutboxRow;
+        Insert: Omit<AutoDispatchOutboxRow, "id" | "created_at" | "sent_at"> & {
+          id?: string;
+          created_at?: string;
+          sent_at?: string | null;
+        };
+        Update: Partial<AutoDispatchOutboxRow>;
         Relationships: [];
       };
     };

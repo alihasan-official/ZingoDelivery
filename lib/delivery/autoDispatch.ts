@@ -29,6 +29,7 @@ export type AutoDispatchSummary = {
   held: number;
   singlesNotified: number;
   optimized: number;
+  outboxSent: number;
   errors: string[];
 };
 
@@ -44,6 +45,7 @@ function emptySummary(): AutoDispatchSummary {
     held: 0,
     singlesNotified: 0,
     optimized: 0,
+    outboxSent: 0,
     errors: [],
   };
 }
@@ -160,6 +162,7 @@ async function finishRun(
     held: summary.held,
     singles_notified: summary.singlesNotified,
     optimized: summary.optimized,
+    outbox_sent: summary.outboxSent,
     errors: summary.errors,
   };
   await client
@@ -176,6 +179,77 @@ async function finishRun(
       finished_at: new Date().toISOString(),
     })
     .eq("id", summary.runId);
+}
+
+/**
+ * Flush push notifications queued by the DB-native scheduler (migration
+ * 023). Best-effort: rows stay queued until an eligible rider exists, and
+ * any failure (including the table not existing yet pre-023) is ignored.
+ */
+async function drainAutoDispatchOutbox(
+  client: ServiceSupabaseClient,
+  summary: AutoDispatchSummary,
+): Promise<void> {
+  try {
+    const { data, error } = await client
+      .from("auto_dispatch_outbox")
+      .select("id, kind, trip_id, order_id, cod_snapshot, order_numbers, zone_name")
+      .is("sent_at", null)
+      .order("created_at", { ascending: true })
+      .limit(50);
+    if (error || !data) {
+      return;
+    }
+    for (const row of data) {
+      const cod = Number(row.cod_snapshot ?? 0);
+      const notified =
+        row.kind === "trip" && row.trip_id
+          ? await sendPushToEligibleRiders(
+              client,
+              {
+                title: "New delivery trip",
+                body: `${row.order_numbers} · ${row.zone_name} · collect ${formatBdt(cod)} COD`,
+                url: "/rider",
+                tag: `trip-${row.trip_id}`,
+              },
+              cod,
+            )
+          : row.kind === "single" && row.order_id
+            ? await sendPushToEligibleRiders(
+                client,
+                {
+                  title: "Order ready in pool",
+                  body: `${row.order_numbers} is packed and waiting to be claimed.`,
+                  url: "/rider",
+                  tag: `pool-${row.order_id}`,
+                },
+                cod,
+              )
+            : [];
+      if (notified.length === 0) {
+        continue;
+      }
+      const { data: updated } = await client
+        .from("auto_dispatch_outbox")
+        .update({ sent_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .is("sent_at", null)
+        .select("id");
+      if (!updated || updated.length === 0) {
+        continue;
+      }
+      summary.outboxSent += 1;
+      if (row.kind === "single" && row.order_id) {
+        await client
+          .from("orders")
+          .update({ pool_notified_at: new Date().toISOString() })
+          .eq("id", row.order_id)
+          .is("pool_notified_at", null);
+      }
+    }
+  } catch {
+    return;
+  }
 }
 
 type PendingStop = {
@@ -320,6 +394,10 @@ export async function runAutoDispatch(
   source: AutoDispatchSource,
 ): Promise<AutoDispatchSummary> {
   const summary = emptySummary();
+
+  // Queued pushes from DB-native runs (migration 023) flush whenever this
+  // engine runs with a working service key, even if automation is off.
+  await drainAutoDispatchOutbox(client, summary);
 
   const { data: settings, error: settingsError } = await client
     .from("automation_settings")

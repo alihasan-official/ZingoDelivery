@@ -122,7 +122,15 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
      `auto_dispatch_cron_secret`), and schedules a job named `auto-dispatch`
      every minute that GETs `/api/cron/auto-dispatch` with the bearer
      header. No external cron service needed; remove with
-     `cron.unschedule('auto-dispatch')`
+     `cron.unschedule('auto-dispatch')`. Superseded by `023` when both run
+23. `supabase/migrations/023_auto_dispatch_db_native.sql` — recommended
+     zero-secret scheduler: `pg_cron` calls `run_auto_dispatch_db()`
+     inside the database every minute (expire → candidates → PL/pgSQL
+     clustering → `system_create_delivery_trip`), so scheduled runs need
+     neither Vercel env vars nor any copied secret. Push alerts are queued
+     in `auto_dispatch_outbox` and flushed by the TypeScript engine the
+     next time it runs with a valid service key. Unschedules any `022`
+     job; remove with `cron.unschedule('auto-dispatch-db')`
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -160,10 +168,12 @@ code): `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET`. Schedule a request
 every minute to `GET/POST /api/cron/auto-dispatch` with header
 `Authorization: Bearer <CRON_SECRET>` — either from an external cron
 (cron-job.org), Vercel Cron (Pro plan), or Supabase itself via migration
-`022` (`pg_cron` + `pg_net`): run `022`, then store the same secret once
-with `vault.create_secret('<CRON_SECRET>', 'auto_dispatch_cron_secret', …)`
-in the SQL editor and Supabase pings the endpoint every minute (check
-`cron.job` / `net._http_response`). The engine then, each run: expires unclaimed trips
+`022` (`pg_cron` + `pg_net` + Vault secret). **Simplest (recommended):**
+run migration `023` instead — `pg_cron` then executes the whole pass
+inside the database every minute with no HTTP call and no secrets to copy
+between dashboards; push alerts queue in `auto_dispatch_outbox` and flush
+the next time the TypeScript engine runs successfully (check `cron.job`
+for the `auto-dispatch-db` job, `net._http_response` for `022`). The engine then, each run: expires unclaimed trips
 past the settings window and splits their orders straight into the legacy
 single-order pool (they are not re-batched this ready episode), batches
 ready orders that waited out the window (default 5 min) into trips of 2–3
