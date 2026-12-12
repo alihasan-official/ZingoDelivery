@@ -180,6 +180,7 @@ function parseStops(
     }
 
     const kind = entry.kind === "hub" ? "hub" : "supplier";
+    const completedAt = asNullableString(entry.completed_at);
     stops.push({
       kind,
       label: asString(entry.label),
@@ -188,6 +189,9 @@ function parseStops(
       lat: asNullableNumber(entry.lat),
       lng: asNullableNumber(entry.lng),
       items: parsePickupItems(entry.items),
+      stop_key: asNullableString(entry.stop_key),
+      completed_at: completedAt,
+      completed: entry.completed === true || completedAt !== null,
     });
   }
 
@@ -363,9 +367,11 @@ function parseRiderPayouts(value: Json | null | undefined): RiderPayoutMaps {
 function emptyEarnings(): RiderEarningsSummary {
   return {
     today: 0,
+    yesterday: 0,
     week: 0,
     month: 0,
     deliveries_today: 0,
+    deliveries_yesterday: 0,
     deliveries_week: 0,
     deliveries_month: 0,
   };
@@ -415,9 +421,11 @@ function parseMyOrders(value: Json): RiderMyOrdersPayload {
     delivered_today: delivered,
     earnings: {
       today: asNumber(earningsRaw.today),
+      yesterday: asNumber(earningsRaw.yesterday),
       week: asNumber(earningsRaw.week),
       month: asNumber(earningsRaw.month),
       deliveries_today: asNumber(earningsRaw.deliveries_today),
+      deliveries_yesterday: asNumber(earningsRaw.deliveries_yesterday),
       deliveries_week: asNumber(earningsRaw.deliveries_week),
       deliveries_month: asNumber(earningsRaw.deliveries_month),
     },
@@ -483,6 +491,29 @@ export async function markPickedUp(
 
   if (!isUuid(orderId)) {
     return { error: "Invalid delivery.", success: null };
+  }
+
+  // Per-stop tracking (migration 014): when stop keys are present, every
+  // pickup stop must be ticked as collected before the trip can start.
+  // Before the migration the stops carry no stop_key and this is skipped.
+  const { data: mineData, error: mineError } = await supabase.rpc(
+    "get_rider_my_orders",
+  );
+  if (!mineError && mineData) {
+    const mineOrder = parseMyOrders(mineData).active.find(
+      (order) => order.id === orderId,
+    );
+    const stops = mineOrder?.pickup_stops ?? [];
+    if (
+      stops.length > 0 &&
+      stops.some((stop) => stop.stop_key) &&
+      stops.some((stop) => !stop.completed)
+    ) {
+      return {
+        error: "Tick every pickup stop as collected first, then confirm pickup.",
+        success: null,
+      };
+    }
   }
 
   const { data, error } = await supabase.rpc("mark_order_picked_up", {
@@ -744,4 +775,117 @@ export async function reportDeliveryIssue(
     error: null,
     success: "Report sent to the admin team. Keep the customer updated by phone.",
   };
+}
+
+export async function setPickupStopCompleted(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase } = await requireRider();
+  const orderId = readString(formData, "order_id");
+  const stopKey = readString(formData, "stop_key");
+  const completed = readString(formData, "completed") === "true";
+
+  if (!isUuid(orderId) || !stopKey || stopKey.length > 80) {
+    return { error: "Invalid pickup stop.", success: null };
+  }
+
+  const { error } = await supabase.rpc("set_pickup_stop_completed", {
+    p_order_id: orderId,
+    p_stop_key: stopKey,
+    p_completed: completed,
+  });
+
+  if (error) {
+    if (/function .*set_pickup_stop_completed.*does not exist|42883/i.test(error.message)) {
+      return {
+        error: "Pickup ticking is not available yet. Confirm pickup once all items are with you.",
+        success: null,
+      };
+    }
+    if (/no longer assigned/i.test(error.message)) {
+      return { error: "This delivery is no longer assigned to you. Refresh the list.", success: null };
+    }
+    if (/only be ticked before pickup/i.test(error.message)) {
+      return { error: "Pickup stops can no longer be changed for this delivery.", success: null };
+    }
+    return {
+      error:
+        error.message.length <= 180
+          ? error.message
+          : "Could not update this pickup stop. Try again.",
+      success: null,
+    };
+  }
+
+  revalidateOrder(orderId);
+  return { error: null, success: completed ? "Stop marked as collected." : "Stop unticked." };
+}
+
+export async function savePushSubscription(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase, user } = await requireRider();
+  const endpoint = readString(formData, "endpoint");
+  const p256dh = readString(formData, "p256dh");
+  const authSecret = readString(formData, "auth");
+  const userAgentRaw = readOptionalString(formData, "user_agent");
+
+  if (
+    !endpoint.startsWith("https://") ||
+    endpoint.length > 1000 ||
+    p256dh.length < 10 ||
+    p256dh.length > 500 ||
+    authSecret.length < 5 ||
+    authSecret.length > 500
+  ) {
+    return { error: "Invalid notification subscription.", success: null };
+  }
+
+  const { error } = await supabase.from("push_subscriptions").upsert(
+    {
+      user_id: user.id,
+      endpoint,
+      p256dh,
+      auth_secret: authSecret,
+      user_agent: userAgentRaw ? userAgentRaw.slice(0, 500) : null,
+      is_active: true,
+      last_seen_at: new Date().toISOString(),
+    },
+    { onConflict: "endpoint" },
+  );
+
+  if (error) {
+    return {
+      error: "Could not save notification settings on this phone. Try again.",
+      success: null,
+    };
+  }
+
+  return { error: null, success: "Order alerts are on for this phone." };
+}
+
+export async function deletePushSubscription(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase, user } = await requireRider();
+  const endpoint = readString(formData, "endpoint");
+
+  if (!endpoint.startsWith("https://") || endpoint.length > 1000) {
+    return { error: "Invalid notification subscription.", success: null };
+  }
+
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .delete()
+    .eq("endpoint", endpoint)
+    .eq("user_id", user.id);
+
+  if (error) {
+    return { error: "Could not turn off alerts on this phone. Try again.", success: null };
+  }
+
+  return { error: null, success: "Order alerts are off for this phone." };
 }

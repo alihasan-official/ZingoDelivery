@@ -634,7 +634,61 @@ export type RiderPickupStop = {
   lat: number | null;
   lng: number | null;
   items: RiderPickupItem[];
+  /** Stable per-order stop key (migration 014): "hub" or "supplier:<id>". */
+  stop_key?: string | null;
+  completed_at?: string | null;
+  completed?: boolean;
 };
+
+export type RiderPickupCompletionRow = {
+  id: string;
+  order_id: string;
+  rider_id: string;
+  stop_key: string;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type RiderPickupCompletionInsert = {
+  id?: string;
+  order_id: string;
+  rider_id: string;
+  stop_key: string;
+  completed_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type RiderPickupCompletionUpdate = Partial<RiderPickupCompletionRow>;
+
+export type PushSubscriptionRow = {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth_secret: string;
+  user_agent: string | null;
+  is_active: boolean;
+  last_seen_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PushSubscriptionInsert = {
+  id?: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth_secret: string;
+  user_agent?: string | null;
+  is_active?: boolean;
+  last_seen_at?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type PushSubscriptionUpdate = Partial<PushSubscriptionRow>;
 
 export type RiderPoolOrder = {
   id: string;
@@ -692,9 +746,11 @@ export type RiderDeliveredOrder = {
 
 export type RiderEarningsSummary = {
   today: number;
+  yesterday: number;
   week: number;
   month: number;
   deliveries_today: number;
+  deliveries_yesterday: number;
   deliveries_week: number;
   deliveries_month: number;
 };
@@ -903,6 +959,18 @@ export type Database = {
         Update: RiderIssueReportUpdate;
         Relationships: [];
       };
+      rider_pickup_completions: {
+        Row: RiderPickupCompletionRow;
+        Insert: RiderPickupCompletionInsert;
+        Update: RiderPickupCompletionUpdate;
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: PushSubscriptionRow;
+        Insert: PushSubscriptionInsert;
+        Update: PushSubscriptionUpdate;
+        Relationships: [];
+      };
     };
     Views: {
       public_products_view: {
@@ -961,6 +1029,14 @@ export type Database = {
       };
       get_rider_payouts: {
         Args: Record<string, never>;
+        Returns: Json;
+      };
+      set_pickup_stop_completed: {
+        Args: {
+          p_order_id: string;
+          p_stop_key: string;
+          p_completed: boolean;
+        };
         Returns: Json;
       };
       attach_delivery_proof: {
