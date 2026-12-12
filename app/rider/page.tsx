@@ -40,6 +40,7 @@ export default async function RiderHomePage() {
         riderName={firstName}
         initialError={error}
         isAvailable={profile.is_available !== false}
+        pushPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""}
       />
     </main>
   );

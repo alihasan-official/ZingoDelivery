@@ -107,9 +107,13 @@ function directionsHref(
 
 export default function RiderLiveGps({
   orders,
+  compact = false,
 }: {
   orders: RiderActiveOrder[];
+  /** Dispatch home: collapse to a one-line healthy status until expanded. */
+  compact?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(!compact);
   const [fix, setFix] = useState<RiderFix | null>(null);
   const [gpsState, setGpsState] = useState<GpsState>("starting");
   const [lastPushAt, setLastPushAt] = useState<Date | null>(null);
@@ -527,6 +531,7 @@ export default function RiderLiveGps({
           key: `${mapTarget.id}-${stop.kind}-${index}`,
           label: stop.kind === "hub" ? "Zingo hub" : stop.label,
           kind: stop.kind,
+          completed: stop.completed === true,
           point: { lat: stop.lat, lng: stop.lng },
         },
       ];
@@ -618,6 +623,28 @@ export default function RiderLiveGps({
     error: "GPS signal weak",
   };
 
+  if (compact && !expanded && gpsState === "on" && !pushError) {
+    return (
+      <div className="mb-3 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 shadow-sm dark:border-emerald-900 dark:bg-emerald-950/40">
+        <Satellite size={15} className="shrink-0 text-emerald-700" aria-hidden="true" />
+        <p className="min-w-0 flex-1 truncate text-[11px] font-bold text-emerald-900">
+          <span className="zingo-live-pulse mr-1.5 text-emerald-500" aria-hidden="true" />
+          LIVE GPS ON
+          {lastPushAt ? ` · Server OK ${lastPushAt.toLocaleTimeString()}` : ""}
+          {` · ${eligibleOrders.length} tracked`}
+        </p>
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-surface px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300 transition hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+        >
+          <MapPin size={12} aria-hidden="true" />
+          Map &amp; route
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 shadow-sm sm:p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -662,8 +689,19 @@ export default function RiderLiveGps({
           </div>
         </div>
 
-        <span className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">
-          {eligibleOrders.length} tracked
+        <span className="flex items-center gap-1.5">
+          <span className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">
+            {eligibleOrders.length} tracked
+          </span>
+          {compact && (
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300 transition hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+            >
+              Hide
+            </button>
+          )}
         </span>
       </div>
 

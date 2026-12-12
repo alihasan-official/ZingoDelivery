@@ -71,6 +71,7 @@ export default async function RiderEarningsPage() {
   const summaryData: Json | undefined = summaryResult.data ?? undefined;
   const summary = isObject(summaryData) ? summaryData : null;
   const today = parsePeriod(summary?.today);
+  const yesterday = parsePeriod(summary?.yesterday);
   const last7 = parsePeriod(summary?.last7);
   const last30 = parsePeriod(summary?.last30);
   const pendingCash = num(summary?.pending_cash);
@@ -131,6 +132,30 @@ export default async function RiderEarningsPage() {
             </p>
           </div>
         ))}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-3 text-sm shadow-sm">
+        <p className="min-w-0 font-medium text-muted">
+          Yesterday{" "}
+          <strong className="text-content">{formatBdt(yesterday.earnings)}</strong>
+          {" · "}
+          {formatNumber(yesterday.count)} deliver{yesterday.count === 1 ? "y" : "ies"}
+        </p>
+        <p
+          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${
+            today.earnings > yesterday.earnings
+              ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900"
+              : today.earnings < yesterday.earnings
+                ? "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900"
+                : "bg-surface-2 text-muted ring-line"
+          }`}
+        >
+          {today.earnings > yesterday.earnings
+            ? `+${formatBdt(today.earnings - yesterday.earnings)} vs yesterday`
+            : today.earnings < yesterday.earnings
+              ? `−${formatBdt(yesterday.earnings - today.earnings)} vs yesterday`
+              : "Same as yesterday"}
+        </p>
       </div>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">

@@ -10,15 +10,17 @@ import {
   Phone,
   RefreshCw,
   ShieldAlert,
-  Store,
   Truck,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { claimOrder, loadRiderDispatch } from "@/app/rider/actions";
 import AvailabilityToggle from "@/components/rider/AvailabilityToggle";
+import PickupStops from "@/components/rider/PickupStops";
+import PushSubscribeButton from "@/components/rider/PushSubscribeButton";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
@@ -85,84 +87,48 @@ function nextActionFor(order: RiderActiveOrder): string {
   }
 }
 
-function PickupStops({
-  stops,
-}: {
-  stops: RiderPoolOrder["pickup_stops"];
-}) {
-  if (stops.length === 0) {
-    return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
-        Pickup details are being prepared by admin. Check item list before
-        leaving.
-      </div>
-    );
+function perKm(order: { rider_cost: number; distance_km: number }): number | null {
+  if (order.rider_cost <= 0 || order.distance_km <= 0) {
+    return null;
   }
-
-  return (
-    <div className="space-y-2">
-      {stops.map((stop, index) => {
-        const hub = stop.kind === "hub";
-
-        return (
-          <div
-            key={`${stop.kind}-${stop.label}-${index}`}
-            className={`rounded-xl border px-3 py-2.5 ${
-              hub
-                ? "border-brand-200 bg-brand-50 dark:border-brand-900 dark:bg-brand-950/50"
-                : "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"
-            }`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
-                  {hub ? (
-                    <Store size={13} className="text-brand-700" aria-hidden="true" />
-                  ) : (
-                    <Truck size={13} className="text-amber-700" aria-hidden="true" />
-                  )}
-                  {hub ? "Pickup stop · Zingo hub" : "Pickup stop · Supplier"}
-                </p>
-                <p className="mt-1 text-sm font-bold text-content">
-                  {stop.label}
-                </p>
-                {stop.area && (
-                  <p className="mt-0.5 text-xs text-muted">{stop.area}</p>
-                )}
-              </div>
-
-              {!hub && stop.phone && (
-                <a
-                  href={`tel:${stop.phone}`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-surface px-2.5 py-2 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50 dark:ring-amber-900"
-                >
-                  <Phone size={13} aria-hidden="true" />
-                  Call
-                </a>
-              )}
-            </div>
-
-            {stop.items.length > 0 && (
-              <ul className="mt-2 space-y-1">
-                {stop.items.map((item, itemIndex) => (
-                  <li
-                    key={`${item.name}-${itemIndex}`}
-                    className="flex items-center justify-between gap-2 text-xs text-muted"
-                  >
-                    <span className="min-w-0 truncate">{item.name}</span>
-                    <span className="shrink-0 font-semibold">
-                      × {formatNumber(item.quantity)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
+  return Math.round(order.rider_cost / order.distance_km);
 }
+
+function perKmText(order: { rider_cost: number; distance_km: number }): string | null {
+  const value = perKm(order);
+  return value === null ? null : "৳" + formatNumber(value) + "/km";
+}
+
+function playNewOrderSound(): void {
+  try {
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!Ctor) {
+      return;
+    }
+    const ctx = new Ctor();
+    const start = ctx.currentTime;
+    [880, 1174].forEach((frequency, index) => {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.1, start + index * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + index * 0.16 + 0.3);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start + index * 0.16);
+      oscillator.stop(start + index * 0.16 + 0.32);
+    });
+    void ctx.resume();
+  } catch {
+    // Sound is a best-effort alert; vibration + banner still apply.
+  }
+}
+
+type PoolSort = "waiting" | "payout" | "distance" | "perKm";
 
 function ClaimButton({
   orderId,
@@ -219,6 +185,8 @@ function PoolCard({
   const age = ageLabel(order.created_at);
   const mins = minutesAgo(order.created_at);
   const urgent = mins >= 10;
+  const perKmValue = perKmText(order);
+  const firstStop = order.pickup_stops[0] ?? null;
 
   return (
     <article className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
@@ -270,14 +238,28 @@ function PoolCard({
               {formatBdt(order.total_payable)}
             </span>
           </p>
+          {perKmValue && (
+            <p className="mt-0.5 text-[11px] font-bold text-emerald-700">
+              {perKmValue} ·{" "}
+              <span className="font-semibold text-muted">earning rate</span>
+            </p>
+          )}
         </div>
       </div>
 
-      <div className="mt-3">
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">
-          Pickup checklist
-        </p>
-        <PickupStops stops={order.pickup_stops} />
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
+        <span className="inline-flex items-center gap-1 font-semibold text-content">
+          <MapPin size={12} aria-hidden="true" />
+          {formatNumber(order.pickup_stops.length)} pickup stop
+          {order.pickup_stops.length === 1 ? "" : "s"}
+        </span>
+        <span>{formatNumber(order.item_count)} item(s)</span>
+        {firstStop && (
+          <span className="min-w-0 truncate">
+            First: {firstStop.label}
+            {firstStop.area ? ` · ${firstStop.area}` : ""}
+          </span>
+        )}
       </div>
 
       <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
@@ -346,6 +328,11 @@ function ActiveOrderCard({
               {formatBdt(order.total_payable)}
             </span>
           </p>
+          {perKmText(order) && (
+            <p className="mt-0.5 text-[11px] font-bold text-emerald-700">
+              {perKmText(order)}
+            </p>
+          )}
         </div>
       </div>
 
@@ -353,7 +340,13 @@ function ActiveOrderCard({
         <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">
           Pickup checklist
         </p>
-        <PickupStops stops={order.pickup_stops} />
+        <PickupStops
+          stops={order.pickup_stops}
+          orderId={order.id}
+          onStopChanged={(completed) =>
+            onChanged(completed ? "Stop marked as collected." : "Stop unticked.")
+          }
+        />
       </div>
 
       <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
@@ -437,12 +430,14 @@ export default function RiderDispatch({
   riderName,
   initialError,
   isAvailable = true,
+  pushPublicKey = "",
 }: {
   initialPool: RiderPoolOrder[];
   initialMine: RiderMyOrdersPayload;
   riderName: string | null;
   initialError: string | null;
   isAvailable?: boolean;
+  pushPublicKey?: string;
 }) {
   const router = useRouter();
   const activeSectionRef = useRef<HTMLElement | null>(null);
@@ -456,6 +451,7 @@ export default function RiderDispatch({
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [poolAlert, setPoolAlert] = useState(0);
+  const [sortBy, setSortBy] = useState<PoolSort>("waiting");
   const knownPoolIds = useRef<Set<string>>(new Set(initialPool.map((o) => o.id)));
   const initialized = useRef(false);
 
@@ -474,6 +470,7 @@ export default function RiderDispatch({
         );
         if (newOrders.length > 0) {
           setPoolAlert(newOrders.length);
+          playNewOrderSound();
           if (typeof navigator !== "undefined" && "vibrate" in navigator) {
             navigator.vibrate([200, 100, 200]);
           }
@@ -576,6 +573,28 @@ export default function RiderDispatch({
   const pendingCash = mine.cash.pending_total;
   const cashLimit = mine.cash.limit || 5000;
   const cashRatio = Math.min(1, Math.max(0, pendingCash / cashLimit));
+  const earningsDelta = mine.earnings.today - mine.earnings.yesterday;
+
+  const sortedPool = useMemo(() => {
+    const copy = [...pool];
+    switch (sortBy) {
+      case "payout":
+        copy.sort((a, b) => b.rider_cost - a.rider_cost);
+        break;
+      case "distance":
+        copy.sort((a, b) => a.distance_km - b.distance_km);
+        break;
+      case "perKm":
+        copy.sort((a, b) => (perKm(b) ?? -1) - (perKm(a) ?? -1));
+        break;
+      default:
+        copy.sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+        );
+    }
+    return copy;
+  }, [pool, sortBy]);
 
   const onClaimed = (message: string, orderId: string) => {
     setClaimError(null);
@@ -628,6 +647,16 @@ export default function RiderDispatch({
           {refreshing ? "Refreshing" : "Refresh"}
         </button>
       </div>
+
+      <div className="mt-4">
+        <AvailabilityToggle available={isAvailable} />
+      </div>
+
+      {pushPublicKey && (
+        <div className="mt-3">
+          <PushSubscribeButton publicKey={pushPublicKey} />
+        </div>
+      )}
 
       {initialError && (
         <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900" role="alert">
@@ -713,6 +742,30 @@ export default function RiderDispatch({
         </div>
       </div>
 
+      {pendingCash > 0 && cashRatio >= 0.8 && (
+        <div
+          className={`mt-3 flex flex-wrap items-center gap-2 rounded-2xl border px-3.5 py-3 text-sm shadow-sm ${
+            pendingCash >= cashLimit
+              ? "border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+              : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+          }`}
+          role="alert"
+        >
+          <ShieldAlert size={16} className="shrink-0" aria-hidden="true" />
+          <p className="min-w-0 flex-1 font-medium">
+            {pendingCash >= cashLimit
+              ? `Cash limit reached (${formatBdt(pendingCash)} of ${formatBdt(cashLimit)}). Deposit with admin before claiming new orders.`
+              : `Cash in hand is near your limit (${formatBdt(pendingCash)} of ${formatBdt(cashLimit)}). Deposit soon so you can keep claiming orders.`}
+          </p>
+          <Link
+            href="/rider/earnings"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-xl bg-content px-3 py-1.5 text-xs font-bold text-canvas shadow-sm hover:bg-content/90"
+          >
+            I deposited — request verification
+          </Link>
+        </div>
+      )}
+
       <div className="mt-4 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {([
           { key: "pool" as const, label: `New Pool · ${poolCount}` },
@@ -742,7 +795,7 @@ export default function RiderDispatch({
       </p>
 
       <div className="mt-3">
-        <RiderLiveGps orders={mine.active} />
+        <RiderLiveGps orders={mine.active} compact />
       </div>
 
       {tab !== "cash" && (
@@ -756,12 +809,35 @@ export default function RiderDispatch({
         </p>
       )}
 
-      <div className="mt-4">
-        <AvailabilityToggle available={isAvailable} />
-      </div>
-
       {tab === "pool" && (
         <section className="mt-4 space-y-3">
+          {isAvailable && pool.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
+                Sort pool
+              </span>
+              {([
+                { key: "waiting" as const, label: "Longest waiting" },
+                { key: "payout" as const, label: "Best payout" },
+                { key: "distance" as const, label: "Nearest" },
+                { key: "perKm" as const, label: "Best ৳/km" },
+              ]).map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  onClick={() => setSortBy(option.key)}
+                  aria-pressed={sortBy === option.key}
+                  className={`rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                    sortBy === option.key
+                      ? "border-content bg-content text-canvas"
+                      : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
           {!isAvailable ? (
             <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
               <Bike size={30} className="mx-auto text-subtle" aria-hidden="true" />
@@ -781,7 +857,7 @@ export default function RiderDispatch({
               </p>
             </div>
           ) : (
-            pool.map((order) => (
+            sortedPool.map((order) => (
               <PoolCard
                 key={order.id}
                 order={order}
@@ -826,6 +902,14 @@ export default function RiderDispatch({
                 <p className="mt-1 text-xs text-muted">
                   Today · {formatNumber(mine.earnings.deliveries_today)} deliver{mine.earnings.deliveries_today === 1 ? "y" : "ies"}
                 </p>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  Yesterday {formatBdt(mine.earnings.yesterday)} ·{" "}
+                  {earningsDelta > 0
+                    ? `+${formatBdt(earningsDelta)} vs yesterday`
+                    : earningsDelta < 0
+                      ? `−${formatBdt(Math.abs(earningsDelta))} vs yesterday`
+                      : "same as yesterday"}
+                </p>
               </div>
               <div className="shrink-0 rounded-xl bg-emerald-50 px-3 py-2 text-right text-xs font-bold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900">
                 <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-600">This week</span>
@@ -868,6 +952,15 @@ export default function RiderDispatch({
                 <ShieldAlert size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
                 Deposit cash with admin before claiming new orders.
               </p>
+            )}
+            {pendingCash > 0 && (
+              <Link
+                href="/rider/earnings"
+                className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-brand-700"
+              >
+                <Banknote size={15} aria-hidden="true" />
+                I deposited cash — request verification
+              </Link>
             )}
           </div>
 

@@ -5,8 +5,6 @@ import {
   Navigation,
   Package,
   Phone,
-  Store,
-  Truck,
   UserRound,
   Wallet,
   XCircle,
@@ -16,6 +14,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import IssueReportForm from "@/components/rider/IssueReportForm";
+import PickupStops from "@/components/rider/PickupStops";
 import ProofUpload from "@/components/rider/ProofUpload";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
@@ -43,6 +42,7 @@ function extractStops(payload: Json, orderId: string): RiderPickupStop[] {
       if (!isObject(s)) continue;
       const kind = s.kind === "hub" ? "hub" : "supplier";
       const itemsRaw = Array.isArray(s.items) ? s.items : [];
+      const completedAt = typeof s.completed_at === "string" ? s.completed_at : null;
       out.push({
         kind,
         label: typeof s.label === "string" ? s.label : kind === "hub" ? "Zingo Central Hub" : "Supplier pickup",
@@ -50,6 +50,9 @@ function extractStops(payload: Json, orderId: string): RiderPickupStop[] {
         phone: typeof s.phone === "string" ? s.phone : null,
         lat: typeof s.lat === "number" && Number.isFinite(s.lat) ? s.lat : null,
         lng: typeof s.lng === "number" && Number.isFinite(s.lng) ? s.lng : null,
+        stop_key: typeof s.stop_key === "string" ? s.stop_key : null,
+        completed_at: completedAt,
+        completed: s.completed === true || completedAt !== null,
         items: itemsRaw.flatMap((it) => {
           if (!isObject(it)) return [];
           return [{ name: typeof it.name === "string" ? it.name : "", quantity: typeof it.quantity === "number" ? it.quantity : 0 }];
@@ -161,7 +164,7 @@ export default async function RiderOrderPage({
     : null;
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-6 pb-16">
+    <main className={`mx-auto w-full max-w-2xl px-4 py-6 ${canPickup || canDeliver ? "pb-44" : "pb-16"}`}>
       <Link
         href="/rider"
         className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-brand-700"
@@ -196,8 +199,29 @@ export default async function RiderOrderPage({
         </div>
       </div>
 
+      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+        <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Drop-off</h2>
+        <div className="mt-3 space-y-2 text-sm text-muted">
+          <p className="flex items-start gap-2"><UserRound size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span className="font-semibold text-content">{order.customer_name}</span></p>
+          <p className="flex items-start gap-2"><Phone size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><a href={`tel:${order.customer_phone}`} className="font-semibold text-brand-700 hover:text-brand-800">{order.customer_phone}</a></p>
+          <p className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span>{order.delivery_address}</span></p>
+          {order.delivery_note && (
+            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
+              <Package size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>Note: {order.delivery_note}</span>
+            </p>
+          )}
+          {zone && <p className="text-xs text-muted">{zone.name}</p>}
+          {Number(order.distance_km) > 0 && <p className="text-xs text-muted">{formatNumber(Number(order.distance_km))} km from the zone hub ({order.distance_method})</p>}
+        </div>
+        <a href={mapsHref} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700">
+          <Navigation size={13} aria-hidden="true" />Open in Google Maps
+        </a>
+      </section>
+
       {liveOrder && (
         <div className="mt-4">
+          <p className="mb-2 text-sm font-bold uppercase tracking-wide text-muted">Live route map</p>
           <RiderLiveGps orders={[liveOrder]} />
         </div>
       )}
@@ -205,39 +229,11 @@ export default async function RiderOrderPage({
       {pickupStops.length > 0 && !delivered && !cancelled && (
         <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
           <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Pickup checklist</h2>
-          <div className="mt-3 space-y-2">
-            {pickupStops.map((stop, index) => {
-              const hub = stop.kind === "hub";
-              return (
-                <div key={`${stop.label}-${index}`} className={`rounded-xl border px-3 py-2.5 ${hub ? "border-brand-200 bg-brand-50 dark:border-brand-900 dark:bg-brand-950/50" : "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
-                        {hub ? <Store size={13} className="text-brand-700" aria-hidden="true" /> : <Truck size={13} className="text-amber-700" aria-hidden="true" />}
-                        {hub ? "Zingo Central Hub" : "Supplier pickup"}
-                      </p>
-                      <p className="mt-1 text-sm font-bold text-content">{stop.label}</p>
-                      {stop.area && <p className="text-xs text-muted">{stop.area}</p>}
-                    </div>
-                    {!hub && stop.phone && (
-                      <a href={`tel:${stop.phone}`} className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-2 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300">
-                        <Phone size={13} aria-hidden="true" />Call
-                      </a>
-                    )}
-                  </div>
-                  {stop.items.length > 0 && (
-                    <ul className="mt-2 space-y-1">
-                      {stop.items.map((item, itemIndex) => (
-                        <li key={`${item.name}-${itemIndex}`} className="flex justify-between gap-2 text-xs text-muted">
-                          <span className="truncate">{item.name}</span>
-                          <span className="font-semibold">× {formatNumber(item.quantity)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
+          <p className="mt-0.5 text-xs text-muted">
+            Tick each stop as you collect its items. Pickup can be confirmed once every stop is collected.
+          </p>
+          <div className="mt-3">
+            <PickupStops stops={pickupStops} orderId={order.id} />
           </div>
         </section>
       )}
@@ -246,7 +242,7 @@ export default async function RiderOrderPage({
         <section className="mt-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/50">
           <p className="text-sm font-bold text-brand-900">Collect the packed order from every pickup stop</p>
           <p className="mt-0.5 text-xs text-brand-800">Confirm pickup only after all items are with you. This moves the order to “out for delivery”.</p>
-          <div className="mt-3"><PickupForm orderId={order.id} /></div>
+          <p className="mt-2 text-xs font-semibold text-brand-800">Use the button pinned at the bottom once every stop above is ticked as collected.</p>
         </section>
       )}
 
@@ -256,7 +252,7 @@ export default async function RiderOrderPage({
           <div className="mt-3">
             <ProofUpload orderId={order.id} initialProofUrl={proofUrl} />
           </div>
-          <div className="mt-3"><DeliveryForm orderId={order.id} total={total} /></div>
+          <p className="mt-2 text-xs font-semibold text-muted">When the parcel is handed over, use the button pinned at the bottom to collect the cash and complete the delivery.</p>
         </section>
       )}
 
@@ -289,26 +285,6 @@ export default async function RiderOrderPage({
       )}
 
       <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Drop-off</h2>
-        <div className="mt-3 space-y-2 text-sm text-muted">
-          <p className="flex items-start gap-2"><UserRound size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span className="font-semibold text-content">{order.customer_name}</span></p>
-          <p className="flex items-start gap-2"><Phone size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><a href={`tel:${order.customer_phone}`} className="font-semibold text-brand-700 hover:text-brand-800">{order.customer_phone}</a></p>
-          <p className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span>{order.delivery_address}</span></p>
-          {order.delivery_note && (
-            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
-              <Package size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>Note: {order.delivery_note}</span>
-            </p>
-          )}
-          {zone && <p className="text-xs text-muted">{zone.name}</p>}
-          {Number(order.distance_km) > 0 && <p className="text-xs text-muted">{formatNumber(Number(order.distance_km))} km from the zone hub ({order.distance_method})</p>}
-        </div>
-        <a href={mapsHref} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700">
-          <Navigation size={13} aria-hidden="true" />Open in Google Maps
-        </a>
-      </section>
-
-      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
         <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-muted"><Package size={14} aria-hidden="true" />Parcel contents</h2>
         <ul className="mt-3 divide-y divide-line">
           {items.map((item) => (
@@ -327,6 +303,28 @@ export default async function RiderOrderPage({
           </div>
         </dl>
       </section>
+    {(canPickup || canDeliver) && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_36px_rgba(6,40,26,0.16)] backdrop-blur">
+          <div className="mx-auto w-full max-w-2xl px-4">
+            {canPickup && (
+              <>
+                <p className="mb-2 text-center text-[11px] font-semibold text-muted">
+                  Every stop collected? Start the trip to the customer.
+                </p>
+                <PickupForm orderId={order.id} />
+              </>
+            )}
+            {canDeliver && (
+              <>
+                <p className="mb-2 text-center text-[11px] font-semibold text-muted">
+                  Parcel handed over? Complete the delivery and collect {formatBdt(total)}.
+                </p>
+                <DeliveryForm orderId={order.id} total={total} />
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }
