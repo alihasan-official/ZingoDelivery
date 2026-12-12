@@ -133,6 +133,7 @@ export default async function RiderOrderPage({
         total_payable: total,
         distance_km: Number(order.distance_km),
         delivery_address: order.delivery_address,
+        delivery_note: order.delivery_note,
         customer_name: order.customer_name,
         customer_phone: order.customer_phone,
         delivery_lat: order.delivery_lat,
@@ -263,6 +264,12 @@ export default async function RiderOrderPage({
           <p className="flex items-start gap-2"><UserRound size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span className="font-semibold text-slate-900">{order.customer_name}</span></p>
           <p className="flex items-start gap-2"><Phone size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><a href={`tel:${order.customer_phone}`} className="font-semibold text-brand-700 hover:text-brand-800">{order.customer_phone}</a></p>
           <p className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span>{order.delivery_address}</span></p>
+          {order.delivery_note && (
+            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900">
+              <Package size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>Note: {order.delivery_note}</span>
+            </p>
+          )}
           {zone && <p className="text-xs text-slate-500">{zone.name}</p>}
           {Number(order.distance_km) > 0 && <p className="text-xs text-slate-500">{formatNumber(Number(order.distance_km))} km from the zone hub ({order.distance_method})</p>}
         </div>

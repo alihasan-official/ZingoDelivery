@@ -2,8 +2,8 @@
 
 import {
   Banknote,
+  BellRing,
   Bike,
-  CheckCircle2,
   Clock3,
   MapPin,
   Navigation,
@@ -325,6 +325,11 @@ function ActiveOrderCard({
         <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
           {order.delivery_address}
         </p>
+        {order.delivery_note && (
+          <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-medium text-amber-900">
+            Note: {order.delivery_note}
+          </p>
+        )}
         <div className="mt-2 flex flex-wrap gap-2">
           <a
             href={`tel:${order.customer_phone}`}
@@ -407,6 +412,7 @@ export default function RiderDispatch({
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [poolAlert, setPoolAlert] = useState(0);
   const knownPoolIds = useRef<Set<string>>(new Set(initialPool.map((o) => o.id)));
   const initialized = useRef(false);
 
@@ -420,9 +426,14 @@ export default function RiderDispatch({
       const nextIds = new Set(result.pool.map((order) => order.id));
 
       if (initialized.current) {
-        const hasNew = result.pool.some((order) => !knownPoolIds.current.has(order.id));
-        if (hasNew && typeof navigator !== "undefined" && "vibrate" in navigator) {
-          navigator.vibrate([200, 100, 200]);
+        const newOrders = result.pool.filter(
+          (order) => !knownPoolIds.current.has(order.id),
+        );
+        if (newOrders.length > 0) {
+          setPoolAlert(newOrders.length);
+          if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+            navigator.vibrate([200, 100, 200]);
+          }
         }
       }
 
@@ -509,6 +520,12 @@ export default function RiderDispatch({
     const id = window.setTimeout(() => setToast(null), 4000);
     return () => window.clearTimeout(id);
   }, [toast]);
+
+  useEffect(() => {
+    if (tab === "pool") {
+      setPoolAlert(0);
+    }
+  }, [tab]);
 
   const activeCount = mine.active.length;
   const poolCount = pool.length;
@@ -621,6 +638,23 @@ export default function RiderDispatch({
         </div>
       )}
 
+      {poolAlert > 0 && tab !== "pool" && (
+        <button
+          type="button"
+          onClick={() => setTab("pool")}
+          className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-brand-300 bg-brand-50 px-3 py-2.5 text-left text-sm font-semibold text-brand-800 shadow-sm transition hover:bg-brand-100"
+        >
+          <BellRing size={16} className="shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            {formatNumber(poolAlert)} new deliver
+            {poolAlert === 1 ? "y" : "ies"} in the pool. Tap to view.
+          </span>
+          <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-black text-white">
+            {formatNumber(poolCount)}
+          </span>
+        </button>
+      )}
+
       <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
           <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Pool</p>
@@ -713,6 +747,37 @@ export default function RiderDispatch({
         <section className="mt-4 space-y-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Delivery earnings</p>
+                <p className="mt-1 text-3xl font-black tracking-tight text-emerald-700">{formatBdt(mine.earnings.today)}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Today · {formatNumber(mine.earnings.deliveries_today)} deliver{mine.earnings.deliveries_today === 1 ? "y" : "ies"}
+                </p>
+              </div>
+              <div className="shrink-0 rounded-xl bg-emerald-50 px-3 py-2 text-right text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-600">This week</span>
+                {formatBdt(mine.earnings.week)}
+              </div>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
+              <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                <dt className="font-semibold text-slate-500">This week</dt>
+                <dd className="mt-0.5 font-black text-slate-900">{formatBdt(mine.earnings.week)}</dd>
+                <dd className="text-[11px] text-slate-500">{formatNumber(mine.earnings.deliveries_week)} deliveries</dd>
+              </div>
+              <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                <dt className="font-semibold text-slate-500">This month</dt>
+                <dd className="mt-0.5 font-black text-slate-900">{formatBdt(mine.earnings.month)}</dd>
+                <dd className="text-[11px] text-slate-500">{formatNumber(mine.earnings.deliveries_month)} deliveries</dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+              Based on the rider pay saved on each delivered order. Cash in hand is separate and must be deposited.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Cash in hand (undeposited)</p>
                 <p className="mt-1 text-3xl font-black tracking-tight text-amber-700">{formatBdt(pendingCash)}</p>
@@ -746,10 +811,9 @@ export default function RiderDispatch({
                       <p className="truncate text-xs text-slate-500">{order.customer_name} · {order.zone_name}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-black text-slate-900">{formatBdt(order.total_payable)}</p>
-                      <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                        <CheckCircle2 size={12} aria-hidden="true" />
-                        Delivered
+                      <p className="text-sm font-black text-emerald-700">+{formatBdt(order.rider_cost)}</p>
+                      <p className="text-[11px] font-semibold text-slate-500">
+                        COD {formatBdt(order.total_payable)}
                       </p>
                     </div>
                   </li>

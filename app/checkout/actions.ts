@@ -110,6 +110,7 @@ export async function placeOrder(
   const customerName = readString(formData, "customer_name");
   const phoneInput = readString(formData, "customer_phone");
   const address = readString(formData, "delivery_address");
+  const deliveryNote = readString(formData, "delivery_note");
   const zoneId = readString(formData, "zone_id");
   const items = parseItems(readString(formData, "items"));
 
@@ -128,6 +129,13 @@ export async function placeOrder(
   if (address.length < 5 || address.length > 500) {
     return {
       error: "Enter a delivery address between 5 and 500 characters.",
+      success: null,
+    };
+  }
+
+  if (deliveryNote.length > 300) {
+    return {
+      error: "Keep the delivery note under 300 characters.",
       success: null,
     };
   }
@@ -232,6 +240,15 @@ export async function placeOrder(
       error: "The order was placed but we could not open it. Check My Orders.",
       success: null,
     };
+  }
+
+  if (deliveryNote.length > 0) {
+    // The note is attached after the stock/COD transaction so a missing
+    // migration never blocks a paid-for order from being placed.
+    await supabase.rpc("attach_order_delivery_note", {
+      p_order_id: orderId,
+      p_note: deliveryNote,
+    });
   }
 
   revalidatePath("/");

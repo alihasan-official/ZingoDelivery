@@ -7,6 +7,7 @@ import { isUuid, readDecimal, readString } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
 import type {
   Json,
+  RiderEarningsSummary,
   RiderMyOrdersPayload,
   RiderPoolOrder,
 } from "@/types/database";
@@ -277,6 +278,7 @@ function parseActiveOrder(value: Json): RiderMyOrdersPayload["active"][number] |
     total_payable: asNumber(value.total_payable),
     distance_km: asNumber(value.distance_km),
     delivery_address: asString(value.delivery_address),
+    delivery_note: asNullableString(value.delivery_note),
     customer_name: asString(value.customer_name),
     customer_phone: asString(value.customer_phone),
     delivery_lat: asNullableNumber(value.delivery_lat),
@@ -310,18 +312,35 @@ function parseDeliveredOrder(
     created_at: asString(value.created_at),
     delivered_at: asNullableString(value.delivered_at),
     total_payable: asNumber(value.total_payable),
+    rider_cost: asNumber(value.rider_cost),
     customer_name: asString(value.customer_name),
     zone_name: asString(value.zone_name) || "Zone",
   };
 }
 
+function emptyEarnings(): RiderEarningsSummary {
+  return {
+    today: 0,
+    week: 0,
+    month: 0,
+    deliveries_today: 0,
+    deliveries_week: 0,
+    deliveries_month: 0,
+  };
+}
+
+function emptyMyOrders(): RiderMyOrdersPayload {
+  return {
+    active: [],
+    delivered_today: [],
+    earnings: emptyEarnings(),
+    cash: { pending_total: 0, pending_count: 0, limit: 5000 },
+  };
+}
+
 function parseMyOrders(value: Json): RiderMyOrdersPayload {
   if (!isObject(value)) {
-    return {
-      active: [],
-      delivered_today: [],
-      cash: { pending_total: 0, pending_count: 0, limit: 5000 },
-    };
+    return emptyMyOrders();
   }
 
   const activeRaw = Array.isArray(value.active) ? value.active : [];
@@ -329,6 +348,9 @@ function parseMyOrders(value: Json): RiderMyOrdersPayload {
     ? value.delivered_today
     : [];
   const cashRaw = isObject(value.cash as Json) ? (value.cash as { [key: string]: Json | undefined }) : {};
+  const earningsRaw = isObject(value.earnings as Json)
+    ? (value.earnings as { [key: string]: Json | undefined })
+    : {};
 
   const active: RiderMyOrdersPayload["active"] = [];
   for (const entry of activeRaw) {
@@ -349,6 +371,14 @@ function parseMyOrders(value: Json): RiderMyOrdersPayload {
   return {
     active,
     delivered_today: delivered,
+    earnings: {
+      today: asNumber(earningsRaw.today),
+      week: asNumber(earningsRaw.week),
+      month: asNumber(earningsRaw.month),
+      deliveries_today: asNumber(earningsRaw.deliveries_today),
+      deliveries_week: asNumber(earningsRaw.deliveries_week),
+      deliveries_month: asNumber(earningsRaw.deliveries_month),
+    },
     cash: {
       pending_total: asNumber(cashRaw.pending_total),
       pending_count: asNumber(cashRaw.pending_count),
@@ -374,13 +404,7 @@ export async function loadRiderDispatch(): Promise<{
 
   return {
     pool: poolResult.data ? parsePoolOrders(poolResult.data) : [],
-    mine: mineResult.data
-      ? parseMyOrders(mineResult.data)
-      : {
-          active: [],
-          delivered_today: [],
-          cash: { pending_total: 0, pending_count: 0, limit: 5000 },
-        },
+    mine: mineResult.data ? parseMyOrders(mineResult.data) : emptyMyOrders(),
     error: error
       ? "Some rider data could not be loaded. Pull to refresh."
       : null,

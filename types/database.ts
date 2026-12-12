@@ -202,6 +202,7 @@ export type OrderRow = {
   customer_phone: string;
   zone_id: string | null;
   delivery_address: string;
+  delivery_note: string | null;
   delivery_lat: number | null;
   delivery_lng: number | null;
   distance_km: number;
@@ -231,6 +232,7 @@ export type OrderInsert = {
   customer_phone: string;
   zone_id?: string | null;
   delivery_address: string;
+  delivery_note?: string | null;
   delivery_lat?: number | null;
   delivery_lng?: number | null;
   distance_km?: number;
@@ -253,6 +255,26 @@ export type OrderInsert = {
 };
 
 export type OrderUpdate = Partial<OrderRow>;
+
+export type OrderStatusEventRow = {
+  id: string;
+  order_id: string;
+  from_status: OrderStatus | null;
+  to_status: OrderStatus;
+  actor_id: string | null;
+  created_at: string;
+};
+
+export type OrderStatusEventInsert = {
+  id?: string;
+  order_id: string;
+  from_status?: OrderStatus | null;
+  to_status: OrderStatus;
+  actor_id?: string | null;
+  created_at?: string;
+};
+
+export type OrderStatusEventUpdate = Partial<OrderStatusEventRow>;
 
 export type OrderItemRow = {
   id: string;
@@ -430,6 +452,7 @@ export type RiderActiveOrder = {
   total_payable: number;
   distance_km: number;
   delivery_address: string;
+  delivery_note: string | null;
   customer_name: string;
   customer_phone: string;
   delivery_lat: number | null;
@@ -448,8 +471,18 @@ export type RiderDeliveredOrder = {
   created_at: string;
   delivered_at: string | null;
   total_payable: number;
+  rider_cost: number;
   customer_name: string;
   zone_name: string;
+};
+
+export type RiderEarningsSummary = {
+  today: number;
+  week: number;
+  month: number;
+  deliveries_today: number;
+  deliveries_week: number;
+  deliveries_month: number;
 };
 
 export type RiderLocationRow = {
@@ -487,6 +520,7 @@ export type RiderCashSummary = {
 export type RiderMyOrdersPayload = {
   active: RiderActiveOrder[];
   delivered_today: RiderDeliveredOrder[];
+  earnings: RiderEarningsSummary;
   cash: RiderCashSummary;
 };
 
@@ -611,6 +645,13 @@ export type Database = {
     Functions: {
       place_cod_order: {
         Args: PlaceCodOrderArgs;
+        Returns: Json;
+      };
+      attach_order_delivery_note: {
+        Args: {
+          p_order_id: string;
+          p_note: string;
+        };
         Returns: Json;
       };
       complete_rider_delivery: {

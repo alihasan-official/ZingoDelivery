@@ -501,6 +501,11 @@ export default async function AdminOrderDetailPage({
                 />
                 {order.delivery_address}
               </p>
+              {order.delivery_note && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 sm:col-span-2">
+                  Delivery note: {order.delivery_note}
+                </p>
+              )}
               {zone?.areas_description && (
                 <p className="text-xs text-slate-500 sm:col-span-2">
                   {zone.areas_description}

@@ -1,11 +1,14 @@
 import {
   AlertTriangle,
+  CheckCircle2,
   ClipboardList,
   MapPin,
   Package,
   PlusCircle,
+  RotateCcw,
   ShoppingBag,
   Store,
+  Truck,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -29,9 +32,20 @@ type Kpi = {
   badge: string;
 };
 
+type QueueItem = {
+  key: string;
+  label: string;
+  count: number;
+  hint: string;
+  href: string;
+  icon: LucideIcon;
+  tone: string;
+};
+
 export default async function AdminDashboardPage() {
   const { supabase, profile } = await requireAdmin();
   const startOfToday = startOfTodayDhakaIso();
+  const unclaimedCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
 
   const [
     todayOrders,
@@ -39,6 +53,8 @@ export default async function AdminDashboardPage() {
     sourceRows,
     productRows,
     codRows,
+    unclaimedOrders,
+    pendingReturns,
   ] = await Promise.all([
     supabase
       .from("orders")
@@ -56,6 +72,16 @@ export default async function AdminDashboardPage() {
       .from("cod_ledger")
       .select("collected_amount, deposited_amount")
       .eq("status", "pending_deposit"),
+    supabase
+      .from("orders")
+      .select("*", { count: "exact", head: true })
+      .is("rider_id", null)
+      .in("status", ["confirmed", "preparing", "ready_for_pickup"])
+      .lt("created_at", unclaimedCutoff),
+    supabase
+      .from("returns_refunds")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "requested"),
   ]);
 
   const loadError =
@@ -63,7 +89,9 @@ export default async function AdminDashboardPage() {
     pendingTasks.error ??
     sourceRows.error ??
     productRows.error ??
-    codRows.error;
+    codRows.error ??
+    unclaimedOrders.error ??
+    pendingReturns.error;
 
   const availableByProduct = new Map<string, number>();
 
@@ -146,6 +174,45 @@ export default async function AdminDashboardPage() {
 
   const greeting = profile.full_name?.trim();
 
+  const queueItems: QueueItem[] = [
+    {
+      key: "unclaimed",
+      label: "Unclaimed orders",
+      count: unclaimedOrders.count ?? 0,
+      hint: "Waiting 10+ minutes without a rider",
+      href: "/admin/orders",
+      icon: Truck,
+      tone: "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300",
+    },
+    {
+      key: "returns",
+      label: "Return requests",
+      count: pendingReturns.count ?? 0,
+      hint: "Customer requests awaiting review",
+      href: "/admin/returns?status=requested",
+      icon: RotateCcw,
+      tone: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
+    },
+    {
+      key: "cash",
+      label: "Cash deposits",
+      count: pendingCashCount,
+      hint: `${formatBdt(pendingCash)} collected by riders`,
+      href: "/admin/cod",
+      icon: Wallet,
+      tone: "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300",
+    },
+    {
+      key: "stock",
+      label: "Low stock",
+      count: lowStockCount,
+      hint: "Visible products at or below threshold",
+      href: "/admin/products",
+      icon: AlertTriangle,
+      tone: "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300",
+    },
+  ].filter((item) => item.count > 0);
+
   return (
     <div>
       <PageHeader
@@ -191,6 +258,58 @@ export default async function AdminDashboardPage() {
           </Link>
         ))}
       </div>
+
+      <section className="mt-7">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+            Action queue
+          </h2>
+          {queueItems.length > 0 && (
+            <span className="badge border border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+              {formatNumber(queueItems.length)} open
+            </span>
+          )}
+        </div>
+
+        {queueItems.length === 0 ? (
+          <div
+            className={`${adminCard} flex items-center gap-3 p-4 text-sm text-slate-600`}
+          >
+            <CheckCircle2
+              size={18}
+              className="shrink-0 text-emerald-600"
+              aria-hidden="true"
+            />
+            Nothing needs attention right now. New alerts appear here as orders
+            age or stock runs low.
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {queueItems.map(({ key, label, count, hint, href, icon: Icon, tone }) => (
+              <Link
+                key={key}
+                href={href}
+                className={`${adminCard} flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md`}
+              >
+                <span
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-slate-900">
+                    {label}
+                  </span>
+                  <span className="block text-xs text-slate-500">{hint}</span>
+                </span>
+                <span className="shrink-0 text-xl font-black tracking-tight text-slate-900">
+                  {formatNumber(count)}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="mt-7">
         <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">

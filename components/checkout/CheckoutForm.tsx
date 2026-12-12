@@ -74,6 +74,7 @@ export default function CheckoutForm({
   const [zoneId, setZoneId] = useState(initialZone?.id ?? "");
   const [point, setPoint] = useState<MapPoint | null>(null);
   const [address, setAddress] = useState(defaults.address);
+  const [deliveryNote, setDeliveryNote] = useState("");
   const [locating, setLocating] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [zoneSheetOpen, setZoneSheetOpen] = useState(false);
@@ -552,6 +553,33 @@ export default function CheckoutForm({
                   placeholder="House, road, landmark, area…"
                   className="field-compact resize-y"
                 />
+              </div>
+
+              <div className="mt-3.5">
+                <label
+                  htmlFor="checkout-note"
+                  className="label flex items-center justify-between gap-2"
+                >
+                  <span>Delivery note</span>
+                  <span className="text-[10px] font-medium normal-case tracking-normal text-subtle">
+                    Optional
+                  </span>
+                </label>
+                <textarea
+                  id="checkout-note"
+                  name="delivery_note"
+                  rows={2}
+                  maxLength={300}
+                  value={deliveryNote}
+                  onChange={(event) => setDeliveryNote(event.target.value)}
+                  enterKeyHint="done"
+                  placeholder="Gate colour, floor, nearby landmark…"
+                  className="field-compact resize-y"
+                />
+                <p className="mt-1 text-[11px] leading-relaxed text-subtle">
+                  Helps the rider find you faster. Never share card or password
+                  details.
+                </p>
               </div>
 
               <div className="mt-3.5">

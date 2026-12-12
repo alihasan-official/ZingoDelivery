@@ -18,6 +18,7 @@ import ClearCartOnOrder from "@/components/cart/ClearCartOnOrder";
 import CancelOrderForm from "@/components/orders/CancelOrderForm";
 import OrderReceipt from "@/components/orders/OrderReceipt";
 import OrderTrackingHero from "@/components/orders/OrderTrackingHero";
+import ReorderButton from "@/components/orders/ReorderButton";
 import ReturnRequestForm from "@/components/orders/ReturnRequestForm";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
 import { requireUser } from "@/lib/auth/require-user";
@@ -127,7 +128,7 @@ export default async function OrderDetailPage({
     notFound();
   }
 
-  const [itemsResult, returnResult] = await Promise.all([
+  const [itemsResult, returnResult, noteResult] = await Promise.all([
     supabase
       .from("order_items")
       .select("id, product_id, product_name_snapshot, quantity, unit_price")
@@ -141,10 +142,20 @@ export default async function OrderDetailPage({
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    // Read the note separately so the page still renders if migration 009 has
+    // not been applied yet.
+    supabase
+      .from("orders")
+      .select("delivery_note")
+      .eq("id", order.id)
+      .maybeSingle(),
   ]);
 
   const items = itemsResult.data ?? [];
   const openReturn = returnResult.data;
+  const deliveryNote = noteResult.error
+    ? null
+    : (noteResult.data?.delivery_note ?? null);
   const productIds = items
     .map((item) => item.product_id)
     .filter((value): value is string => typeof value === "string");
@@ -153,13 +164,45 @@ export default async function OrderDetailPage({
     productIds.length > 0
       ? await supabase
           .from("public_products_view")
-          .select("id, slug")
+          .select(
+            "id, name, slug, selling_price, image_url, unit_label, available_stock, status",
+          )
           .in("id", productIds)
       : { data: [] };
 
   const slugById = new Map(
     (productRows ?? []).map((product) => [product.id, product.slug]),
   );
+  const productById = new Map(
+    (productRows ?? []).map((product) => [product.id, product]),
+  );
+
+  const reorderItems = items.flatMap((item) => {
+    const product = item.product_id
+      ? productById.get(item.product_id)
+      : undefined;
+
+    if (
+      !product ||
+      product.status !== "published" ||
+      product.available_stock <= 0
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        id: product.id,
+        name: product.name,
+        slug: product.slug,
+        price: Number(product.selling_price),
+        imageUrl: product.image_url,
+        unitLabel: product.unit_label,
+        maxStock: product.available_stock,
+        quantity: Math.min(item.quantity, product.available_stock),
+      },
+    ];
+  });
 
   const deliveryFee =
     Number(order.zone_base_fee) + Number(order.distance_surcharge);
@@ -244,6 +287,14 @@ export default async function OrderDetailPage({
               {order.delivered_at &&
                 ` · Delivered ${formatDhakaDateTime(order.delivered_at)}`}
             </p>
+            {reorderItems.length > 0 && (
+              <div className="mt-3">
+                <ReorderButton
+                  items={reorderItems}
+                  orderNumber={order.order_number}
+                />
+              </div>
+            )}
           </div>
         </div>
 
@@ -327,6 +378,18 @@ export default async function OrderDetailPage({
                   </dd>
                 </div>
               </dl>
+
+              {deliveryNote && (
+                <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-3 dark:border-amber-900 dark:bg-amber-950/30">
+                  <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-800 dark:text-amber-300">
+                    <Package size={11} aria-hidden="true" />
+                    Delivery note
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed text-amber-900 dark:text-amber-200">
+                    {deliveryNote}
+                  </p>
+                </div>
+              )}
 
               {order.delivery_lat !== null && order.delivery_lng !== null && (
                 <a
