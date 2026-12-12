@@ -116,6 +116,13 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
      (capped at 6) with `system_create_delivery_trip` reading the setting
      instead of a hard-coded 6 km. Manual trip creation keeps its 6 km cap
      as an admin override
+22. `supabase/migrations/022_auto_dispatch_supabase_cron.sql` — optional
+     Supabase-hosted scheduler: enables `pg_cron` + `pg_net`, stores no
+     secret itself (the `CRON_SECRET` lives in Supabase Vault under
+     `auto_dispatch_cron_secret`), and schedules a job named `auto-dispatch`
+     every minute that GETs `/api/cron/auto-dispatch` with the bearer
+     header. No external cron service needed; remove with
+     `cron.unschedule('auto-dispatch')`
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -151,8 +158,12 @@ stop with server-side COD amounts.
 **server-only** environment variables in the deployment (never in client
 code): `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET`. Schedule a request
 every minute to `GET/POST /api/cron/auto-dispatch` with header
-`Authorization: Bearer <CRON_SECRET>` (Vercel Cron, or a free external cron
-such as cron-job.org). The engine then, each run: expires unclaimed trips
+`Authorization: Bearer <CRON_SECRET>` — either from an external cron
+(cron-job.org), Vercel Cron (Pro plan), or Supabase itself via migration
+`022` (`pg_cron` + `pg_net`): run `022`, then store the same secret once
+with `vault.create_secret('<CRON_SECRET>', 'auto_dispatch_cron_secret', …)`
+in the SQL editor and Supabase pings the endpoint every minute (check
+`cron.job` / `net._http_response`). The engine then, each run: expires unclaimed trips
 past the settings window and splits their orders straight into the legacy
 single-order pool (they are not re-batched this ready episode), batches
 ready orders that waited out the window (default 5 min) into trips of 2–3
