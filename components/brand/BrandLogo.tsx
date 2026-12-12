@@ -13,8 +13,12 @@ const ICON_SRC = "/images/zingo-icon.png";
  */
 export default function BrandLogo({
   imgClassName = "h-9 sm:h-[42px]",
+  iconOnly = false,
 }: {
   imgClassName?: string;
+  /** Render just the square app-icon mark (for narrow headers where the
+   *  full lockup would crowd out navigation controls). */
+  iconOnly?: boolean;
 }) {
   const [stage, setStage] = useState<0 | 1 | 2>(0);
 
@@ -23,6 +27,20 @@ export default function BrandLogo({
       <span className="font-display text-lg font-extrabold tracking-tight text-white">
         Zingo
       </span>
+    );
+  }
+
+  if (iconOnly) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={ICON_SRC}
+        alt="ZingoDelivery"
+        width={36}
+        height={36}
+        onError={() => setStage(2)}
+        className={`${imgClassName} shrink-0 rounded-[8px] object-contain`}
+      />
     );
   }
 

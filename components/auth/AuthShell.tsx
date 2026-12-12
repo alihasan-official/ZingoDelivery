@@ -1,8 +1,6 @@
 import { Bike, ShieldCheck, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 
-import BrandLogo, { BrandPill } from "@/components/brand/BrandLogo";
-
 export default function AuthShell({
   title,
   subtitle,
@@ -72,10 +70,7 @@ export default function AuthShell({
                 </li>
               </ul>
 
-              <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-white/15 pt-6">
-                <BrandPill>
-                  <BrandLogo imgClassName="h-10" />
-                </BrandPill>
+              <div className="mt-10 border-t border-white/15 pt-6">
                 <p className="text-[11px] font-medium text-white/70">
                   Everyday essentials, delivered with care
                 </p>
@@ -85,12 +80,6 @@ export default function AuthShell({
         </section>
 
         <section className="mx-auto w-full max-w-md">
-          <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <BrandPill>
-              <BrandLogo imgClassName="h-9" />
-            </BrandPill>
-          </div>
-
           <h1 className="title-1 text-content">{title}</h1>
           <p className="mt-2 text-sm text-muted">{subtitle}</p>
 

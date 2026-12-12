@@ -73,18 +73,25 @@ export default async function Navbar() {
 
   return (
     <header className="glass-nav safe-top sticky top-0 z-50">
-      <div className="w-full max-w-screen-md mx-auto flex items-center justify-between px-4 h-16">
+      <div className="w-full max-w-screen-md mx-auto flex items-center justify-between px-3 h-16 min-[420px]:px-4">
         <Link
           href="/"
           className="group flex shrink-0 items-center gap-2 sm:gap-2.5"
           aria-label="ZingoDelivery home"
         >
           <BrandPill className="transition duration-300 group-hover:scale-[1.03]">
-            <BrandLogo imgClassName="h-7 min-[420px]:h-9 sm:h-[42px]" />
+            {/* Icon-only mark on narrow phones so the full lockup never
+                crowds out the nav controls (one logo, no overflow). */}
+            <span className="min-[420px]:hidden">
+              <BrandLogo iconOnly imgClassName="h-8 w-8" />
+            </span>
+            <span className="hidden min-[420px]:inline-flex">
+              <BrandLogo imgClassName="h-9 sm:h-[42px]" />
+            </span>
           </BrandPill>
         </Link>
 
-        <nav className="ml-auto flex items-center gap-2 sm:gap-1.5">
+        <nav className="ml-auto flex items-center gap-1.5">
           <div className="hidden items-center gap-0.5 md:flex">
             <NavLink href="/" label="Shop" icon={Store} />
             <NavLink href="/orders" label="My orders" icon={ReceiptText} />
