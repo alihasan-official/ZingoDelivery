@@ -92,7 +92,7 @@ function PickupStops({
 }) {
   if (stops.length === 0) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
         Pickup details are being prepared by admin. Check item list before
         leaving.
       </div>
@@ -109,13 +109,13 @@ function PickupStops({
             key={`${stop.kind}-${stop.label}-${index}`}
             className={`rounded-xl border px-3 py-2.5 ${
               hub
-                ? "border-brand-200 bg-brand-50"
-                : "border-amber-200 bg-amber-50"
+                ? "border-brand-200 bg-brand-50 dark:border-brand-900 dark:bg-brand-950/50"
+                : "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"
             }`}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
                   {hub ? (
                     <Store size={13} className="text-brand-700" aria-hidden="true" />
                   ) : (
@@ -123,18 +123,18 @@ function PickupStops({
                   )}
                   {hub ? "Pickup stop · Zingo hub" : "Pickup stop · Supplier"}
                 </p>
-                <p className="mt-1 text-sm font-bold text-slate-900">
+                <p className="mt-1 text-sm font-bold text-content">
                   {stop.label}
                 </p>
                 {stop.area && (
-                  <p className="mt-0.5 text-xs text-slate-600">{stop.area}</p>
+                  <p className="mt-0.5 text-xs text-muted">{stop.area}</p>
                 )}
               </div>
 
               {!hub && stop.phone && (
                 <a
                   href={`tel:${stop.phone}`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-2 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300 hover:bg-amber-100"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-surface px-2.5 py-2 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50 dark:ring-amber-900"
                 >
                   <Phone size={13} aria-hidden="true" />
                   Call
@@ -147,7 +147,7 @@ function PickupStops({
                 {stop.items.map((item, itemIndex) => (
                   <li
                     key={`${item.name}-${itemIndex}`}
-                    className="flex items-center justify-between gap-2 text-xs text-slate-700"
+                    className="flex items-center justify-between gap-2 text-xs text-muted"
                   >
                     <span className="min-w-0 truncate">{item.name}</span>
                     <span className="shrink-0 font-semibold">
@@ -221,24 +221,24 @@ function PoolCard({
   const urgent = mins >= 10;
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <article className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-black tracking-tight text-slate-900">
+            <span className="text-sm font-black tracking-tight text-content">
               {order.order_number}
             </span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-700 ring-1 ring-inset ring-slate-200">
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
               {order.zone_name}
             </span>
             <OrderStatusPill status={order.status} />
             {urgent && (
-              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-700 ring-1 ring-inset ring-red-200">
+              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900">
                 Waiting {age}
               </span>
             )}
           </div>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <span className="inline-flex items-center gap-1">
               <Clock3 size={12} aria-hidden="true" />
               {age}
@@ -251,7 +251,7 @@ function PoolCard({
           </p>
         </div>
 
-        <div className="w-full rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-inset ring-emerald-200 sm:w-auto sm:min-w-36 sm:text-right">
+        <div className="w-full rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-inset ring-emerald-200 sm:w-auto sm:min-w-36 sm:text-right dark:bg-emerald-950/40 dark:ring-emerald-900">
           <div className="flex items-baseline justify-between gap-3 sm:block">
             <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
               You earn
@@ -264,9 +264,9 @@ function PoolCard({
               {payoutText(order.rider_cost)}
             </p>
           </div>
-          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-slate-600 sm:border-0 sm:pt-0">
+          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-muted sm:border-0 sm:pt-0 dark:border-emerald-900">
             Collect COD{" "}
-            <span className="font-black text-slate-900">
+            <span className="font-black text-content">
               {formatBdt(order.total_payable)}
             </span>
           </p>
@@ -274,20 +274,20 @@ function PoolCard({
       </div>
 
       <div className="mt-3">
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">
           Pickup checklist
         </p>
         <PickupStops stops={order.pickup_stops} />
       </div>
 
-      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+      <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
           Drop-off
         </p>
-        <p className="mt-1 text-sm font-semibold text-slate-900">
+        <p className="mt-1 text-sm font-semibold text-content">
           {order.customer_name}
         </p>
-        <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
+        <p className="mt-0.5 line-clamp-2 text-xs text-muted">
           {order.delivery_address}
         </p>
       </div>
@@ -310,26 +310,26 @@ function ActiveOrderCard({
   onChanged: (message: string) => void;
 }) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <article className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-black tracking-tight text-slate-900">
+            <span className="text-sm font-black tracking-tight text-content">
               {order.order_number}
             </span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-700 ring-1 ring-inset ring-slate-200">
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
               {order.zone_name}
             </span>
             <OrderStatusPill status={order.status} />
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-muted">
             {formatNumber(order.distance_km)} km · {ageLabel(order.created_at)}
           </p>
           <p className="mt-1 text-[11px] font-bold text-brand-700">
             Next: {nextActionFor(order)}
           </p>
         </div>
-        <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-right">
+        <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-right dark:border-emerald-900 dark:bg-emerald-950/40">
           <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
             You earn
           </p>
@@ -340,9 +340,9 @@ function ActiveOrderCard({
           >
             {payoutText(order.rider_cost)}
           </p>
-          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] text-slate-600">
+          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] text-muted dark:border-emerald-900">
             COD{" "}
-            <span className="font-bold text-slate-900">
+            <span className="font-bold text-content">
               {formatBdt(order.total_payable)}
             </span>
           </p>
@@ -350,31 +350,31 @@ function ActiveOrderCard({
       </div>
 
       <div className="mt-3">
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">
           Pickup checklist
         </p>
         <PickupStops stops={order.pickup_stops} />
       </div>
 
-      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+      <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
           Customer
         </p>
-        <p className="mt-1 text-sm font-semibold text-slate-900">
+        <p className="mt-1 text-sm font-semibold text-content">
           {order.customer_name}
         </p>
-        <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
+        <p className="mt-0.5 line-clamp-2 text-xs text-muted">
           {order.delivery_address}
         </p>
         {order.delivery_note && (
-          <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-medium text-amber-900">
+          <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-medium text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
             Note: {order.delivery_note}
           </p>
         )}
         <div className="mt-2 flex flex-wrap gap-2">
           <a
             href={`tel:${order.customer_phone}`}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-content hover:bg-surface-2"
           >
             <Phone size={14} aria-hidden="true" />
             Call customer
@@ -383,7 +383,7 @@ function ActiveOrderCard({
             href={mapHref(order.delivery_lat, order.delivery_lng, order.delivery_address)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-content hover:bg-surface-2"
           >
             <Navigation size={14} aria-hidden="true" />
             Open map
@@ -392,7 +392,7 @@ function ActiveOrderCard({
       </div>
 
       {order.status === "ready_for_pickup" && (
-        <div className="mt-3 rounded-2xl border border-brand-200 bg-brand-50 p-3">
+        <div className="mt-3 rounded-2xl border border-brand-200 bg-brand-50 p-3 dark:border-brand-900 dark:bg-brand-950/50">
           <p className="mb-2 text-xs font-semibold text-brand-900">
             Picked up all items? Start the trip so the customer sees you are on
             the way.
@@ -402,7 +402,7 @@ function ActiveOrderCard({
       )}
 
       {order.status === "out_for_delivery" && (
-        <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+        <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
           <p className="mb-2 text-xs font-semibold text-emerald-900">
             Delivered? Confirm and collect the exact cash amount.
           </p>
@@ -417,7 +417,7 @@ function ActiveOrderCard({
       )}
 
       {(order.status === "confirmed" || order.status === "preparing") && (
-        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
           <p className="flex items-center gap-1.5 font-semibold">
             <Clock3 size={13} aria-hidden="true" />
             Admin is still preparing this order.
@@ -611,10 +611,10 @@ export default function RiderDispatch({
           <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
             Rider dispatch
           </p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-content sm:text-3xl">
             {riderName ? `Hi, ${riderName}` : "Your deliveries"}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-muted">
             Claim orders, follow pickup stops, collect COD, deposit cash.
           </p>
         </div>
@@ -622,7 +622,7 @@ export default function RiderDispatch({
           type="button"
           onClick={() => void refresh(false)}
           disabled={refreshing}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-muted shadow-sm hover:bg-surface-2 disabled:opacity-60"
         >
           <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
           {refreshing ? "Refreshing" : "Refresh"}
@@ -630,7 +630,7 @@ export default function RiderDispatch({
       </div>
 
       {initialError && (
-        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900" role="alert">
           {initialError}
         </p>
       )}
@@ -638,7 +638,7 @@ export default function RiderDispatch({
       {claimError && (
         <div
           role="alert"
-          className="mt-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800 shadow-sm"
+          className="mt-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800 shadow-sm dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p className="min-w-0 flex-1 font-medium">{claimError}</p>
@@ -646,7 +646,7 @@ export default function RiderDispatch({
             type="button"
             onClick={() => setClaimError(null)}
             aria-label="Dismiss claim error"
-            className="rounded-lg p-1 text-red-700 transition hover:bg-red-100"
+            className="rounded-lg p-1 text-red-700 transition hover:bg-red-100 dark:bg-red-950/40 dark:text-red-200 dark:hover:bg-red-900/50"
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -654,14 +654,14 @@ export default function RiderDispatch({
       )}
 
       {locationNotice && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 shadow-sm">
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 shadow-sm dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
           <MapPin size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p className="min-w-0 flex-1 font-medium">{locationNotice}</p>
           <button
             type="button"
             onClick={() => setLocationNotice(null)}
             aria-label="Dismiss location notice"
-            className="rounded-lg p-1 text-amber-800 transition hover:bg-amber-100"
+            className="rounded-lg p-1 text-amber-800 transition hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50"
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -672,8 +672,8 @@ export default function RiderDispatch({
         <div
           className={`mt-3 rounded-xl border px-3 py-2 text-sm ${
             toast.tone === "error"
-              ? "border-red-200 bg-red-50 text-red-700"
-              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+              ? "border-red-200 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-900"
           }`}
           role={toast.tone === "error" ? "alert" : "status"}
         >
@@ -685,7 +685,7 @@ export default function RiderDispatch({
         <button
           type="button"
           onClick={() => setTab("pool")}
-          className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-brand-300 bg-brand-50 px-3 py-2.5 text-left text-sm font-semibold text-brand-800 shadow-sm transition hover:bg-brand-100"
+          className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-brand-300 bg-brand-50 px-3 py-2.5 text-left text-sm font-semibold text-brand-800 shadow-sm transition hover:bg-brand-100 dark:bg-brand-950/50 dark:text-brand-300 dark:border-brand-900 dark:hover:bg-brand-900/50"
         >
           <BellRing size={16} className="shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
@@ -699,16 +699,16 @@ export default function RiderDispatch({
       )}
 
       <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Pool</p>
+        <div className="rounded-2xl border border-line bg-surface p-3 shadow-sm">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Pool</p>
           <p className="mt-1 text-2xl font-black tracking-tight text-brand-700">{formatNumber(poolCount)}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Active</p>
-          <p className="mt-1 text-2xl font-black tracking-tight text-slate-900">{formatNumber(activeCount)}</p>
+        <div className="rounded-2xl border border-line bg-surface p-3 shadow-sm">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Active</p>
+          <p className="mt-1 text-2xl font-black tracking-tight text-content">{formatNumber(activeCount)}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Cash in hand</p>
+        <div className="rounded-2xl border border-line bg-surface p-3 shadow-sm">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Cash in hand</p>
           <p className="mt-1 text-2xl font-black tracking-tight text-amber-700">{formatBdt(pendingCash)}</p>
         </div>
       </div>
@@ -727,8 +727,8 @@ export default function RiderDispatch({
               onClick={() => setTab(item.key)}
               className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition ${
                 active
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
+                  ? "border-content bg-content text-canvas"
+                  : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
               }`}
             >
               {item.label}
@@ -737,7 +737,7 @@ export default function RiderDispatch({
         })}
       </div>
 
-      <p className="mt-2 text-[11px] text-slate-500">
+      <p className="mt-2 text-[11px] text-muted">
         Auto-refreshes every 10 seconds{lastUpdated ? ` · Updated ${lastUpdated.toLocaleTimeString()}` : ""}.
       </p>
 
@@ -746,7 +746,7 @@ export default function RiderDispatch({
       </div>
 
       {tab !== "cash" && (
-        <p className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] leading-relaxed text-emerald-900">
+        <p className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] leading-relaxed text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-900">
           <Banknote size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
             <strong>You earn</strong> the payout shown on each order.{" "}
@@ -763,19 +763,19 @@ export default function RiderDispatch({
       {tab === "pool" && (
         <section className="mt-4 space-y-3">
           {!isAvailable ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-              <Bike size={30} className="mx-auto text-slate-400" aria-hidden="true" />
-              <p className="mt-3 text-base font-bold text-slate-900">You are off duty</p>
-              <p className="mt-1 text-sm text-slate-600">
+            <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
+              <Bike size={30} className="mx-auto text-subtle" aria-hidden="true" />
+              <p className="mt-3 text-base font-bold text-content">You are off duty</p>
+              <p className="mt-1 text-sm text-muted">
                 Turn on availability above to see and claim new pool orders.
                 Your active deliveries are unaffected.
               </p>
             </div>
           ) : pool.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-              <Bike size={30} className="mx-auto text-slate-400" aria-hidden="true" />
-              <p className="mt-3 text-base font-bold text-slate-900">No orders in the pool</p>
-              <p className="mt-1 text-sm text-slate-600">
+            <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
+              <Bike size={30} className="mx-auto text-subtle" aria-hidden="true" />
+              <p className="mt-3 text-base font-bold text-content">No orders in the pool</p>
+              <p className="mt-1 text-sm text-muted">
                 New confirmed orders appear here automatically every 10 seconds.
                 Keep this tab open while you are available.
               </p>
@@ -796,10 +796,10 @@ export default function RiderDispatch({
       {tab === "active" && (
         <section ref={activeSectionRef} className="mt-4 scroll-mt-16 space-y-3">
           {mine.active.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-              <Truck size={30} className="mx-auto text-slate-400" aria-hidden="true" />
-              <p className="mt-3 text-base font-bold text-slate-900">No active deliveries</p>
-              <p className="mt-1 text-sm text-slate-600">
+            <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
+              <Truck size={30} className="mx-auto text-subtle" aria-hidden="true" />
+              <p className="mt-3 text-base font-bold text-content">No active deliveries</p>
+              <p className="mt-1 text-sm text-muted">
                 Accept an order from New Pool. When admin marks it ready, confirm
                 pickup here.
               </p>
@@ -818,49 +818,49 @@ export default function RiderDispatch({
 
       {tab === "cash" && (
         <section className="mt-4 space-y-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Delivery earnings</p>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Delivery earnings</p>
                 <p className="mt-1 text-3xl font-black tracking-tight text-emerald-700">{formatBdt(mine.earnings.today)}</p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-muted">
                   Today · {formatNumber(mine.earnings.deliveries_today)} deliver{mine.earnings.deliveries_today === 1 ? "y" : "ies"}
                 </p>
               </div>
-              <div className="shrink-0 rounded-xl bg-emerald-50 px-3 py-2 text-right text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+              <div className="shrink-0 rounded-xl bg-emerald-50 px-3 py-2 text-right text-xs font-bold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900">
                 <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-600">This week</span>
                 {formatBdt(mine.earnings.week)}
               </div>
             </div>
-            <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
-              <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                <dt className="font-semibold text-slate-500">This week</dt>
-                <dd className="mt-0.5 font-black text-slate-900">{formatBdt(mine.earnings.week)}</dd>
-                <dd className="text-[11px] text-slate-500">{formatNumber(mine.earnings.deliveries_week)} deliveries</dd>
+            <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs">
+              <div className="rounded-xl bg-surface-2 px-2.5 py-2">
+                <dt className="font-semibold text-muted">This week</dt>
+                <dd className="mt-0.5 font-black text-content">{formatBdt(mine.earnings.week)}</dd>
+                <dd className="text-[11px] text-muted">{formatNumber(mine.earnings.deliveries_week)} deliveries</dd>
               </div>
-              <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                <dt className="font-semibold text-slate-500">This month</dt>
-                <dd className="mt-0.5 font-black text-slate-900">{formatBdt(mine.earnings.month)}</dd>
-                <dd className="text-[11px] text-slate-500">{formatNumber(mine.earnings.deliveries_month)} deliveries</dd>
+              <div className="rounded-xl bg-surface-2 px-2.5 py-2">
+                <dt className="font-semibold text-muted">This month</dt>
+                <dd className="mt-0.5 font-black text-content">{formatBdt(mine.earnings.month)}</dd>
+                <dd className="text-[11px] text-muted">{formatNumber(mine.earnings.deliveries_month)} deliveries</dd>
               </div>
             </dl>
-            <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            <p className="mt-2 text-[11px] leading-relaxed text-muted">
               Based on the rider pay saved on each delivered order. Cash in hand is separate and must be deposited.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Cash in hand (undeposited)</p>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Cash in hand (undeposited)</p>
                 <p className="mt-1 text-3xl font-black tracking-tight text-amber-700">{formatBdt(pendingCash)}</p>
-                <p className="mt-1 text-xs text-slate-500">{formatNumber(mine.cash.pending_count)} pending deposit(s) · limit {formatBdt(cashLimit)}</p>
+                <p className="mt-1 text-xs text-muted">{formatNumber(mine.cash.pending_count)} pending deposit(s) · limit {formatBdt(cashLimit)}</p>
               </div>
-              <div className={`rounded-xl px-3 py-2 text-xs font-bold ${pendingCash >= cashLimit ? "bg-red-50 text-red-700 ring-1 ring-red-200" : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"}`}>
+              <div className={`rounded-xl px-3 py-2 text-xs font-bold ${pendingCash >= cashLimit ? "bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900" : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900"}`}>
                 {pendingCash >= cashLimit ? "Limit reached" : "Within limit"}
               </div>
             </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2">
               <div className={`h-full rounded-full ${pendingCash >= cashLimit ? "bg-red-500" : "bg-amber-500"}`} style={{ width: `${cashRatio * 100}%` }} />
             </div>
             {pendingCash >= cashLimit && (
@@ -871,24 +871,24 @@ export default function RiderDispatch({
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Delivered today</h2>
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Delivered today</h2>
             {mine.delivered_today.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-600">
+              <p className="mt-3 text-sm text-muted">
                 No deliveries completed today yet. Your payout appears here after
                 your first completed order.
               </p>
             ) : (
-              <ul className="mt-3 divide-y divide-slate-100">
+              <ul className="mt-3 divide-y divide-line">
                 {mine.delivered_today.map((order) => (
                   <li key={order.id} className="flex items-center justify-between gap-3 py-2.5">
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900">{order.order_number}</p>
-                      <p className="truncate text-xs text-slate-500">{order.customer_name} · {order.zone_name}</p>
+                      <p className="text-sm font-bold text-content">{order.order_number}</p>
+                      <p className="truncate text-xs text-muted">{order.customer_name} · {order.zone_name}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-black text-emerald-700">+{formatBdt(order.rider_cost)}</p>
-                      <p className="text-[11px] font-semibold text-slate-500">
+                      <p className="text-[11px] font-semibold text-muted">
                         COD {formatBdt(order.total_payable)}
                       </p>
                     </div>
@@ -898,7 +898,7 @@ export default function RiderDispatch({
             )}
           </div>
 
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
             <p className="flex items-center gap-1.5 font-bold">
               <Banknote size={14} aria-hidden="true" />
               COD rule

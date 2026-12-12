@@ -18,18 +18,18 @@ export default async function RiderHomePage() {
         <div className="flex gap-2">
           <Link
             href="/profile"
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+            className="rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-muted shadow-sm hover:bg-surface-2"
           >
             Profile
           </Link>
           <Link
             href="/rider/earnings"
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+            className="rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-muted shadow-sm hover:bg-surface-2"
           >
             Earnings &amp; cash
           </Link>
         </div>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-muted">
           Orders assigned by admin also appear in <strong>My Active</strong>.
         </p>
       </div>

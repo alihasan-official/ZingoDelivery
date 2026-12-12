@@ -82,20 +82,20 @@ export function DeliveryForm({
           aria-modal="true"
           aria-label="Confirm delivery"
         >
-          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-xl">
+          <div className="w-full max-w-md rounded-3xl bg-surface p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-lg font-black tracking-tight text-slate-900">
+                <p className="text-lg font-black tracking-tight text-content">
                   Confirm delivery
                 </p>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-muted">
                   Only confirm after the customer has the parcel.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-muted"
                 aria-label="Close"
               >
                 <X size={18} />
@@ -110,7 +110,7 @@ export function DeliveryForm({
                 value={total.toFixed(2)}
               />
 
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 dark:border-emerald-900 dark:bg-emerald-950/40">
                 <p className="flex items-center gap-1.5 text-sm font-bold text-emerald-900">
                   <Wallet size={16} aria-hidden="true" />
                   Collect {formatBdt(total)} in cash
@@ -121,11 +121,11 @@ export function DeliveryForm({
                 </p>
               </div>
 
-              <label className="mt-3 flex min-h-11 items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-700">
+              <label className="mt-3 flex min-h-11 items-start gap-2 rounded-xl border border-line bg-surface px-3 py-3 text-sm text-muted">
                 <input
                   type="checkbox"
                   required
-                  className="mt-0.5 h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                  className="mt-0.5 h-5 w-5 rounded border-line text-brand-600 focus:ring-brand-500"
                 />
                 <span>
                   I collected <strong>{formatBdt(total)}</strong> cash from the
@@ -139,7 +139,7 @@ export function DeliveryForm({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-muted hover:bg-surface-2"
                 >
                   Cancel
                 </button>

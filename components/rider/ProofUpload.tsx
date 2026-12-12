@@ -69,13 +69,13 @@ export default function ProofUpload({
   }
 
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
-      <p className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+    <div className="rounded-xl border border-dashed border-line bg-surface-2 p-3">
+      <p className="flex items-center gap-1.5 text-sm font-bold text-content">
         <Camera size={16} aria-hidden="true" className="text-brand-600" />
         Proof of delivery photo
-        <span className="text-[11px] font-semibold text-slate-500">(optional)</span>
+        <span className="text-[11px] font-semibold text-muted">(optional)</span>
       </p>
-      <p className="mt-0.5 text-xs text-slate-600">
+      <p className="mt-0.5 text-xs text-muted">
         Snap the handover so the customer and admin can confirm it. Delivery
         still works without a photo.
       </p>
@@ -103,7 +103,7 @@ export default function ProofUpload({
         type="button"
         disabled={uploading}
         onClick={() => fileRef.current?.click()}
-        className="mt-2.5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-slate-700 disabled:opacity-60"
+        className="mt-2.5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-content px-4 py-2 text-sm font-bold text-canvas shadow-sm transition hover:bg-content/90 disabled:opacity-60"
       >
         {uploading ? (
           <Loader2 size={16} className="animate-spin" aria-hidden="true" />

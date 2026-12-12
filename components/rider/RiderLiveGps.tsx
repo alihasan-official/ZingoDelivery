@@ -26,7 +26,7 @@ const RiderMiniMapInner = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-44 w-full animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
+      <div className="h-44 w-full animate-pulse rounded-xl border border-line bg-surface-2" />
     ),
   },
 );
@@ -619,14 +619,14 @@ export default function RiderLiveGps({
   };
 
   return (
-    <div className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 shadow-sm sm:p-4">
+    <div className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 shadow-sm sm:p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
             className={`inline-flex h-8 w-8 items-center justify-center rounded-full ${
               gpsState === "on"
                 ? "bg-emerald-600 text-white"
-                : "bg-white text-emerald-700 ring-1 ring-inset ring-emerald-300"
+                : "bg-surface text-emerald-700 ring-1 ring-inset ring-emerald-300"
             }`}
           >
             {gpsState === "starting" || pushing ? (
@@ -662,27 +662,27 @@ export default function RiderLiveGps({
           </div>
         </div>
 
-        <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">
+        <span className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">
           {eligibleOrders.length} tracked
         </span>
       </div>
 
       {gpsState === "denied" && (
-        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
           Allow location access for this site in your browser settings so the
           customer can see you live.
         </p>
       )}
 
       {gpsState === "unsupported" && (
-        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
           GPS needs a secure HTTPS page in a browser that supports location.
           Open Zingo over HTTPS and allow location, then reopen this delivery.
         </p>
       )}
 
       {pushError && (
-        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
           {pushError}
         </p>
       )}
@@ -704,19 +704,19 @@ export default function RiderLiveGps({
 
           {route && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white">
+              <span className="inline-flex items-center gap-1 rounded-full bg-content px-2.5 py-1 text-[11px] font-bold text-canvas">
                 <Clock3 size={11} aria-hidden="true" />
                 {route.etaMin} min
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-surface px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:border-emerald-900">
                 <Route size={11} aria-hidden="true" />
                 {formatNumber(route.distanceKm)} km
               </span>
               <span
                 className={`inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ${
                   route.source === "osrm"
-                    ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                    : "bg-amber-50 text-amber-700 ring-amber-200"
+                    ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900"
+                    : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900"
                 }`}
               >
                 {route.source === "osrm" ? "OSRM route" : "Approx route"}
@@ -725,28 +725,28 @@ export default function RiderLiveGps({
           )}
 
           {legRows.length > 0 && (
-            <ol className="mt-2 space-y-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+            <ol className="mt-2 space-y-1.5 rounded-xl border border-line bg-surface px-3 py-2.5">
               {legRows.map((row, index) => (
                 <li
                   key={row.key}
                   className="flex items-center gap-2 text-[11px]"
                 >
                   <span
-                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black text-white ${
+                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black ${
                       index === legRows.length - 1
-                        ? "bg-emerald-600"
-                        : "bg-slate-900"
+                        ? "bg-emerald-600 text-white"
+                        : "bg-content text-canvas"
                     }`}
                   >
                     {index + 1}
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-semibold text-slate-700">
+                  <span className="min-w-0 flex-1 truncate font-semibold text-muted">
                     {row.label}
                   </span>
-                  <span className="shrink-0 font-bold text-slate-900">
+                  <span className="shrink-0 font-bold text-content">
                     {row.leg.etaMin} min
                   </span>
-                  <span className="shrink-0 text-slate-500">
+                  <span className="shrink-0 text-muted">
                     {formatNumber(row.leg.distanceKm)} km
                   </span>
                 </li>
@@ -760,7 +760,7 @@ export default function RiderLiveGps({
         mapTarget.pickup_stops.some(
           (stop) => stop.lat === null || stop.lng === null,
         ) && (
-          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
             Some pickup stops have no map pin, so they are skipped in the
             route. Ask an admin to pin the supplier location.
           </p>
@@ -772,12 +772,12 @@ export default function RiderLiveGps({
             href={directionsHref(mapTarget, orderedStops)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-800"
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-content px-3 py-2 text-xs font-bold text-canvas shadow-sm hover:bg-content/90"
           >
             <Navigation size={14} aria-hidden="true" />
             Turn-by-turn to {mapTarget.order_number}
           </a>
-          <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-emerald-800">
+          <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-surface px-3 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-900">
             <MapPin size={14} aria-hidden="true" />
             {mapTarget.zone_name}
           </span>

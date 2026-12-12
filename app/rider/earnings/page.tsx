@@ -88,17 +88,17 @@ export default async function RiderEarningsPage() {
     <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-16">
       <Link
         href="/rider"
-        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-700"
+        className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-brand-700"
       >
         <ArrowLeft size={13} aria-hidden="true" />
         All deliveries
       </Link>
 
-      <h1 className="mt-2 flex items-center gap-2 text-2xl font-black tracking-tight text-slate-900">
+      <h1 className="mt-2 flex items-center gap-2 text-2xl font-black tracking-tight text-content">
         <Wallet size={22} className="text-brand-600" aria-hidden="true" />
         Earnings &amp; cash
       </h1>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-muted">
         Your payout per delivered order, and the COD cash still with you.
       </p>
 
@@ -107,7 +107,7 @@ export default async function RiderEarningsPage() {
       </div>
 
       {summaryResult.error && (
-        <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="alert">
+        <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900" role="alert">
           Earnings summary is not available yet. It appears once the latest
           database update is applied — your deliveries are unaffected.
         </p>
@@ -117,15 +117,15 @@ export default async function RiderEarningsPage() {
         {periods.map((period) => (
           <div
             key={period.label}
-            className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+            className="rounded-2xl border border-line bg-surface p-3 shadow-sm"
           >
-            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
               {period.label}
             </p>
             <p className="mt-1 text-lg font-black tracking-tight text-emerald-700 sm:text-xl">
               {formatBdt(period.earnings)}
             </p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-muted">
               {formatNumber(period.count)} deliver
               {period.count === 1 ? "y" : "ies"}
             </p>
@@ -134,7 +134,7 @@ export default async function RiderEarningsPage() {
       </div>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/40">
           <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-700">
             <Banknote size={13} aria-hidden="true" />
             Cash still with you
@@ -146,30 +146,30 @@ export default async function RiderEarningsPage() {
             Total deposited so far: {formatBdt(depositedTotal)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             COD cash limit
           </p>
-          <p className="mt-1 text-sm leading-relaxed text-slate-600">
+          <p className="mt-1 text-sm leading-relaxed text-muted">
             Deposit before claiming more orders. After handing cash to admin,
             send a verification request below.
           </p>
         </div>
       </div>
 
-      <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-black text-slate-900">I deposited cash</h2>
+      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+        <h2 className="text-sm font-black text-content">I deposited cash</h2>
         <DepositRequestForm pendingCash={pendingCash} />
 
         {requests.length > 0 && (
-          <ul className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
+          <ul className="mt-4 divide-y divide-line border-t border-line">
             {requests.map((request) => (
               <li key={request.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span>
-                  <span className="font-bold text-slate-900">
+                  <span className="font-bold text-content">
                     {formatBdt(Number(request.amount))}
                   </span>
-                  <span className="block text-[11px] text-slate-500">
+                  <span className="block text-[11px] text-muted">
                     {formatDhakaDateTime(request.created_at)}
                     {request.note ? ` · ${request.note}` : ""}
                   </span>
@@ -177,10 +177,10 @@ export default async function RiderEarningsPage() {
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                     request.status === "approved"
-                      ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+                      ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900"
                       : request.status === "rejected"
-                        ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200"
-                        : "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200"
+                        ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900"
+                        : "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900"
                   }`}
                 >
                   {REQUEST_STATUS[request.status] ?? request.status}
@@ -191,23 +191,23 @@ export default async function RiderEarningsPage() {
         )}
       </section>
 
-      <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+        <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
           Recent deliveries &amp; payouts
         </h2>
         {recent.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">
+          <p className="mt-3 text-sm text-muted">
             No delivered orders yet. Completed payouts will list here.
           </p>
         ) : (
-          <ul className="mt-2 divide-y divide-slate-100">
+          <ul className="mt-2 divide-y divide-line">
             {recent.map((delivery, index) => (
               <li key={`${delivery.order_number}-${index}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span className="min-w-0">
-                  <span className="block truncate font-bold text-slate-900">
+                  <span className="block truncate font-bold text-content">
                     {delivery.order_number}
                   </span>
-                  <span className="block text-[11px] text-slate-500">
+                  <span className="block text-[11px] text-muted">
                     {delivery.delivered_at
                       ? formatDhakaDateTime(delivery.delivered_at)
                       : ""}

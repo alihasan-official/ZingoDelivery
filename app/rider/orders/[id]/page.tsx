@@ -164,7 +164,7 @@ export default async function RiderOrderPage({
     <main className="mx-auto w-full max-w-2xl px-4 py-6 pb-16">
       <Link
         href="/rider"
-        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-700"
+        className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-brand-700"
       >
         <ArrowLeft size={13} aria-hidden="true" />
         All deliveries
@@ -173,21 +173,21 @@ export default async function RiderOrderPage({
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-black tracking-tight text-slate-900">
+            <h1 className="text-2xl font-black tracking-tight text-content">
               {order.order_number}
             </h1>
             <OrderStatusPill status={order.status} />
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-muted">
             Assigned {formatDhakaDateTime(order.created_at)}
             {order.delivered_at && ` · Delivered ${formatDhakaDateTime(order.delivered_at)}`}
           </p>
         </div>
 
-        <div className="shrink-0 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right">
+        <div className="shrink-0 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right dark:border-emerald-900 dark:bg-emerald-950/40">
           <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Cash to collect</p>
           <p className="text-xl font-black text-emerald-900">{formatBdt(total)}</p>
-          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-emerald-800">
+          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900">
             Your payout{" "}
             <span className="font-black">
               {formatBdt(Number(order.rider_cost))}
@@ -203,24 +203,24 @@ export default async function RiderOrderPage({
       )}
 
       {pickupStops.length > 0 && !delivered && !cancelled && (
-        <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Pickup checklist</h2>
+        <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Pickup checklist</h2>
           <div className="mt-3 space-y-2">
             {pickupStops.map((stop, index) => {
               const hub = stop.kind === "hub";
               return (
-                <div key={`${stop.label}-${index}`} className={`rounded-xl border px-3 py-2.5 ${hub ? "border-brand-200 bg-brand-50" : "border-amber-200 bg-amber-50"}`}>
+                <div key={`${stop.label}-${index}`} className={`rounded-xl border px-3 py-2.5 ${hub ? "border-brand-200 bg-brand-50 dark:border-brand-900 dark:bg-brand-950/50" : "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">
+                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
                         {hub ? <Store size={13} className="text-brand-700" aria-hidden="true" /> : <Truck size={13} className="text-amber-700" aria-hidden="true" />}
                         {hub ? "Zingo Central Hub" : "Supplier pickup"}
                       </p>
-                      <p className="mt-1 text-sm font-bold text-slate-900">{stop.label}</p>
-                      {stop.area && <p className="text-xs text-slate-600">{stop.area}</p>}
+                      <p className="mt-1 text-sm font-bold text-content">{stop.label}</p>
+                      {stop.area && <p className="text-xs text-muted">{stop.area}</p>}
                     </div>
                     {!hub && stop.phone && (
-                      <a href={`tel:${stop.phone}`} className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-2 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300">
+                      <a href={`tel:${stop.phone}`} className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-2 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300">
                         <Phone size={13} aria-hidden="true" />Call
                       </a>
                     )}
@@ -228,7 +228,7 @@ export default async function RiderOrderPage({
                   {stop.items.length > 0 && (
                     <ul className="mt-2 space-y-1">
                       {stop.items.map((item, itemIndex) => (
-                        <li key={`${item.name}-${itemIndex}`} className="flex justify-between gap-2 text-xs text-slate-700">
+                        <li key={`${item.name}-${itemIndex}`} className="flex justify-between gap-2 text-xs text-muted">
                           <span className="truncate">{item.name}</span>
                           <span className="font-semibold">× {formatNumber(item.quantity)}</span>
                         </li>
@@ -243,7 +243,7 @@ export default async function RiderOrderPage({
       )}
 
       {canPickup && (
-        <section className="mt-4 rounded-2xl border border-brand-200 bg-brand-50 p-4">
+        <section className="mt-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/50">
           <p className="text-sm font-bold text-brand-900">Collect the packed order from every pickup stop</p>
           <p className="mt-0.5 text-xs text-brand-800">Confirm pickup only after all items are with you. This moves the order to “out for delivery”.</p>
           <div className="mt-3"><PickupForm orderId={order.id} /></div>
@@ -251,8 +251,8 @@ export default async function RiderOrderPage({
       )}
 
       {canDeliver && (
-        <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Complete delivery</h2>
+        <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Complete delivery</h2>
           <div className="mt-3">
             <ProofUpload orderId={order.id} initialProofUrl={proofUrl} />
           </div>
@@ -263,7 +263,7 @@ export default async function RiderOrderPage({
       {(canPickup || canDeliver) && <IssueReportForm orderId={order.id} />}
 
       {delivered && (
-        <section className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+        <section className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
           <p className="flex items-center gap-1.5 text-sm font-bold text-emerald-900"><CheckCircle2 size={16} aria-hidden="true" />Delivered and cash logged</p>
           <p className="mt-0.5 text-xs text-emerald-800">
             {cod
@@ -282,48 +282,48 @@ export default async function RiderOrderPage({
       )}
 
       {cancelled && (
-        <section className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4">
+        <section className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/40">
           <p className="flex items-center gap-1.5 text-sm font-bold text-red-900"><XCircle size={16} aria-hidden="true" />This delivery was cancelled</p>
           <p className="mt-0.5 text-xs text-red-800">Do not collect cash. Return any packed stock to the hub.</p>
         </section>
       )}
 
-      <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Drop-off</h2>
-        <div className="mt-3 space-y-2 text-sm text-slate-700">
-          <p className="flex items-start gap-2"><UserRound size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span className="font-semibold text-slate-900">{order.customer_name}</span></p>
+      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+        <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Drop-off</h2>
+        <div className="mt-3 space-y-2 text-sm text-muted">
+          <p className="flex items-start gap-2"><UserRound size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span className="font-semibold text-content">{order.customer_name}</span></p>
           <p className="flex items-start gap-2"><Phone size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><a href={`tel:${order.customer_phone}`} className="font-semibold text-brand-700 hover:text-brand-800">{order.customer_phone}</a></p>
           <p className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span>{order.delivery_address}</span></p>
           {order.delivery_note && (
-            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900">
+            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
               <Package size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>Note: {order.delivery_note}</span>
             </p>
           )}
-          {zone && <p className="text-xs text-slate-500">{zone.name}</p>}
-          {Number(order.distance_km) > 0 && <p className="text-xs text-slate-500">{formatNumber(Number(order.distance_km))} km from the zone hub ({order.distance_method})</p>}
+          {zone && <p className="text-xs text-muted">{zone.name}</p>}
+          {Number(order.distance_km) > 0 && <p className="text-xs text-muted">{formatNumber(Number(order.distance_km))} km from the zone hub ({order.distance_method})</p>}
         </div>
         <a href={mapsHref} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700">
           <Navigation size={13} aria-hidden="true" />Open in Google Maps
         </a>
       </section>
 
-      <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-slate-500"><Package size={14} aria-hidden="true" />Parcel contents</h2>
-        <ul className="mt-3 divide-y divide-slate-100">
+      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+        <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-muted"><Package size={14} aria-hidden="true" />Parcel contents</h2>
+        <ul className="mt-3 divide-y divide-line">
           {items.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-              <span className="min-w-0 truncate text-slate-800">{item.quantity} × {item.product_name_snapshot}</span>
-              <span className="shrink-0 font-semibold text-slate-900">{formatBdt(Number(item.unit_price) * Number(item.quantity))}</span>
+              <span className="min-w-0 truncate text-content">{item.quantity} × {item.product_name_snapshot}</span>
+              <span className="shrink-0 font-semibold text-content">{formatBdt(Number(item.unit_price) * Number(item.quantity))}</span>
             </li>
           ))}
         </ul>
-        <dl className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 text-sm">
-          <div className="flex items-center justify-between"><dt className="text-slate-600">Subtotal</dt><dd className="font-semibold text-slate-900">{formatBdt(Number(order.subtotal))}</dd></div>
-          <div className="flex items-center justify-between"><dt className="text-slate-600">Delivery fee</dt><dd className="font-semibold text-slate-900">{formatBdt(Number(order.zone_base_fee) + Number(order.distance_surcharge))}</dd></div>
-          <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-            <dt className="flex items-center gap-1 font-bold text-slate-900"><Wallet size={14} aria-hidden="true" />Collect in cash</dt>
-            <dd className="text-lg font-black text-slate-900">{formatBdt(total)}</dd>
+        <dl className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm">
+          <div className="flex items-center justify-between"><dt className="text-muted">Subtotal</dt><dd className="font-semibold text-content">{formatBdt(Number(order.subtotal))}</dd></div>
+          <div className="flex items-center justify-between"><dt className="text-muted">Delivery fee</dt><dd className="font-semibold text-content">{formatBdt(Number(order.zone_base_fee) + Number(order.distance_surcharge))}</dd></div>
+          <div className="flex items-center justify-between border-t border-line pt-2">
+            <dt className="flex items-center gap-1 font-bold text-content"><Wallet size={14} aria-hidden="true" />Collect in cash</dt>
+            <dd className="text-lg font-black text-content">{formatBdt(total)}</dd>
           </div>
         </dl>
       </section>

@@ -12,14 +12,14 @@ export default function IssueReportForm({ orderId }: { orderId: string }) {
   const [state, formAction] = useActionState(reportDeliveryIssue, emptyFormState);
 
   return (
-    <details className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 shadow-sm">
+    <details className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 shadow-sm dark:border-amber-900 dark:bg-amber-950/40">
       <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-2 px-4 py-3.5 text-sm font-bold text-amber-900 [&::-webkit-details-marker]:hidden">
         <Flag size={16} aria-hidden="true" className="shrink-0 text-amber-600" />
         Report a delivery problem
         <ChevronDown size={16} aria-hidden="true" className="ml-auto shrink-0" />
       </summary>
 
-      <form action={formAction} className="border-t border-amber-200 px-4 py-3.5">
+      <form action={formAction} className="border-t border-amber-200 px-4 py-3.5 dark:border-amber-900">
         <input type="hidden" name="order_id" value={orderId} />
         <p className="text-xs leading-relaxed text-amber-800">
           Customer not answering, wrong pin, damaged item, payment trouble —
