@@ -46,6 +46,21 @@
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
     text-rendering: optimizeLegibility;
+    /* Mobile autoscaling: the whole rem-based UI scales down on narrow
+       phones (16px at >=432px viewport, ~83% at 360px) instead of looking
+       zoomed in. text-size-adjust stops Android font-boosting from
+       inflating text back up and fighting the scale. */
+    font-size: clamp(13px, calc(100vw / 27), 16px);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Inputs stay at a fixed 16px so focus never triggers browser zoom,
+     even while the rest of the UI autoscales. */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
   }
 
   body {
