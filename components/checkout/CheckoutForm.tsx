@@ -81,6 +81,7 @@ export default function CheckoutForm({
   const [zoneSearch, setZoneSearch] = useState("");
   const [mapOpen, setMapOpen] = useState(true);
   const zoneTriggerRef = useRef<HTMLButtonElement>(null);
+  const mapPanelRef = useRef<HTMLDivElement>(null);
 
   const zone = zones.find((entry) => entry.id === zoneId) ?? null;
 
@@ -114,6 +115,18 @@ export default function CheckoutForm({
         setLocating(false);
       }
       return !open;
+    });
+  };
+
+  const revealMap = () => {
+    setMapOpen(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        mapPanelRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      });
     });
   };
 
@@ -597,12 +610,15 @@ export default function CheckoutForm({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-content">
-                      {point
-                        ? "Location pinned"
-                        : "Pin delivery location *"}
-                      <span className="ml-1.5 text-[11px] font-medium text-subtle">
-                        *
-                      </span>
+                      {point ? "Location pinned" : "Pin delivery location"}
+                      {!point && (
+                        <span
+                          className="ml-1 text-brand-600 dark:text-brand-400"
+                          aria-hidden="true"
+                        >
+                          *
+                        </span>
+                      )}
                     </span>
                     <span className="block truncate text-[11px] text-subtle">
                       {locating
@@ -620,7 +636,11 @@ export default function CheckoutForm({
                 </button>
 
                 {mapOpen && (
-                  <div id="checkout-map-panel" className="mt-2.5 max-w-full min-w-0">
+                  <div
+                    ref={mapPanelRef}
+                    id="checkout-map-panel"
+                    className="mt-2.5 max-w-full min-w-0 scroll-mt-24"
+                  >
                     <DeliveryMap
                       hub={hub}
                       value={point}
@@ -817,6 +837,17 @@ export default function CheckoutForm({
               </p>
             )}
 
+            {!point && (
+              <button
+                type="button"
+                onClick={revealMap}
+                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/60"
+              >
+                <MapPin size={14} aria-hidden="true" />
+                Pin your delivery location to continue
+              </button>
+            )}
+
             <div className="mt-4">
               <SubmitButton
                 pendingLabel="Placing order…"
@@ -996,9 +1027,14 @@ export default function CheckoutForm({
               {totalFrom !== null ? `${formatBdt(totalFrom)}+` : "Choose a zone"}
             </p>
             {!point ? (
-              <p className="truncate text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                Please pin your delivery location on the map
-              </p>
+              <button
+                type="button"
+                onClick={revealMap}
+                className="flex max-w-full items-center gap-1 text-left text-[10px] font-semibold text-amber-700 underline decoration-amber-500/50 underline-offset-2 dark:text-amber-400"
+              >
+                <MapPin size={10} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">Pin your delivery location</span>
+              </button>
             ) : belowMinimum ? (
               <p className="truncate text-[10px] font-semibold text-amber-700 dark:text-amber-400">
                 Add {formatBdt(shortfall)} to meet the minimum

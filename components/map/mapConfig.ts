@@ -15,7 +15,22 @@ export const CHITTAGONG_BOUNDS = {
 };
 
 /** Nominatim viewbox: left,top,right,bottom (lon,lat,lon,lat). */
-export const CHITTAGONG_SEARCH_VIEWBOX = "91.70,22.45,91.90,22.22";
+export const CHITTAGONG_SEARCH_VIEWBOX = [
+  CHITTAGONG_BOUNDS.west,
+  CHITTAGONG_BOUNDS.north,
+  CHITTAGONG_BOUNDS.east,
+  CHITTAGONG_BOUNDS.south,
+].join(",");
+
+/** True when a point is inside the delivery city shown on the map. */
+export function isWithinChittagong(point: MapPoint): boolean {
+  return (
+    point.lat >= CHITTAGONG_BOUNDS.south &&
+    point.lat <= CHITTAGONG_BOUNDS.north &&
+    point.lng >= CHITTAGONG_BOUNDS.west &&
+    point.lng <= CHITTAGONG_BOUNDS.east
+  );
+}
 
 export const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';

@@ -18,6 +18,7 @@ import {
   createCustomerPinIcon,
   createHubPinIcon,
   createMap,
+  isWithinChittagong,
   type MapPoint,
 } from "@/components/map/mapConfig";
 
@@ -96,7 +97,7 @@ export default function ChittagongMapPicker({
   const valueRef = useRef(value);
   const hubRef = useRef(hub);
   const searchAbortRef = useRef<AbortController | null>(null);
-  const resizeObserverRef = useRef<ResizeObserver | null>(null);
+  const isMountedRef = useRef(true);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<NominatimResult[]>([]);
@@ -114,7 +115,21 @@ export default function ChittagongMapPicker({
     hubRef.current = hub;
   }, [onChange, onAddressSelect, onLocatingChange, value, hub]);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+
+    return () => {
+      isMountedRef.current = false;
+      searchAbortRef.current?.abort();
+      onLocatingRef.current?.(false);
+    };
+  }, []);
+
   const setLocatingState = useCallback((next: boolean) => {
+    if (!isMountedRef.current) {
+      return;
+    }
+
     setLocating(next);
     onLocatingRef.current?.(next);
   }, []);
@@ -169,8 +184,9 @@ export default function ChittagongMapPicker({
     };
   }, [commitPoint]);
 
-  // Re-measure Leaflet when the map panel opens or its container resizes,
-  // so tiles and controls fit the available width instead of being cropped.
+  // Re-measure Leaflet whenever the panel opens or its container changes size.
+  // The observer must stay attached while the map is visible; otherwise tiles
+  // are cropped after rotation, browser-chrome changes, or a late layout pass.
   useEffect(() => {
     const map = mapRef.current;
     const container = containerRef.current;
@@ -178,24 +194,53 @@ export default function ChittagongMapPicker({
       return;
     }
 
+    let frame = 0;
+
     const update = () => {
-      map.invalidateSize();
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
+
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (mapRef.current !== map) {
+          return;
+        }
+
+        map.invalidateSize({ pan: false });
+
+        const pinned = valueRef.current;
+        if (pinned) {
+          const bounds = L.latLngBounds(
+            [hubRef.current, pinned].map(
+              (point) => [point.lat, point.lng] as [number, number],
+            ),
+          );
+
+          if (!map.getBounds().pad(-0.12).contains(bounds)) {
+            map.fitBounds(bounds, {
+              padding: [30, 30],
+              maxZoom: 15,
+              animate: false,
+            });
+          }
+        }
+      });
     };
 
-    // Resize immediately when the panel becomes visible.
-    if (mapOpen) {
-      const timer = window.setTimeout(update, 50);
-      return () => window.clearTimeout(timer);
-    }
-
-    // Observe container size changes for responsive width/height adjustments.
+    update();
+    const settleTimer = window.setTimeout(update, 180);
     const observer = new ResizeObserver(update);
     observer.observe(container);
-    resizeObserverRef.current = observer;
+    window.addEventListener("orientationchange", update);
 
     return () => {
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
+      window.clearTimeout(settleTimer);
       observer.disconnect();
-      resizeObserverRef.current = null;
+      window.removeEventListener("orientationchange", update);
     };
   }, [mapOpen]);
 
@@ -302,7 +347,9 @@ export default function ChittagongMapPicker({
       setResults([]);
       setResultsOpen(false);
     } finally {
-      setSearching(false);
+      if (searchAbortRef.current === controller) {
+        setSearching(false);
+      }
     }
   }
 
@@ -313,21 +360,35 @@ export default function ChittagongMapPicker({
       return;
     }
 
+    if (!isWithinChittagong(point)) {
+      setSearchError("That place is outside the Chittagong delivery area.");
+      setResults([]);
+      setResultsOpen(false);
+      return;
+    }
+
     commitPoint(point, true);
     setQuery(result.display_name);
     setResults([]);
     setResultsOpen(false);
     setSearchError(null);
+    setGeoError(null);
     onAddressRef.current?.(result.display_name.slice(0, 480));
   }
 
   function chooseArea(point: MapPoint) {
     commitPoint(point, true);
     setGeoError(null);
+    setSearchError(null);
+    setResults([]);
+    setResultsOpen(false);
   }
 
   function useCurrentLocation() {
     setGeoError(null);
+    setSearchError(null);
+    setResults([]);
+    setResultsOpen(false);
 
     if (!navigator.geolocation) {
       setGeoError("This browser cannot read your location. Pin the map instead.");
@@ -337,22 +398,57 @@ export default function ChittagongMapPicker({
     setLocatingState(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        commitPoint(
-          {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          },
-          true,
-        );
-        setLocatingState(false);
-      },
-      () => {
+        if (!isMountedRef.current) {
+          return;
+        }
+
+        const next = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+
+        if (!isWithinChittagong(next)) {
+          setGeoError(
+            "Your GPS point is outside the Chittagong delivery area. Pin your location on the map instead.",
+          );
+          setLocatingState(false);
+          return;
+        }
+
+        commitPoint(next, true);
+
+        const accuracy = Math.round(position.coords.accuracy);
         setGeoError(
-          "Location permission was denied. Pin your address on the map instead.",
+          accuracy > 120
+            ? `GPS accuracy is about ${accuracy} m. Drag the pin to your exact gate.`
+            : null,
         );
         setLocatingState(false);
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      (error) => {
+        if (!isMountedRef.current) {
+          return;
+        }
+
+        if (error.code === error.PERMISSION_DENIED) {
+          setGeoError(
+            "Location permission was denied. Allow it in your browser settings or pin the map instead.",
+          );
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          setGeoError(
+            "GPS is unavailable right now. Move near a window and retry, or pin the map instead.",
+          );
+        } else if (error.code === error.TIMEOUT) {
+          setGeoError(
+            "GPS took too long to respond. Move near a window and retry, or pin the map instead.",
+          );
+        } else {
+          setGeoError("Could not read your location. Pin the map instead.");
+        }
+
+        setLocatingState(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   }
 
@@ -363,15 +459,9 @@ export default function ChittagongMapPicker({
 
   return (
     <div className="relative">
-      <div className="card-flat overflow-hidden overflow-x-hidden max-w-full min-w-0">
+      <div className="card-flat max-w-full min-w-0">
         <div className="relative rounded-t-2xl border-b border-line p-2">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void runSearch();
-            }}
-            className="flex w-full min-w-0 items-center gap-2"
-          >
+          <div className="flex w-full min-w-0 items-center gap-2">
             <div className="relative min-w-0 flex-1">
               <Search
                 size={15}
@@ -381,9 +471,22 @@ export default function ChittagongMapPicker({
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault();
+                    void runSearch();
+                  }
+                }}
                 placeholder="Search area, road or landmark in Chittagong"
                 className="min-w-0 flex-1 field-compact pl-9 pr-8"
                 aria-label="Search for a location in Chittagong"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="search"
               />
               {query.length > 0 && (
                 <button
@@ -402,7 +505,8 @@ export default function ChittagongMapPicker({
               )}
             </div>
             <button
-              type="submit"
+              type="button"
+              onClick={() => void runSearch()}
               disabled={searching}
               className="btn btn-sm btn-dark shrink-0 px-3"
             >
@@ -413,7 +517,7 @@ export default function ChittagongMapPicker({
               )}
               Search
             </button>
-          </form>
+          </div>
 
           {resultsOpen && results.length > 0 && (
             <div className="absolute inset-x-2 top-full z-[1200] mt-1 overflow-hidden rounded-2xl border border-line bg-surface shadow-lift">
@@ -469,20 +573,20 @@ export default function ChittagongMapPicker({
             onClick={useCurrentLocation}
             disabled={locating}
             aria-label="Use My GPS"
-            className="absolute right-3 top-3 z-[550] min-h-[44px] items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-1.5 text-xs font-bold text-brand-700 shadow-lg backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
+            className="absolute right-3 top-3 z-[550] inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-brand-200 bg-brand-50/95 px-3 py-1.5 text-xs font-bold text-brand-700 shadow-lg backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
           >
-            <LocateFixed size={14} aria-hidden="true" />
+            {locating ? (
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <LocateFixed size={14} aria-hidden="true" />
+            )}
             <span>{locating ? "Locating…" : "Use My GPS"}</span>
           </button>
 
           <div
             ref={containerRef}
-            className="w-full max-w-full min-w-0 h-[220px] rounded-xl overflow-hidden relative z-0 bg-surface-2 sm:h-[240px]"
+            className="zingo-map-canvas relative z-0 w-full max-w-full min-w-0 overflow-hidden rounded-xl bg-surface-2"
           />
-
-          <div className="glass pointer-events-none absolute left-2 top-2 z-[500] rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted shadow-sm">
-            Chittagong City
-          </div>
 
           <div className="absolute right-3 top-16 z-[500] flex items-center gap-1.5">
             {value && (
@@ -496,20 +600,19 @@ export default function ChittagongMapPicker({
               </button>
             )}
           </div>
-
-          <div className="glass pointer-events-none absolute inset-x-2 bottom-2 z-[500] truncate rounded-xl px-3 py-1.5 text-[10px] font-medium text-muted shadow-sm">
-            Tap map or drag pin to set delivery point.
-          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-line px-3 py-1.5">
           <p className="text-[11px] text-subtle">
             {value
-              ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`
-              : "No pin yet — search an area or tap the map."}
+              ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)} — drag the pin to adjust.`
+              : "No pin yet — search an area, use GPS, or tap the map."}
           </p>
           {geoError && (
-            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+            <p
+              role="status"
+              className="text-[11px] font-medium text-amber-700 dark:text-amber-400"
+            >
               {geoError}
             </p>
           )}
