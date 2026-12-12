@@ -19,10 +19,6 @@ import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
 import { placeOrder } from "@/app/checkout/actions";
-import {
-  LOCATION_CHANGED_EVENT,
-  readSavedLocation,
-} from "@/components/location/locationStore";
 import type { MapPoint } from "@/components/map/mapConfig";
 import DeliveryMap from "@/components/maps/DeliveryMap";
 import SubmitButton from "@/components/admin/SubmitButton";
@@ -147,6 +143,19 @@ export default function CheckoutForm({
           (straightKm ?? 0) * Number(zone.per_km_rate);
 
   const totalFrom = deliveryFrom === null ? null : subtotal + deliveryFrom;
+  const belowMinimum =
+    zone !== null && subtotal < Number(zone.min_order_amount);
+  const shortfall = belowMinimum
+    ? Number(zone.min_order_amount) - subtotal
+    : 0;
+
+  const minOrderAmount = zone ? Number(zone.min_order_amount) : 0;
+  const minOrderProgress = belowMinimum
+    ? Math.min(
+        100,
+        Math.round((subtotal / Math.max(1, minOrderAmount)) * 100),
+      )
+    : 100;
   const freeDeliveryRemaining =
     zone && zone.free_delivery_min !== null && !freeDelivery
       ? Math.max(0, Number(zone.free_delivery_min) - subtotal)
@@ -179,55 +188,6 @@ export default function CheckoutForm({
       viewport.removeEventListener("scroll", update);
     };
   }, []);
-
-  // Prefill the pin from the location saved on site entry (and whenever
-  // the user saves a new location while sitting on this page).
-  useEffect(() => {
-    const syncPin = () => {
-      const saved = readSavedLocation();
-      if (saved) {
-        setPoint({ lat: saved.lat, lng: saved.lng });
-      }
-    };
-
-    syncPin();
-    window.addEventListener(LOCATION_CHANGED_EVENT, syncPin);
-    return () => window.removeEventListener(LOCATION_CHANGED_EVENT, syncPin);
-  }, []);
-
-  // Auto-select the nearest open zone hub whenever the pin moves to new
-  // coordinates. A manual zone change sticks until the pin moves again.
-  const autoZoneKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!point || zones.length === 0) {
-      return;
-    }
-
-    const key = `${point.lat.toFixed(5)},${point.lng.toFixed(5)}`;
-    if (autoZoneKeyRef.current === key) {
-      return;
-    }
-    autoZoneKeyRef.current = key;
-
-    let nearest: ZoneRow | null = null;
-    let nearestKm = Infinity;
-    for (const entry of zones) {
-      const distance = haversineKm(
-        point.lat,
-        point.lng,
-        Number(entry.hub_lat),
-        Number(entry.hub_lng),
-      );
-      if (distance < nearestKm) {
-        nearestKm = distance;
-        nearest = entry;
-      }
-    }
-
-    if (nearest && nearest.id !== zoneId) {
-      setZoneId(nearest.id);
-    }
-  }, [point, zones, zoneId]);
 
   useEffect(() => {
     if (state.error) {
@@ -421,6 +381,15 @@ export default function CheckoutForm({
                   </dd>
                 </div>
               </dl>
+              {belowMinimum && zone && (
+                <p className="mt-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                  Add {formatBdt(shortfall)} more to meet this zone&apos;s{" "}
+                  {formatBdt(Number(zone.min_order_amount))} minimum.{" "}
+                  <Link href="/cart" className="underline">
+                    Edit cart
+                  </Link>
+                </p>
+              )}
               {freeDeliveryRemaining > 0 && (
                 <p className="mt-1.5 text-[11px] text-muted">
                   Add {formatBdt(freeDeliveryRemaining)} more for free
@@ -534,6 +503,14 @@ export default function CheckoutForm({
                         {formatBdt(Number(zone.per_km_rate))}
                       </dd>
                     </div>
+                    <div>
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-subtle">
+                        Min order
+                      </dt>
+                      <dd className="font-semibold text-content">
+                        {formatBdt(Number(zone.min_order_amount))}
+                      </dd>
+                    </div>
                     {zone.free_delivery_min !== null && (
                       <div>
                         <dt className="text-[10px] font-bold uppercase tracking-wider text-subtle">
@@ -545,6 +522,15 @@ export default function CheckoutForm({
                       </div>
                     )}
                   </dl>
+                  {belowMinimum && (
+                    <p className="mt-2 font-semibold text-amber-700 dark:text-amber-400 lg:hidden">
+                      Add {formatBdt(shortfall)} more to meet the{" "}
+                      {formatBdt(Number(zone.min_order_amount))} minimum.{" "}
+                      <Link href="/cart" className="underline">
+                        Edit cart
+                      </Link>
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -586,8 +572,8 @@ export default function CheckoutForm({
                       {point
                         ? "Location pinned"
                         : "Pin location on map"}
-                      <span className="ml-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                        required
+                      <span className="ml-1.5 text-[11px] font-medium text-subtle">
+                        optional
                       </span>
                     </span>
                     <span className="block truncate text-[11px] text-subtle">
@@ -604,13 +590,6 @@ export default function CheckoutForm({
                     aria-hidden="true"
                   />
                 </button>
-
-                {!point && (
-                  <p className="mt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                    A pinned location is required — we deliver around
-                    Chittagong and price by driving distance.
-                  </p>
-                )}
 
                 {mapOpen && (
                   <div id="checkout-map-panel" className="mt-2.5">
@@ -721,19 +700,51 @@ export default function CheckoutForm({
               ))}
             </ul>
 
-            {zone && zone.free_delivery_min !== null && (
-              <div className="mt-4 rounded-2xl border border-line bg-surface-2/60 px-3 py-2.5">
-                {freeDelivery ? (
+            {zone && (
+              <div className="mt-4 space-y-2 rounded-2xl border border-line bg-surface-2/60 px-3 py-2.5">
+                {belowMinimum ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      <span className="text-amber-700 dark:text-amber-400">
+                        Minimum order
+                      </span>
+                      <span className="text-muted">
+                        {formatBdt(subtotal)} / {formatBdt(minOrderAmount)}
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 overflow-hidden rounded-full bg-surface"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={minOrderAmount}
+                      aria-valuenow={Math.round(subtotal)}
+                      aria-label="Progress toward minimum order"
+                    >
+                      <div
+                        className="h-full rounded-full bg-amber-400 transition-all"
+                        style={{ width: `${minOrderProgress}%` }}
+                      />
+                    </div>
+                  </>
+                ) : (
                   <p className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 dark:text-brand-300">
                     <CheckCircle2 size={12} aria-hidden="true" />
-                    Free delivery unlocked
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-muted">
-                    Add {formatBdt(freeDeliveryRemaining)} more for free
-                    delivery.
+                    Minimum order met
                   </p>
                 )}
+
+                {zone.free_delivery_min !== null &&
+                  (freeDelivery ? (
+                    <p className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 dark:text-brand-300">
+                      <CheckCircle2 size={12} aria-hidden="true" />
+                      Free delivery unlocked
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-muted">
+                      Add {formatBdt(freeDeliveryRemaining)} more for free
+                      delivery.
+                    </p>
+                  ))}
               </div>
             )}
 
@@ -767,16 +778,20 @@ export default function CheckoutForm({
               accepted.
             </p>
 
-            {!point && (
-              <p className="mt-3 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                Pin your location on the map to place this order.
+            {belowMinimum && (
+              <p className="alert alert-warning mt-3 text-xs font-semibold">
+                Add {formatBdt(shortfall)} more to meet this zone&apos;s{" "}
+                {formatBdt(Number(zone.min_order_amount))} minimum.{" "}
+                <Link href="/cart" className="underline">
+                  Edit cart
+                </Link>
               </p>
             )}
 
             <div className="mt-4">
               <SubmitButton
                 pendingLabel="Placing order…"
-                disabled={locating || !point}
+                disabled={belowMinimum || locating}
                 className="min-h-12 w-full !rounded-2xl text-base font-black"
               >
                 <ShieldCheck size={17} aria-hidden="true" />
@@ -918,7 +933,8 @@ export default function CheckoutForm({
                             </span>
                             <span className="mt-0.5 block text-[11px] text-subtle">
                               Base {formatBdt(Number(entry.base_fee))} +{" "}
-                              {formatBdt(Number(entry.per_km_rate))}/km
+                              {formatBdt(Number(entry.per_km_rate))}/km · Min{" "}
+                              {formatBdt(Number(entry.min_order_amount))}
                               {entry.free_delivery_min !== null &&
                                 ` · Free over ${formatBdt(Number(entry.free_delivery_min))}`}
                             </span>
@@ -950,9 +966,9 @@ export default function CheckoutForm({
             <p className="truncate text-lg font-black leading-tight text-content">
               {totalFrom !== null ? `${formatBdt(totalFrom)}+` : "Choose a zone"}
             </p>
-            {!point ? (
+            {belowMinimum ? (
               <p className="truncate text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                Pin your location to continue
+                Add {formatBdt(shortfall)} to meet the minimum
               </p>
             ) : state.error ? (
               <p className="truncate text-[10px] font-semibold text-red-600 dark:text-red-400">
@@ -962,7 +978,7 @@ export default function CheckoutForm({
           </div>
           <SubmitButton
             pendingLabel="Placing…"
-            disabled={locating || !point}
+            disabled={belowMinimum || locating}
             className="min-h-11 shrink-0 !rounded-2xl px-5 text-sm font-black"
           >
             <ShieldCheck size={16} aria-hidden="true" />

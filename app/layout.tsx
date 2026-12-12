@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 
-import LocationGate from "@/components/location/LocationGate";
 import Navbar from "@/components/Navbar";
 import { CartProvider } from "@/context/CartContext";
 
@@ -45,7 +44,6 @@ export default function RootLayout({
         </a>
         <CartProvider>
           <Navbar />
-          <LocationGate />
           <div id="main-content">{children}</div>
         </CartProvider>
       </body>

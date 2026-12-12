@@ -8,7 +8,7 @@ import {
 
 import SearchBar from "@/components/storefront/SearchBar";
 import type { CatalogQuery } from "@/lib/utils/catalog";
-import { formatNumber } from "@/lib/utils/format";
+import { formatBdt, formatNumber } from "@/lib/utils/format";
 
 type OpenZone = {
   name: string;
@@ -23,6 +23,10 @@ export default function HomeHero({
   query: CatalogQuery;
   openZones: OpenZone[];
 }) {
+  const deliveryFloor = openZones.length
+    ? Math.min(...openZones.map((zone) => Number(zone.min_order_amount)))
+    : null;
+
   return (
     <section className="relative overflow-hidden border-b border-line/70">
       <div
@@ -173,6 +177,16 @@ export default function HomeHero({
                   </div>
                 </div>
 
+                {deliveryFloor !== null && (
+                  <div className="mt-5 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/15">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/65">
+                      Orders from
+                    </p>
+                    <p className="text-lg font-black">
+                      {formatBdt(deliveryFloor)}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>

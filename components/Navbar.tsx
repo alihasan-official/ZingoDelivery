@@ -13,7 +13,6 @@ import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types/database";
 
 import CartBadge from "./CartBadge";
-import LocationPill from "./location/LocationPill";
 import LogoutButton from "./LogoutButton";
 import ThemeToggle from "./ThemeToggle";
 
@@ -108,7 +107,6 @@ export default async function Navbar() {
             <ReceiptText size={16} aria-hidden="true" />
           </Link>
 
-          <LocationPill />
           <CartBadge />
           <ThemeToggle />
 
