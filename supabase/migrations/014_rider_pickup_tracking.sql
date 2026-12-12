@@ -495,7 +495,7 @@ BEGIN
     'today', jsonb_build_object(
       'count', COALESCE(SUM(CASE WHEN d.delivered_at >= v_today_start THEN 1 ELSE 0 END), 0),
       'earnings', COALESCE(SUM(CASE WHEN d.delivered_at >= v_today_start THEN d.rider_cost ELSE 0 END), 0)
-    ),,
+    ),
     'yesterday', jsonb_build_object(
       'count', COALESCE(SUM(CASE WHEN d.delivered_at >= v_today_start - interval '1 day' AND d.delivered_at < v_today_start THEN 1 ELSE 0 END), 0),
       'earnings', COALESCE(SUM(CASE WHEN d.delivered_at >= v_today_start - interval '1 day' AND d.delivered_at < v_today_start THEN d.rider_cost ELSE 0 END), 0)
