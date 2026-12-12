@@ -1,5 +1,7 @@
-import { Leaf, MapPin, ShieldCheck, Wallet } from "lucide-react";
+import { MapPin, ShieldCheck, Wallet } from "lucide-react";
 import Link from "next/link";
+
+import BrandLogo, { BrandPill } from "@/components/brand/BrandLogo";
 
 const linkClass =
   "inline-block py-1 text-muted transition hover:text-brand-700 dark:hover:text-brand-300";
@@ -9,16 +11,10 @@ export default function SiteFooter() {
     <footer className="mt-14 border-t border-line bg-surface">
       <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="max-w-xs">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="icon-tile h-10 w-10 rounded-2xl">
-              <Leaf size={19} aria-hidden="true" />
-            </span>
-            <span className="font-display text-lg font-extrabold tracking-tight text-content">
-              Zingo
-              <span className="text-brand-600 dark:text-brand-400">
-                Delivery
-              </span>
-            </span>
+          <Link href="/" className="inline-flex" aria-label="ZingoDelivery home">
+            <BrandPill>
+              <BrandLogo imgClassName="h-10" />
+            </BrandPill>
           </Link>
           <p className="mt-3 text-sm leading-relaxed text-muted">
             Fresh groceries and everyday essentials from Chittagong shops —

@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+
+import BrandLogo, { BrandPill } from "@/components/brand/BrandLogo";
 import { useEffect, useState, type ReactNode } from "react";
 
 const NAV_ITEMS = [
@@ -94,8 +96,13 @@ export default function AdminShell({
     <div className="mx-auto flex w-full max-w-7xl gap-6 px-4 py-6">
       <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-60 shrink-0 flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm md:flex">
         <div className="px-2 pb-3">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
-            Zingo Admin
+          <Link href="/admin" className="inline-flex" aria-label="Zingo admin home">
+            <BrandPill>
+              <BrandLogo imgClassName="h-9" />
+            </BrandPill>
+          </Link>
+          <p className="mt-2 text-[10px] font-black uppercase tracking-[0.18em] text-brand-600">
+            Admin panel
           </p>
           <p className="mt-1 truncate text-xs text-slate-500">{adminName}</p>
         </div>
@@ -123,9 +130,11 @@ export default function AdminShell({
             <Menu size={18} aria-hidden="true" />
             Menu
           </button>
-          <span className="truncate text-xs font-bold uppercase tracking-wide text-slate-500">
-            Zingo Admin
-          </span>
+          <Link href="/admin" className="inline-flex shrink-0" aria-label="Zingo admin home">
+            <BrandPill className="px-2.5 py-1">
+              <BrandLogo imgClassName="h-7 min-[400px]:h-8" />
+            </BrandPill>
+          </Link>
         </div>
 
         {children}
@@ -147,10 +156,10 @@ export default function AdminShell({
           <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white p-4 shadow-xl">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
-                  Zingo Admin
-                </p>
-                <p className="truncate text-sm font-semibold text-slate-900">
+                <BrandPill className="px-2.5 py-1">
+                  <BrandLogo imgClassName="h-8" />
+                </BrandPill>
+                <p className="mt-2 truncate text-sm font-semibold text-slate-900">
                   {adminName}
                 </p>
               </div>

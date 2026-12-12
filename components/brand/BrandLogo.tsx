@@ -1,0 +1,76 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+
+const LOGO_SRC = "/images/zingo-logo.png";
+const ICON_SRC = "/images/zingo-icon.png";
+
+/**
+ * Zingo brand lockup. The logo artwork contains white elements, so callers
+ * must place it on the deep forest-green (#0B3B24) container this component
+ * renders. Falls back to the app icon + bold "Zingo" text if the logo image
+ * ever fails to load, and to plain text if that fails too.
+ */
+export default function BrandLogo({
+  imgClassName = "h-9 sm:h-[42px]",
+}: {
+  imgClassName?: string;
+}) {
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
+
+  if (stage === 2) {
+    return (
+      <span className="font-display text-lg font-extrabold tracking-tight text-white">
+        Zingo
+      </span>
+    );
+  }
+
+  if (stage === 1) {
+    return (
+      <span className="inline-flex items-center gap-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={ICON_SRC}
+          alt=""
+          width={36}
+          height={36}
+          onError={() => setStage(2)}
+          className="h-9 w-9 shrink-0 rounded-[10px] object-contain"
+        />
+        <span className="font-display text-lg font-extrabold tracking-tight text-white">
+          Zingo
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={LOGO_SRC}
+      alt="ZingoDelivery"
+      width={1620}
+      height={640}
+      onError={() => setStage(1)}
+      className={`${imgClassName} w-auto shrink-0 object-contain`}
+    />
+  );
+}
+
+/** Deep forest-green rounded container the white logo artwork pops against. */
+export function BrandPill({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-2xl bg-[#0B3B24] px-3 py-1.5 shadow-sm ${className}`}
+    >
+      {children}
+    </span>
+  );
+}

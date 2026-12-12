@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { claimOrder, loadRiderDispatch } from "@/app/rider/actions";
+import BrandLogo, { BrandPill } from "@/components/brand/BrandLogo";
 import AvailabilityToggle from "@/components/rider/AvailabilityToggle";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
@@ -608,10 +609,10 @@ export default function RiderDispatch({
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
-            Rider dispatch
-          </p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+          <BrandPill>
+            <BrandLogo imgClassName="h-8" />
+          </BrandPill>
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
             {riderName ? `Hi, ${riderName}` : "Your deliveries"}
           </h1>
           <p className="mt-1 text-sm text-slate-500">

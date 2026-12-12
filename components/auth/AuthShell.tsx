@@ -1,5 +1,7 @@
-import { Bike, ShieldCheck, Sprout, Wallet } from "lucide-react";
+import { Bike, ShieldCheck, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
+
+import BrandLogo, { BrandPill } from "@/components/brand/BrandLogo";
 
 export default function AuthShell({
   title,
@@ -36,7 +38,6 @@ export default function AuthShell({
 
             <div className="relative">
               <span className="badge bg-white/15 text-white ring-1 ring-inset ring-white/25">
-                <Sprout size={13} aria-hidden="true" />
                 Fresh groceries · Chittagong
               </span>
 
@@ -71,16 +72,13 @@ export default function AuthShell({
                 </li>
               </ul>
 
-              <div className="mt-10 flex items-center gap-3 border-t border-white/15 pt-6">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15">
-                  <Sprout size={20} aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-sm font-black">ZingoDelivery</p>
-                  <p className="text-[11px] font-medium text-white/70">
-                    Everyday essentials, delivered with care
-                  </p>
-                </div>
+              <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-white/15 pt-6">
+                <BrandPill>
+                  <BrandLogo imgClassName="h-10" />
+                </BrandPill>
+                <p className="text-[11px] font-medium text-white/70">
+                  Everyday essentials, delivered with care
+                </p>
               </div>
             </div>
           </div>
@@ -88,15 +86,9 @@ export default function AuthShell({
 
         <section className="mx-auto w-full max-w-md">
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <span className="icon-tile h-10 w-10 rounded-2xl">
-              <Sprout size={19} aria-hidden="true" />
-            </span>
-            <span className="font-display text-lg font-extrabold tracking-tight text-content">
-              Zingo
-              <span className="text-brand-600 dark:text-brand-400">
-                Delivery
-              </span>
-            </span>
+            <BrandPill>
+              <BrandLogo imgClassName="h-9" />
+            </BrandPill>
           </div>
 
           <h1 className="title-1 text-content">{title}</h1>

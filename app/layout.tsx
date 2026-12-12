@@ -5,16 +5,52 @@ import { CartProvider } from "@/context/CartContext";
 
 import "./globals.css";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+
 export const metadata: Metadata = {
+  ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
   title: "ZingoDelivery",
   description:
     "Fresh groceries and everyday essentials, delivered across Chittagong with cash on delivery.",
   applicationName: "ZingoDelivery",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/images/zingo-icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/images/zingo-icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/images/zingo-icon.png", sizes: "1024x1024", type: "image/png" },
+    ],
+    shortcut: "/images/zingo-icon-192.png",
+    apple: [
+      { url: "/images/zingo-icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+  },
   appleWebApp: {
     capable: true,
     title: "ZingoDelivery",
     statusBarStyle: "default",
+  },
+  openGraph: {
+    title: "ZingoDelivery",
+    description:
+      "Fresh groceries and everyday essentials, delivered across Chittagong with cash on delivery.",
+    siteName: "ZingoDelivery",
+    type: "website",
+    images: [
+      {
+        url: "/images/zingo-icon.png",
+        width: 1024,
+        height: 1024,
+        alt: "ZingoDelivery",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "ZingoDelivery",
+    description:
+      "Fresh groceries and everyday essentials, delivered across Chittagong with cash on delivery.",
+    images: ["/images/zingo-icon.png"],
   },
 };
 

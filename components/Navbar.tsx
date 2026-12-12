@@ -3,7 +3,6 @@ import {
   Bike,
   LayoutDashboard,
   ReceiptText,
-  Sprout,
   Store,
   UserRound,
   type LucideIcon,
@@ -12,6 +11,8 @@ import Link from "next/link";
 
 import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types/database";
+
+import BrandLogo, { BrandPill } from "@/components/brand/BrandLogo";
 
 import CartBadge from "./CartBadge";
 import LogoutButton from "./LogoutButton";
@@ -78,20 +79,9 @@ export default async function Navbar() {
           className="group flex shrink-0 items-center gap-2 sm:gap-2.5"
           aria-label="ZingoDelivery home"
         >
-          <span className="icon-tile h-9 w-9 rounded-2xl transition duration-300 group-hover:scale-105 sm:h-10 sm:w-10">
-            <Sprout size={18} aria-hidden="true" />
-          </span>
-          <span className="hidden flex-col leading-none min-[380px]:flex">
-            <span className="font-display text-base font-extrabold tracking-tight text-content sm:text-lg">
-              Zingo
-              <span className="text-brand-600 dark:text-brand-400">
-                Delivery
-              </span>
-            </span>
-            <span className="mt-1 hidden text-[9px] font-bold uppercase tracking-[0.24em] text-subtle sm:block">
-              Fresh groceries
-            </span>
-          </span>
+          <BrandPill className="transition duration-300 group-hover:scale-[1.03]">
+            <BrandLogo imgClassName="h-7 min-[420px]:h-9 sm:h-[42px]" />
+          </BrandPill>
         </Link>
 
         <nav className="ml-auto flex items-center gap-2 sm:gap-1.5">
