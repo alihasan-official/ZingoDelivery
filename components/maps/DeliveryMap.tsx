@@ -22,12 +22,14 @@ export default function DeliveryMap({
   onChange,
   onAddressSelect,
   onLocatingChange,
+  mapOpen,
 }: {
   hub: MapPoint;
   value: MapPoint | null;
   onChange: (point: MapPoint | null) => void;
   onAddressSelect?: (label: string) => void;
   onLocatingChange?: (locating: boolean) => void;
+  mapOpen?: boolean;
 }) {
   return (
     <ChittagongMapPicker
@@ -36,6 +38,7 @@ export default function DeliveryMap({
       onChange={onChange}
       onAddressSelect={onAddressSelect}
       onLocatingChange={onLocatingChange}
+      mapOpen={mapOpen}
     />
   );
 }

@@ -77,12 +77,14 @@ export default function ChittagongMapPicker({
   onChange,
   onAddressSelect,
   onLocatingChange,
+  mapOpen = true,
 }: {
   hub: MapPoint;
   value: MapPoint | null;
   onChange: (point: MapPoint | null) => void;
   onAddressSelect?: (label: string) => void;
   onLocatingChange?: (locating: boolean) => void;
+  mapOpen?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -94,6 +96,7 @@ export default function ChittagongMapPicker({
   const valueRef = useRef(value);
   const hubRef = useRef(hub);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<NominatimResult[]>([]);
@@ -165,6 +168,36 @@ export default function ChittagongMapPicker({
       hubMarkerRef.current = null;
     };
   }, [commitPoint]);
+
+  // Re-measure Leaflet when the map panel opens or its container resizes,
+  // so tiles and controls fit the available width instead of being cropped.
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !container) {
+      return;
+    }
+
+    const update = () => {
+      map.invalidateSize();
+    };
+
+    // Resize immediately when the panel becomes visible.
+    if (mapOpen) {
+      const timer = window.setTimeout(update, 50);
+      return () => window.clearTimeout(timer);
+    }
+
+    // Observe container size changes for responsive width/height adjustments.
+    const observer = new ResizeObserver(update);
+    observer.observe(container);
+    resizeObserverRef.current = observer;
+
+    return () => {
+      observer.disconnect();
+      resizeObserverRef.current = null;
+    };
+  }, [mapOpen]);
 
   // Keep the draggable customer pin in sync with the selected value.
   useEffect(() => {
@@ -430,25 +463,21 @@ export default function ChittagongMapPicker({
           </div>
         </div>
 
-        <div className="relative overflow-x-hidden max-w-full min-w-0">
+        <div className="relative max-w-full min-w-0">
           <button
             type="button"
             onClick={useCurrentLocation}
             disabled={locating}
             aria-label="Use My GPS"
-            className="absolute right-3 top-3 z-[550] min-h-11 items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-2.5 py-1.5 text-[11px] font-bold text-brand-700 shadow-md backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
+            className="absolute right-3 top-3 z-[550] min-h-[44px] items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-1.5 text-xs font-bold text-brand-700 shadow-lg backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
           >
-            {locating ? (
-              <Loader2 size={13} className="animate-spin" aria-hidden="true" />
-            ) : (
-              <LocateFixed size={13} aria-hidden="true" />
-            )}
+            <LocateFixed size={14} aria-hidden="true" />
             <span>{locating ? "Locating…" : "Use My GPS"}</span>
           </button>
 
           <div
             ref={containerRef}
-            className="w-full max-w-full min-w-0 h-[240px] rounded-xl overflow-hidden relative z-0 bg-surface-2 sm:h-[260px]"
+            className="w-full max-w-full min-w-0 h-[220px] rounded-xl overflow-hidden relative z-0 bg-surface-2 sm:h-[240px]"
           />
 
           <div className="glass pointer-events-none absolute left-2 top-2 z-[500] rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted shadow-sm">

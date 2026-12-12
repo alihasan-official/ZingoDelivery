@@ -592,13 +592,14 @@ export default function CheckoutForm({
                 </button>
 
                 {mapOpen && (
-                  <div id="checkout-map-panel" className="mt-2.5 overflow-x-hidden max-w-full">
+                  <div id="checkout-map-panel" className="mt-2.5 max-w-full min-w-0">
                     <DeliveryMap
                       hub={hub}
                       value={point}
                       onChange={setPoint}
                       onAddressSelect={(label) => setAddress(label)}
                       onLocatingChange={setLocating}
+                      mapOpen={mapOpen}
                     />
                     <button
                       type="button"
