@@ -34,6 +34,16 @@ function asOrderStatus(value: Json | undefined): OrderStatus | null {
   }
 }
 
+function asPickupState(
+  value: Json | undefined,
+): LiveOrderTracking["pickup_state"] {
+  return value === "not_collected" ||
+    value === "collecting" ||
+    value === "collected"
+    ? value
+    : null;
+}
+
 function asPaymentStatus(value: Json | undefined): PaymentStatus | null {
   switch (value) {
     case "unpaid":
@@ -103,10 +113,20 @@ export function parseLiveOrderTracking(
     rider_lat: asNumber(value.rider_lat),
     rider_lng: asNumber(value.rider_lng),
     rider_location_updated_at: asString(value.rider_location_updated_at),
-    // Trip fields (migration 018) are additive; older snapshots omit them.
+    rider_accuracy_meters: asNumber(value.rider_accuracy_meters),
+    rider_location_source:
+      value.rider_location_source === "live" ||
+      value.rider_location_source === "legacy"
+        ? value.rider_location_source
+        : null,
+    rider_is_stale: value.rider_is_stale === true,
+    // Trip fields (migrations 018/027) are additive; older snapshots omit them.
     trip_id: asString(value.trip_id),
     stops_before_mine: asNumber(value.stops_before_mine),
     eta_minutes: asNumber(value.eta_minutes),
+    eta_computed_at: asString(value.eta_computed_at),
+    my_stop_status: asString(value.my_stop_status),
+    pickup_state: asPickupState(value.pickup_state),
     created_at: createdAt,
     delivered_at: asString(value.delivered_at),
   };

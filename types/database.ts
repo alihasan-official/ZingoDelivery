@@ -884,9 +884,15 @@ export type LiveOrderTracking = {
   rider_lat: number | null;
   rider_lng: number | null;
   rider_location_updated_at: string | null;
+  rider_accuracy_meters: number | null;
+  rider_location_source: "live" | "legacy" | null;
+  rider_is_stale: boolean;
   trip_id: string | null;
   stops_before_mine: number | null;
   eta_minutes: number | null;
+  eta_computed_at: string | null;
+  my_stop_status: string | null;
+  pickup_state: "not_collected" | "collecting" | "collected" | null;
   created_at: string;
   delivered_at: string | null;
 };

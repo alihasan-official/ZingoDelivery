@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { haversineKm } from "@/lib/delivery/geo";
+import { FALLBACK_SPEED_KMH, haversineKm } from "@/lib/delivery/geo";
 
 export type RoutePoint = { lat: number; lng: number };
 
@@ -49,9 +49,19 @@ function isPoint(point: RoutePoint | null | undefined): point is RoutePoint {
   );
 }
 
-function fallbackRoute(points: RoutePoint[]): OsrmRoute {
+export type OsrmRouteOptions = {
+  /** Service minutes at each destination point (index 0 = first waypoint
+   * after the origin). Added to travel time, matching the SQL sequencer. */
+  serviceMinutesByDestination?: number[];
+};
+
+function fallbackRoute(
+  points: RoutePoint[],
+  serviceMinutesByDestination: number[],
+): OsrmRoute {
   const legs: OsrmLeg[] = [];
   let totalKm = 0;
+  let totalMin = 0;
 
   for (let index = 1; index < points.length; index += 1) {
     const distanceKm =
@@ -61,18 +71,21 @@ function fallbackRoute(points: RoutePoint[]): OsrmRoute {
         points[index].lat,
         points[index].lng,
       ) * 1.35;
+    const serviceMin = serviceMinutesByDestination[index - 1] ?? 0;
+    const legMin = Math.max(
+      1,
+      Math.round((distanceKm / FALLBACK_SPEED_KMH) * 60) + serviceMin,
+    );
 
     totalKm += distanceKm;
-    legs.push({
-      distanceKm,
-      etaMin: Math.max(1, Math.round((distanceKm / 22) * 60)),
-    });
+    totalMin += legMin;
+    legs.push({ distanceKm, etaMin: legMin });
   }
 
   return {
     geometry: points.map((point) => [point.lat, point.lng]),
     distanceKm: totalKm,
-    etaMin: Math.max(1, Math.round((totalKm / 22) * 60)),
+    etaMin: Math.max(1, totalMin),
     legs,
     source: "fallback",
   };
@@ -81,8 +94,9 @@ function fallbackRoute(points: RoutePoint[]): OsrmRoute {
 async function fetchOsrmRoute(
   points: RoutePoint[],
   signal: AbortSignal,
+  serviceMinutesByDestination: number[],
 ): Promise<OsrmRoute> {
-  const fallback = fallbackRoute(points);
+  const fallback = fallbackRoute(points, serviceMinutesByDestination);
 
   try {
     const path = points.map((point) => `${point.lng},${point.lat}`).join(";");
@@ -127,6 +141,7 @@ async function fetchOsrmRoute(
     const legs: OsrmLeg[] = points.slice(1).map((_, index) => {
       const leg = route?.legs?.[index];
       const fallbackLeg = fallback.legs[index];
+      const serviceMin = serviceMinutesByDestination[index] ?? 0;
 
       return {
         distanceKm:
@@ -135,7 +150,7 @@ async function fetchOsrmRoute(
             : fallbackLeg.distanceKm,
         etaMin:
           typeof leg?.duration === "number" && leg.duration >= 0
-            ? Math.max(1, Math.round(leg.duration / 60))
+            ? Math.max(1, Math.round(leg.duration / 60)) + serviceMin
             : fallbackLeg.etaMin,
       };
     });
@@ -144,9 +159,12 @@ async function fetchOsrmRoute(
       typeof route?.distance === "number" && route.distance > 0
         ? route.distance / 1000
         : fallback.distanceKm;
+    // Total ETA is the sum of leg ETAs (each leg already includes its
+    // destination's service minutes) so rider/customer/admin cannot show
+    // a total that disagrees with the leg breakdown.
     const etaMin =
-      typeof route?.duration === "number" && route.duration > 0
-        ? route.duration / 60
+      legs.length > 0
+        ? legs.reduce((sum, leg) => sum + leg.etaMin, 0)
         : fallback.etaMin;
 
     return {
@@ -213,6 +231,7 @@ function similarRoute(
  */
 export function useOsrmRoute(
   points: (RoutePoint | null)[],
+  options?: OsrmRouteOptions,
 ): OsrmRoute | null {
   const [route, setRoute] = useState<OsrmRoute | null>(null);
   const cacheRef = useRef<{
@@ -224,6 +243,9 @@ export function useOsrmRoute(
   const pointsRef = useRef(points);
   pointsRef.current = points;
 
+  const serviceMinutesByDestination =
+    options?.serviceMinutesByDestination ?? [];
+  const serviceKey = serviceMinutesByDestination.join(",");
   const valid = points.filter(isPoint);
   const key = valid
     .map((point) => `${point.lat.toFixed(5)},${point.lng.toFixed(5)}`)
@@ -262,7 +284,7 @@ export function useOsrmRoute(
     inFlightRef.current = true;
     let cancelled = false;
 
-    void fetchOsrmRoute(current, controller.signal)
+    void fetchOsrmRoute(current, controller.signal, serviceMinutesByDestination)
       .then((result) => {
         if (cancelled) {
           return;
@@ -283,7 +305,10 @@ export function useOsrmRoute(
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  // serviceKey stands in for the options array so a new array identity with
+  // the same values does not refetch.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, serviceKey]);
 
   return route;
 }

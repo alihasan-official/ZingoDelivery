@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MapPoint } from "@/components/map/mapConfig";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
-import { useOsrmRoute, type OsrmRoute } from "@/lib/hooks/use-osrm-route";
+import { useOsrmRoute } from "@/lib/hooks/use-osrm-route";
 import { parseLiveOrderTracking } from "@/lib/orders/tracking";
 import { createClient } from "@/lib/supabase/client";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
@@ -115,7 +115,8 @@ function agoLabel(iso: string | null): string | null {
 
 function headlineFor(
   tracking: LiveOrderTracking,
-  route: OsrmRoute | null,
+  riderHasFix: boolean,
+  riderStale: boolean,
   riderAssigned: boolean,
 ): { title: string; detail: string } {
   switch (tracking.status) {
@@ -163,10 +164,8 @@ function headlineFor(
           : "";
       return {
         title: "On the way",
-        detail: route
-          ? `Rider is on the way to you! Arriving in ~${route.etaMin} mins (${formatNumber(
-              route.distanceKm,
-            )} km)${stopsBefore}`
+        detail: riderHasFix && !riderStale
+          ? `Arriving in ~${tracking.eta_minutes ?? "?"} min(s)${stopsBefore}`
           : `Rider is on the way to you!${stopsBefore}`,
       };
     }
@@ -435,12 +434,8 @@ export default function OrderTrackingHero({
       return { lat: tracking.rider_lat, lng: tracking.rider_lng };
     }
 
-    // Show the assigned rider at the hub until their first GPS ping arrives so
-    // the customer sees a rider marker and route immediately after assignment.
-    if (tracking.rider_assigned) {
-      return { lat: tracking.hub_lat, lng: tracking.hub_lng };
-    }
-
+    // Never substitute the hub for a missing fix: the customer must not be
+    // shown a fake live rider. A missing or stale fix yields no rider point.
     return null;
   }, [tracking]);
 
@@ -450,17 +445,34 @@ export default function OrderTrackingHero({
 
   const riderAge = tracking ? agoLabel(tracking.rider_location_updated_at) : null;
   const riderStale =
+    tracking?.rider_is_stale === true ||
     tracking?.rider_location_updated_at !== null &&
     tracking?.rider_location_updated_at !== undefined &&
     Date.now() - new Date(tracking.rider_location_updated_at).getTime() >
       120_000;
 
-  const fromPoint = riderPoint ?? hubPoint;
-  const routeState = useOsrmRoute([fromPoint, customerPoint]);
+  // The route (and any ETA badge) only makes sense with a live rider fix.
+  // With no fix, show the status/stops-before text and no ETA.
+  const fromPoint =
+    riderPoint &&
+    !riderStale &&
+    tracking?.rider_location_source === "live"
+      ? riderPoint
+      : null;
+  const routePoints =
+    fromPoint && customerPoint
+      ? [fromPoint, customerPoint]
+      : [];
+  const routeState = useOsrmRoute(routePoints);
   const active = tracking !== null && ACTIVE_STATUSES.includes(tracking.status);
   const currentStage = tracking ? stageIndex(tracking.status) : -1;
   const headline = tracking
-    ? headlineFor(tracking, routeState, riderAssigned)
+    ? headlineFor(
+        tracking,
+        riderHasFix,
+        riderStale,
+        riderAssigned,
+      )
     : { title: "Connecting live tracking", detail: "Loading your delivery status…" };
 
   return (
@@ -512,13 +524,15 @@ export default function OrderTrackingHero({
             <p className="mt-1 text-sm text-muted">{headline.detail}</p>
           </div>
 
-          {active && routeState ? (
+          {active &&
+            tracking?.pickup_state === "collected" &&
+            (tracking.eta_minutes ?? null) !== null ? (
             <span className="shrink-0 rounded-2xl bg-gradient-to-b from-brand-500 to-brand-600 px-3 py-2 text-center text-white shadow-glow">
               <span className="block text-[9px] font-bold uppercase tracking-[0.12em] text-white/80">
-                ETA
+                Arriving
               </span>
               <span className="block text-lg font-black leading-none">
-                ~{routeState.etaMin}m
+                ~{tracking.eta_minutes}m
               </span>
             </span>
           ) : tracking ? (
@@ -608,7 +622,7 @@ export default function OrderTrackingHero({
                       ? riderStale
                         ? `Last GPS ${riderAge ?? "a while ago"}`
                         : `GPS live · ${riderAge ?? "just now"}`
-                      : "At the Zingo hub · live GPS starts on pickup"}
+                      : "No live GPS fix yet — live tracking starts on pickup"}
                   </p>
                 </div>
                 {tracking?.rider_phone && (

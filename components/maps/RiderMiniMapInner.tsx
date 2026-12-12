@@ -20,8 +20,9 @@ const FOLLOW_THRESHOLD_KM = 0.15;
 export type RiderMapStop = {
   key: string;
   label: string;
-  kind: "hub" | "supplier";
+  kind: "hub" | "supplier" | "delivery";
   completed?: boolean;
+  isNext?: boolean;
   point: MapPoint;
 };
 
@@ -29,14 +30,23 @@ function createStopIcon(
   index: number,
   kind: RiderMapStop["kind"],
   completed = false,
+  isNext = false,
 ): L.DivIcon {
-  const tone = completed ? "#059669" : kind === "hub" ? "#047857" : "#b45309";
+  const tone = completed
+    ? "#059669"
+    : kind === "delivery"
+      ? isNext
+        ? "#dc2626"
+        : "#111827"
+      : kind === "hub"
+        ? "#047857"
+        : "#b45309";
 
   return L.divIcon({
     className: "zingo-marker",
-    html: `<span style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:9999px;background:${tone};color:#fff;font:800 11px/1 system-ui;border:2px solid #fff;box-shadow:0 4px 10px rgba(15,23,42,.32)">${completed ? "✓" : index}</span>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:${isNext ? 30 : 26}px;height:${isNext ? 30 : 26}px;border-radius:9999px;background:${tone};color:#fff;font:800 11px/1 system-ui;border:${isNext ? 3 : 2}px solid #fff;box-shadow:0 4px 10px rgba(15,23,42,.32)">${completed ? "✓" : index}</span>`,
+    iconSize: isNext ? [30, 30] : [26, 26],
+    iconAnchor: isNext ? [15, 15] : [13, 13],
   });
 }
 
@@ -223,7 +233,12 @@ export default function RiderMiniMapInner({
 
     stops.forEach((stop, index) => {
       const marker = L.marker([stop.point.lat, stop.point.lng], {
-        icon: createStopIcon(index + 1, stop.kind, stop.completed === true),
+        icon: createStopIcon(
+          index + 1,
+          stop.kind,
+          stop.completed === true,
+          stop.isNext === true,
+        ),
         keyboard: false,
         zIndexOffset: 300,
       }).addTo(layer);

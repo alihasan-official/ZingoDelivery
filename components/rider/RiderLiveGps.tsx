@@ -15,11 +15,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MapPoint } from "@/components/map/mapConfig";
 import type { RiderMapStop } from "@/components/maps/RiderMiniMapInner";
-import { haversineKm } from "@/lib/delivery/geo";
+import { haversineKm, serviceMinutesForKind } from "@/lib/delivery/geo";
 import { useOsrmRoute } from "@/lib/hooks/use-osrm-route";
 import { createClient } from "@/lib/supabase/client";
 import { formatNumber } from "@/lib/utils/format";
-import type { Json, RiderActiveOrder } from "@/types/database";
+import type { Json, RiderActiveOrder, RiderTrip } from "@/types/database";
 
 const RiderMiniMapInner = dynamic(
   () => import("@/components/maps/RiderMiniMapInner"),
@@ -88,30 +88,34 @@ function createSessionId(): string {
 const CHITTAGONG_FALLBACK: MapPoint = { lat: 22.3569, lng: 91.7832 };
 
 function directionsHref(
-  target: RiderActiveOrder,
+  origin: MapPoint | null,
   stops: RiderMapStop[],
 ): string {
-  const destination =
-    target.delivery_lat !== null && target.delivery_lng !== null
-      ? `${target.delivery_lat},${target.delivery_lng}`
-      : encodeURIComponent(target.delivery_address);
+  const last = stops[stops.length - 1];
+  const destination = last
+    ? `${last.point.lat},${last.point.lng}`
+    : encodeURIComponent("Chittagong");
   const waypoints = stops
+    .slice(0, -1)
     .slice(0, 9)
     .map((stop) => `${stop.point.lat},${stop.point.lng}`)
     .join("|");
 
-  return `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=driving${
-    waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : ""
-  }`;
+  return `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${destination}${
+    origin ? `&origin=${origin.lat},${origin.lng}` : ""
+  }${waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : ""}`;
 }
 
 export default function RiderLiveGps({
   orders,
   compact = false,
+  activeTrip = null,
 }: {
   orders: RiderActiveOrder[];
   /** Dispatch home: collapse to a one-line healthy status until expanded. */
   compact?: boolean;
+  /** Claimed trip: the map follows its sequenced stops instead of orders. */
+  activeTrip?: RiderTrip | null;
 }) {
   const [expanded, setExpanded] = useState(!compact);
   const [fix, setFix] = useState<RiderFix | null>(null);
@@ -500,118 +504,208 @@ export default function RiderLiveGps({
     [orders],
   );
 
-  const mapTarget = useMemo(() => {
-    const withDropOff = orders.find(
-      (order) => order.delivery_lat !== null && order.delivery_lng !== null,
-    );
-    return withDropOff ?? orders[0] ?? null;
-  }, [orders]);
-
-  const customerPoint: MapPoint | null =
-    mapTarget &&
-    mapTarget.delivery_lat !== null &&
-    mapTarget.delivery_lng !== null
-      ? { lat: mapTarget.delivery_lat, lng: mapTarget.delivery_lng }
-      : null;
-
   const riderPoint: MapPoint | null = fix ? { lat: fix.lat, lng: fix.lng } : null;
 
-  const rawStops = useMemo<RiderMapStop[]>(() => {
-    if (!mapTarget) {
-      return [];
-    }
+  type UnifiedCandidate = RiderMapStop & { orderIds: string[] };
 
-    return mapTarget.pickup_stops.flatMap((stop, index) => {
-      if (stop.lat === null || stop.lng === null) {
-        return [];
+  // One stop list for every kind of active work: a claimed trip uses its
+  // sequenced delivery_stops verbatim; legacy singles merge every active
+  // order's remaining pickups (deduped by physical stop) and deliveries.
+  // Completed pickups never enter the route.
+  const unified = useMemo(() => {
+    if (activeTrip) {
+      const remaining = activeTrip.stops
+        .filter(
+          (stop) => stop.status === "pending" || stop.status === "arrived",
+        )
+        .sort(
+          (a, b) =>
+            (a.sequence > 0 ? a.sequence : 999) -
+            (b.sequence > 0 ? b.sequence : 999),
+        );
+      const candidates: UnifiedCandidate[] = [];
+      let missingPinCount = 0;
+
+      for (const stop of remaining) {
+        if (stop.lat === null || stop.lng === null) {
+          missingPinCount += 1;
+          continue;
+        }
+        candidates.push({
+          key: stop.id,
+          label: stop.label,
+          kind:
+            stop.kind === "delivery"
+              ? "delivery"
+              : stop.stop_key === "hub"
+                ? "hub"
+                : "supplier",
+          completed: false,
+          point: { lat: stop.lat, lng: stop.lng },
+          orderIds: stop.orders.map((order) => order.order_id),
+        });
       }
 
-      return [
-        {
-          key: `${mapTarget.id}-${stop.kind}-${index}`,
+      return { candidates, preserveOrder: true, missingPinCount };
+    }
+
+    const byKey = new Map<string, UnifiedCandidate>();
+    let missingPinCount = 0;
+    const addCandidate = (candidate: UnifiedCandidate) => {
+      const existing = byKey.get(candidate.key);
+      if (!existing) {
+        byKey.set(candidate.key, candidate);
+        return;
+      }
+      for (const orderId of candidate.orderIds) {
+        if (!existing.orderIds.includes(orderId)) {
+          existing.orderIds.push(orderId);
+        }
+      }
+    };
+
+    for (const order of orders) {
+      for (const stop of order.pickup_stops) {
+        if (stop.completed) {
+          continue;
+        }
+        if (stop.lat === null || stop.lng === null) {
+          missingPinCount += 1;
+          continue;
+        }
+        addCandidate({
+          key: `pickup-${stop.kind}-${stop.label}-${stop.lat.toFixed(5)}-${stop.lng.toFixed(5)}`,
           label: stop.kind === "hub" ? "Zingo hub" : stop.label,
           kind: stop.kind,
-          completed: stop.completed === true,
+          completed: false,
           point: { lat: stop.lat, lng: stop.lng },
-        },
-      ];
-    });
-  }, [mapTarget]);
+          orderIds: [order.id],
+        });
+      }
 
-  const stopsKey = rawStops
-    .map(
-      (stop) =>
-        `${stop.key}:${stop.point.lat.toFixed(5)}:${stop.point.lng.toFixed(5)}`,
-    )
-    .join("|");
+      if (order.status === "out_for_delivery") {
+        if (order.delivery_lat !== null && order.delivery_lng !== null) {
+          addCandidate({
+            key: `delivery-${order.id}`,
+            label: `${order.order_number} · ${order.customer_name}`,
+            kind: "delivery",
+            completed: false,
+            point: { lat: order.delivery_lat, lng: order.delivery_lng },
+            orderIds: [order.id],
+          });
+        } else {
+          missingPinCount += 1;
+        }
+      }
+    }
 
-  const rawStopsRef = useRef<RiderMapStop[]>(rawStops);
-  rawStopsRef.current = rawStops;
+    return {
+      candidates: [...byKey.values()],
+      preserveOrder: false,
+      missingPinCount,
+    };
+  }, [activeTrip, orders]);
+
+  const stopsKey =
+    unified.candidates
+      .map(
+        (stop) =>
+          `${stop.key}:${stop.orderIds.join(",")}:${stop.point.lat.toFixed(5)}:${stop.point.lng.toFixed(5)}`,
+      )
+      .join("|") + (unified.preserveOrder ? "|trip" : "|singles");
+
+  const unifiedRef = useRef(unified);
+  unifiedRef.current = unified;
   const riderPointRef = useRef<MapPoint | null>(riderPoint);
   riderPointRef.current = riderPoint;
 
-  const orderedStops = useMemo(() => {
-    const remaining = [...rawStopsRef.current];
-    const ordered: RiderMapStop[] = [];
+  const orderedStops = useMemo<RiderMapStop[]>(() => {
+    const source = unifiedRef.current;
+    const strip = (
+      candidate: UnifiedCandidate,
+      index: number,
+    ): RiderMapStop => ({
+      key: candidate.key,
+      label: candidate.label,
+      kind: candidate.kind,
+      completed: candidate.completed,
+      isNext: index === 0,
+      point: candidate.point,
+    });
+
+    if (source.preserveOrder || source.candidates.length === 0) {
+      return source.candidates.map(strip);
+    }
+
+    // Legacy singles: nearest-neighbour over remaining stops, but a
+    // delivery is only eligible once its order's remaining pickups are
+    // placed. The anchor is the rider position when the stop set changed,
+    // so the order stays stable while riding.
+    const remaining = [...source.candidates];
+    const ordered: UnifiedCandidate[] = [];
     let cursor: MapPoint =
-      riderPointRef.current ?? rawStopsRef.current[0]?.point ?? CHITTAGONG_FALLBACK;
+      riderPointRef.current ?? remaining[0]?.point ?? CHITTAGONG_FALLBACK;
 
     while (remaining.length > 0) {
-      let bestIndex = 0;
-      let bestKm = Number.POSITIVE_INFINITY;
+      const eligible = remaining.filter(
+        (candidate) =>
+          candidate.kind !== "delivery" ||
+          !remaining.some(
+            (pickup) =>
+              pickup.kind !== "delivery" &&
+              pickup.orderIds.includes(candidate.orderIds[0] ?? ""),
+          ),
+      );
+      const pool = eligible.length > 0 ? eligible : remaining;
 
-      remaining.forEach((stop, index) => {
+      let best = pool[0];
+      let bestKm = Number.POSITIVE_INFINITY;
+      for (const candidate of pool) {
         const km = haversineKm(
           cursor.lat,
           cursor.lng,
-          stop.point.lat,
-          stop.point.lng,
+          candidate.point.lat,
+          candidate.point.lng,
         );
-
         if (km < bestKm) {
           bestKm = km;
-          bestIndex = index;
+          best = candidate;
         }
-      });
+      }
 
-      const [next] = remaining.splice(bestIndex, 1);
-      ordered.push(next);
-      cursor = next.point;
+      remaining.splice(remaining.indexOf(best), 1);
+      ordered.push(best);
+      cursor = best.point;
     }
 
-    return ordered;
-    // Re-order only when the stop set changes. The anchor is the rider's
-    // position at that moment, so the sequence stays stable while riding.
+    return ordered.map(strip);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stopsKey]);
 
   const routePoints = useMemo(
-    () => [
-      riderPoint,
-      ...orderedStops.map((stop) => stop.point),
-      customerPoint,
-    ],
-    [riderPoint, orderedStops, customerPoint],
+    () => [riderPoint, ...orderedStops.map((stop) => stop.point)],
+    [riderPoint, orderedStops],
   );
-  const route = useOsrmRoute(routePoints);
+  const route = useOsrmRoute(routePoints, {
+    serviceMinutesByDestination: orderedStops.map((stop) =>
+      serviceMinutesForKind(stop.kind === "delivery" ? "delivery" : "pickup"),
+    ),
+  });
 
   const legRows = useMemo(() => {
     if (!route) {
       return [];
     }
 
-    const labels = [
-      ...orderedStops.map((stop) => stop.label),
-      "Customer drop-off",
-    ];
-
-    return labels.flatMap((label, index) => {
+    return orderedStops.flatMap((stop, index) => {
       const leg = route.legs[index];
-      return leg ? [{ key: `${index}-${label}`, label, leg }] : [];
+      return leg ? [{ key: `${index}-${stop.label}`, label: stop.label, leg }] : [];
     });
   }, [route, orderedStops]);
 
-  if (orders.length === 0) {
+  const missingPinCount = unified.missingPinCount;
+
+  if (orders.length === 0 && !activeTrip) {
     return null;
   }
 
@@ -730,11 +824,11 @@ export default function RiderLiveGps({
         the background. Returning here resumes live sharing automatically.
       </p>
 
-      {mapTarget && riderPoint && (
+      {riderPoint && orderedStops.length > 0 && (
         <div className="mt-3">
           <RiderMiniMapInner
             rider={riderPoint}
-            customer={customerPoint}
+            customer={null}
             stops={orderedStops}
             route={route?.geometry ?? null}
             routeFallback={route?.source === "fallback"}
@@ -794,35 +888,37 @@ export default function RiderLiveGps({
         </div>
       )}
 
-      {mapTarget &&
-        mapTarget.pickup_stops.some(
-          (stop) => stop.lat === null || stop.lng === null,
-        ) && (
-          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
-            Some pickup stops have no map pin, so they are skipped in the
-            route. Ask an admin to pin the supplier location.
-          </p>
-        )}
+      {missingPinCount > 0 && (
+        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
+          {missingPinCount} remaining stop{missingPinCount === 1 ? "" : "s"} have
+          no map pin and are skipped in the route. Ask an admin to pin the
+          location.
+        </p>
+      )}
 
-      {mapTarget && (
+      {riderPoint && orderedStops.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           <a
-            href={directionsHref(mapTarget, orderedStops)}
+            href={directionsHref(riderPoint, orderedStops)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-content px-3 py-2 text-xs font-bold text-canvas shadow-sm hover:bg-content/90"
           >
             <Navigation size={14} aria-hidden="true" />
-            Turn-by-turn to {mapTarget.order_number}
+            {activeTrip
+              ? "Navigate trip route in order"
+              : "Navigate remaining route in order"}
           </a>
-          <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-surface px-3 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-900">
-            <MapPin size={14} aria-hidden="true" />
-            {mapTarget.zone_name}
-          </span>
+          {(activeTrip?.zone_name ?? orders[0]?.zone_name) && (
+            <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-surface px-3 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-900">
+              <MapPin size={14} aria-hidden="true" />
+              {activeTrip?.zone_name ?? orders[0]?.zone_name}
+            </span>
+          )}
         </div>
       )}
 
-      {!mapTarget && (
+      {orderedStops.length === 0 && (
         <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-emerald-900/80">
           <Bike size={13} aria-hidden="true" />
           GPS is streaming to the customer map for your active deliveries.

@@ -24,6 +24,19 @@ export function haversineKm(
 
 export const ROAD_FACTOR = 1.35;
 
+/** Canonical fallback speed (km/h) when OSRM is unavailable. Matches the
+ * PostgreSQL trip sequencer (migrations 016/026) so rider, customer and
+ * admin estimates cannot drift apart. */
+export const FALLBACK_SPEED_KMH = 25;
+
+/** Service allowances at a stop, shared with the SQL sequencer. */
+export const PICKUP_SERVICE_MIN = 3;
+export const DELIVERY_SERVICE_MIN = 2;
+
+export function serviceMinutesForKind(kind: "pickup" | "delivery"): number {
+  return kind === "pickup" ? PICKUP_SERVICE_MIN : DELIVERY_SERVICE_MIN;
+}
+
 export function haversineRoadKm(
   lat1: number,
   lng1: number,

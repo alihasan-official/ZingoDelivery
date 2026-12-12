@@ -946,7 +946,7 @@ export default function RiderDispatch({
       </p>
 
       <div className="mt-3">
-        <RiderLiveGps orders={mine.active} compact />
+        <RiderLiveGps orders={mine.active} compact activeTrip={activeTrip} />
       </div>
 
       {tab !== "cash" && (

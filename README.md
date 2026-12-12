@@ -145,6 +145,8 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
      `get_eligible_rider_ids_for_cod` also allows signed-in admins and
      admins get SELECT/UPDATE on `auto_dispatch_outbox` under RLS so the
      admin Run-now fallback can flush queued rider pushes itself
+26. `supabase/migrations/026_trip_sequence_eta_refresh.sql` — fixes two trip sequencing defects without changing the 016 planning model: (1) a sequence locked by the OSRM optimizer (020) used to make `sequence_delivery_trip()` a permanent no-op, so `eta_minutes` stayed stale after stops were completed; locked routes now keep the optimized stop order but recompute remaining ETAs from the last completed stop (or a fresh rider location, else the zone hub), and the rider-location anchor is tightened from 15 to 2 minutes; (2) an order added to a locked trip (`add_order_to_trip`) inserts its new stops at `sequence = 0`, which the old no-op left unsequenced — pending stops are now unlocked and fully re-sequenced in that case only
+27. `supabase/migrations/027_customer_tracking_projection.sql` — the customer live-tracking projection (supersedes the 018 version) adds `rider_accuracy_meters`, `rider_location_source` and `rider_is_stale` (60s freshness; the UI never substitutes the hub for a missing fix), plus `eta_minutes` (server ETA minus the 2-minute delivery service allowance while the customer's own delivery is still pending), `eta_computed_at`, `my_stop_status` and `pickup_state`. It stays privacy-safe: no other order, stop or supplier data is exposed
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -167,7 +169,7 @@ availability, earnings, deposit requests, and issue reports appear. Without
 deposit/issue submissions fail with a try-again message — dispatch, GPS, and
 COD reconciliation are unchanged.
 
-Run migrations `016`–`021` **before** deploying the matching web build, in
+Run migrations `016`–`027` **before** deploying the matching web build, in
 order. Without them the rider console simply hides trip cards (legacy
 single-order claiming, pickup, GPS, and COD all keep working) and the admin
 trip board (`/admin/dispatch`) shows a not-yet-applied notice; customer
