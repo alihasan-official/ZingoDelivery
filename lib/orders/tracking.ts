@@ -131,3 +131,20 @@ export function parseLiveOrderTracking(
     delivered_at: asString(value.delivered_at),
   };
 }
+
+export type TrackingErrorCode = "not_found" | "rate_limited";
+
+/**
+ * Migration 035 returns a sentinel JSON instead of raising so failed
+ * lookup throttling can commit. Recognize it before treating a payload
+ * as a malformed snapshot.
+ */
+export function parseTrackingErrorCode(
+  value: Json,
+): TrackingErrorCode | null {
+  if (!isObject(value)) {
+    return null;
+  }
+  const code = asString(value.tracking_error);
+  return code === "not_found" || code === "rate_limited" ? code : null;
+}

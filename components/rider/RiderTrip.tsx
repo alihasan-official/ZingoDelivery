@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertTriangle,
   Banknote,
   Bike,
   Check,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 
-import { completeTripStop } from "@/app/rider/actions";
+import { completeTripStop, recordTripStopException } from "@/app/rider/actions";
 import { emptyFormState } from "@/lib/forms/types";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type { RiderTrip as RiderTripPayload, RiderTripStop } from "@/types/database";
@@ -111,6 +112,87 @@ function StopCompleteButton({
   );
 }
 
+function StopExceptionForm({
+  stop,
+  onDone,
+  onError,
+}: {
+  stop: RiderTripStop;
+  onDone: (message: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [pending, startTransition] = useTransition();
+  const options =
+    stop.kind === "pickup"
+      ? [
+          ["supplier_closed", "Supplier/shop closed"],
+          ["wrong_pin", "Wrong pin / cannot find place"],
+          ["failed", "Could not collect"],
+        ]
+      : [
+          ["wrong_pin", "Wrong pin / cannot find place"],
+          ["customer_unavailable", "Customer unavailable"],
+          ["failed", "Could not deliver"],
+        ];
+
+  return (
+    <details className="w-full rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 dark:border-amber-900 dark:bg-amber-950/20">
+      <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+        <AlertTriangle size={13} aria-hidden="true" />
+        Can’t complete this stop?
+      </summary>
+      <form
+        className="mt-2 flex flex-col gap-2 sm:flex-row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          form.set("stop_id", stop.id);
+          startTransition(async () => {
+            try {
+              const result = await recordTripStopException(emptyFormState, form);
+              if (result.error) {
+                onError(result.error);
+                return;
+              }
+              onDone(result.success ?? "Issue recorded.");
+            } catch {
+              onError("Could not reach the server. Check your connection.");
+            }
+          });
+        }}
+      >
+        <select
+          name="exception_type"
+          required
+          defaultValue={options[0]?.[0]}
+          className="min-h-10 rounded-lg border border-line bg-surface px-2 text-xs font-bold text-content"
+          aria-label="What went wrong"
+        >
+          {options.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <input
+          name="detail"
+          maxLength={300}
+          placeholder="Optional note for admin"
+          className="min-h-10 flex-1 rounded-lg border border-line bg-surface px-2.5 text-xs text-content"
+          aria-label="Optional note"
+        />
+        <button
+          type="submit"
+          disabled={pending}
+          className="min-h-10 rounded-lg bg-amber-700 px-3 text-xs font-black text-white transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {pending ? "Saving…" : "Report & continue"}
+        </button>
+      </form>
+    </details>
+  );
+}
+
 export default function RiderTrip({
   trip,
   onChanged,
@@ -132,10 +214,9 @@ export default function RiderTrip({
     return created;
   };
 
-  const pendingCount = trip.stops.filter(
-    (stop) => stop.status === "pending" || stop.status === "arrived",
+  const completedCount = trip.stops.filter(
+    (stop) => stop.status === "completed",
   ).length;
-  const completedCount = trip.stops.length - pendingCount;
 
   return (
     <article className="rounded-2xl border border-brand-300 bg-surface p-4 shadow-sm dark:border-brand-900">
@@ -180,6 +261,8 @@ export default function RiderTrip({
       <ol className="mt-4 space-y-2.5">
         {trip.stops.map((stop) => {
           const completed = stop.status === "completed";
+          const failed = stop.status === "failed" || stop.status === "skipped";
+          const terminal = completed || failed;
           const isDelivery = stop.kind === "delivery";
           return (
             <li
@@ -187,7 +270,9 @@ export default function RiderTrip({
               className={`rounded-2xl border px-3.5 py-3 ${
                 completed
                   ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/20"
-                  : stop.is_next
+                  : failed
+                    ? "border-red-200 bg-red-50/70 dark:border-red-900 dark:bg-red-950/20"
+                    : stop.is_next
                     ? "border-brand-300 bg-brand-50 dark:border-brand-900 dark:bg-brand-950/40"
                     : "border-line bg-surface-2/60"
               }`}
@@ -226,6 +311,11 @@ export default function RiderTrip({
                       {stop.is_next && !completed && (
                         <span className="ml-1.5 rounded-full bg-brand-600 px-1.5 py-px text-[9px] font-black normal-case tracking-normal text-white">
                           Next
+                        </span>
+                      )}
+                      {failed && (
+                        <span className="ml-1.5 rounded-full bg-red-600 px-1.5 py-px text-[9px] font-black normal-case tracking-normal text-white">
+                          Issue reported
                         </span>
                       )}
                       {stop.eta_minutes !== null && !completed && (
@@ -271,7 +361,7 @@ export default function RiderTrip({
                 </div>
               </div>
 
-              {!completed && (
+              {!terminal && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <StopCompleteButton
                     stop={stop}
@@ -302,6 +392,19 @@ export default function RiderTrip({
                       <Phone size={14} aria-hidden="true" />
                       Call
                     </a>
+                  )}
+                  {!stop.locked_reason && (
+                    <StopExceptionForm
+                      stop={stop}
+                      onDone={(message) => {
+                        setError(null);
+                        onChanged(message);
+                      }}
+                      onError={(message) => {
+                        setError(message);
+                        onError(message);
+                      }}
+                    />
                   )}
                 </div>
               )}

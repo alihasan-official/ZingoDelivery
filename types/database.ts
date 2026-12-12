@@ -1348,6 +1348,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      set_order_status: {
+        Args: {
+          p_order_id: string;
+          p_to_status: OrderStatus;
+        };
+        Returns: Json;
+      };
       admin_list_users: {
         Args: {
           p_search: string;
@@ -1419,6 +1426,7 @@ export type Database = {
           p_speed_mps?: number | null;
           p_session_id?: string | null;
           p_sequence_number?: number | null;
+          p_captured_at?: string | null;
         };
         Returns: Json;
       };
@@ -1453,6 +1461,14 @@ export type Database = {
         Args: {
           p_stop_id: string;
           p_completion_key: string;
+        };
+        Returns: Json;
+      };
+      record_trip_stop_exception: {
+        Args: {
+          p_stop_id: string;
+          p_exception_type: string;
+          p_detail?: string | null;
         };
         Returns: Json;
       };
@@ -1503,6 +1519,10 @@ export type Database = {
         Returns: Json;
       };
       run_auto_dispatch_db_for_admin: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      run_auto_dispatch_db: {
         Args: Record<string, never>;
         Returns: Json;
       };

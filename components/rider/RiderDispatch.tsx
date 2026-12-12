@@ -25,7 +25,6 @@ import PushSubscribeButton from "@/components/rider/PushSubscribeButton";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
-import { createClient } from "@/lib/supabase/client";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type {
   RiderActiveOrder,
@@ -549,7 +548,6 @@ export default function RiderDispatch({
 }) {
   const router = useRouter();
   const activeSectionRef = useRef<HTMLElement | null>(null);
-  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
   const [tab, setTab] = useState<Tab>("pool");
   const [pool, setPool] = useState(initialPool);
   const [mine, setMine] = useState(initialMine);
@@ -622,48 +620,17 @@ export default function RiderDispatch({
     }
   }, []);
 
+  // Single GPS publisher: RiderLiveGps (mounted below, leader tab only)
+  // owns the watch + heartbeat. This handler only surfaces the one case
+  // the map cannot fix — a browser with no geolocation at all.
   const pushRiderLocation = useCallback((_orderId: string) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setLocationNotice(
-        "This browser cannot share GPS. The customer map will show you at the Zingo hub until your device supports location.",
+        "This browser cannot share GPS, so live tracking stays off for this delivery. Use Chrome on Android with location allowed.",
       );
       return;
     }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const supabase = supabaseRef.current ?? createClient();
-        supabaseRef.current = supabase;
-
-        void supabase
-          .rpc("update_rider_location", {
-            p_lat: position.coords.latitude,
-            p_lng: position.coords.longitude,
-            p_accuracy_meters: Number.isFinite(position.coords.accuracy)
-              ? position.coords.accuracy
-              : null,
-            p_heading_degrees: Number.isFinite(position.coords.heading)
-              ? position.coords.heading
-              : null,
-            p_speed_mps: Number.isFinite(position.coords.speed)
-              ? position.coords.speed
-              : null,
-          })
-          .then(({ error }) => {
-            setLocationNotice(
-              error
-                ? "Order claimed, but the first GPS ping did not reach the customer map. Keep GPS on — RiderLiveGps retries automatically."
-                : null,
-            );
-          });
-      },
-      () => {
-        setLocationNotice(
-          "Allow location access for this site so the customer can see you live on the map.",
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
-    );
+    setLocationNotice(null);
   }, []);
 
   useEffect(() => {

@@ -20,6 +20,14 @@ function secretMatches(provided: string | null, expected: string): boolean {
   return timingSafeEqual(providedBuffer, expectedBuffer);
 }
 
+/**
+ * External-cron entry point for auto-dispatch. Creation itself is the
+ * DB-native engine (run_auto_dispatch_db, pg_cron every minute,
+ * migrations 023/036); this route exists for deployments that also
+ * poke dispatch over HTTP. runAutoDispatch drains queued pushes,
+ * delegates to that same engine (advisory-locked, so it cannot race
+ * the schedule), drains again, and OSRM-optimizes new trips.
+ */
 async function handleAutoDispatch() {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {

@@ -247,9 +247,13 @@ export async function runAutoDispatchNow(
     };
   }
   if (summary.status === "failed") {
-    // A bad service key must not block dispatch: fall back to the
-    // DB-native engine (migration 024), which needs no server key.
-    if (summary.errors[0]?.includes("Invalid API key")) {
+    // A bad service key (or a not-yet-applied migration 036 grant) must
+    // not block dispatch: fall back to the same DB engine via the admin
+    // wrapper (migration 024), which needs no server key.
+    if (
+      summary.errors[0]?.includes("Invalid API key") ||
+      summary.errors[0]?.includes("migration 036")
+    ) {
       return runDbNativeDispatch(adminSupabase);
     }
     return {
@@ -265,7 +269,11 @@ export async function runAutoDispatchNow(
     success:
       `Run complete: ${summary.tripsCreated} trip(s) created, ` +
       `${summary.expired} expired, ${summary.held} held (no eligible rider), ` +
-      `${summary.singlesNotified} single-order alert(s) sent.`,
+      `${summary.outboxSent} push alert(s) sent to riders` +
+      (summary.optimized > 0
+        ? `, ${summary.optimized} trip(s) route-optimized`
+        : "") +
+      ".",
   };
 }
 

@@ -14,7 +14,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MapPoint } from "@/components/map/mapConfig";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
 import { useOsrmRoute } from "@/lib/hooks/use-osrm-route";
-import { parseLiveOrderTracking } from "@/lib/orders/tracking";
+import {
+  parseLiveOrderTracking,
+  parseTrackingErrorCode,
+} from "@/lib/orders/tracking";
 import { createClient } from "@/lib/supabase/client";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type { LiveOrderTracking, OrderStatus } from "@/types/database";
@@ -228,6 +231,17 @@ export default function OrderTrackingHero({
 
       if (rpcError) {
         setError("Live tracking will resume shortly. Check your connection.");
+        setLoading(false);
+        return;
+      }
+
+      const trackingError = parseTrackingErrorCode(data);
+      if (trackingError) {
+        setError(
+          trackingError === "rate_limited"
+            ? "Too many lookups for this number. Wait a few minutes and try again."
+            : "This order could not be found with that phone number.",
+        );
         setLoading(false);
         return;
       }

@@ -91,14 +91,18 @@ async function transitionOrder(
     };
   }
 
-  const { error: updateError } = await supabase
-    .from("orders")
-    .update({ status: to })
-    .eq("id", orderId)
-    .in("status", from);
+  // Single canonical status transition: the RPC enforces the legal
+  // transition graph and fires the status-event/notification side effects.
+  const { data: updated, error: rpcError } = await supabase.rpc("set_order_status", {
+    p_order_id: orderId,
+    p_to_status: to,
+  });
 
-  if (updateError) {
-    return { error: friendlyDbError(updateError), success: null };
+  if (rpcError) {
+    return { error: friendlyDbError(rpcError), success: null };
+  }
+  if (!updated) {
+    return { error: "Order status update failed.", success: null };
   }
 
   revalidateOrder(orderId);
@@ -226,14 +230,23 @@ export async function advanceTask(
     const allPacked = remaining.every((row) => row.status === "packed");
 
     if (allPacked) {
-      const { data: readyRows } = await supabase
+      // Same canonical transition RPC as transitionOrder.
+      const { data: readyOrder } = await supabase
         .from("orders")
-        .update({ status: "ready_for_pickup" })
+        .select("id, status")
         .eq("id", task.order_id)
-        .in("status", ["confirmed", "preparing"])
-        .select("id");
+        .maybeSingle();
 
-      if ((readyRows ?? []).length > 0) {
+      if (readyOrder && ["confirmed", "preparing"].includes(readyOrder.status)) {
+        const { data: setResult, error: setError } = await supabase.rpc("set_order_status", {
+          p_order_id: task.order_id,
+          p_to_status: "ready_for_pickup",
+        });
+
+        if (!setError && setResult) {
+          await notifyOrderReady(supabase, task.order_id);
+        }
+      } else if (readyOrder) {
         await notifyOrderReady(supabase, task.order_id);
       }
     }

@@ -1320,3 +1320,48 @@ export async function completeTripStop(
         : "Stop collected. Next stop is ready.",
   };
 }
+
+const TRIP_STOP_EXCEPTIONS = new Set([
+  "wrong_pin",
+  "customer_unavailable",
+  "supplier_closed",
+  "failed",
+]);
+
+export async function recordTripStopException(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase } = await requireRider();
+  const stopId = readString(formData, "stop_id");
+  const exceptionType = readString(formData, "exception_type");
+  const detail = readOptionalString(formData, "detail")?.slice(0, 300) ?? null;
+
+  if (!isUuid(stopId) || !TRIP_STOP_EXCEPTIONS.has(exceptionType)) {
+    return { error: "Choose what went wrong at this stop.", success: null };
+  }
+
+  const { data, error } = await supabase.rpc("record_trip_stop_exception", {
+    p_stop_id: stopId,
+    p_exception_type: exceptionType,
+    p_detail: detail,
+  });
+
+  if (error) {
+    return { error: tripActionErrorMessage(error.message), success: null };
+  }
+
+  if (!isObject(data) || data.status !== "failed") {
+    return {
+      error: "The stop was not marked. Refresh and try again.",
+      success: null,
+    };
+  }
+
+  revalidatePath("/rider");
+  revalidatePath("/admin/dispatch");
+  return {
+    error: null,
+    success: "Issue recorded. Admin notified — next stop is ready.",
+  };
+}

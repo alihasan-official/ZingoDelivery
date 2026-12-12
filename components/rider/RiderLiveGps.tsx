@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MapPoint } from "@/components/map/mapConfig";
 import type { RiderMapStop } from "@/components/maps/RiderMiniMapInner";
 import { haversineKm, serviceMinutesForKind } from "@/lib/delivery/geo";
+import { useGpsTabLeader } from "@/lib/hooks/use-gps-leader";
 import { useOsrmRoute } from "@/lib/hooks/use-osrm-route";
 import { createClient } from "@/lib/supabase/client";
 import { formatNumber } from "@/lib/utils/format";
@@ -123,6 +124,7 @@ export default function RiderLiveGps({
   const [lastPushAt, setLastPushAt] = useState<Date | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
   const [pushing, setPushing] = useState(false);
+  const isGpsLeader = useGpsTabLeader();
 
   const hasActiveOrders = orders.length > 0;
   const hasEligibleOrders = orders.some((order) =>
@@ -144,6 +146,11 @@ export default function RiderLiveGps({
   const pushLocationRef = useRef<(force?: boolean) => Promise<void>>(
     async () => undefined,
   );
+  const isGpsLeaderRef = useRef(isGpsLeader);
+
+  useEffect(() => {
+    isGpsLeaderRef.current = isGpsLeader;
+  }, [isGpsLeader]);
 
   useEffect(() => {
     ordersRef.current = orders;
@@ -187,6 +194,12 @@ export default function RiderLiveGps({
       );
 
       if (!current || eligibleOrders.length === 0 || pushInFlightRef.current) {
+        return;
+      }
+
+      // Single-publisher rule: only the leader tab uploads GPS. Other tabs
+      // keep their local watch for the rider's own map but stay silent.
+      if (!isGpsLeaderRef.current) {
         return;
       }
 
@@ -267,6 +280,7 @@ export default function RiderLiveGps({
           p_speed_mps: current.speed,
           p_session_id: getSessionId(),
           p_sequence_number: sequenceNumber,
+          p_captured_at: new Date(current.capturedAt).toISOString(),
         });
 
         if (result.error) {
@@ -316,7 +330,10 @@ export default function RiderLiveGps({
           // The database already holds this sequence (or a newer one from
           // the same session). Resynchronise quietly; the next heartbeat
           // uses the stored sequence as its base.
-          if (payload.reason === "stale_sequence") {
+          if (
+            payload.reason === "stale_sequence" ||
+            payload.reason === "stale_capture"
+          ) {
             setPushError(null);
             return;
           }
@@ -390,8 +407,11 @@ export default function RiderLiveGps({
 
     // Request wake lock for Android devices while tracking active orders.
     // Browsers silently ignore this when unsupported; foreground use is
-    // still required for reliable browser GPS.
-    void requestWakeLock();
+    // still required for reliable browser GPS. Only the leader tab holds
+    // the wake lock and publishes.
+    if (isGpsLeader) {
+      void requestWakeLock();
+    }
 
     setGpsState("starting");
     const watchId = navigator.geolocation.watchPosition(
@@ -447,7 +467,7 @@ export default function RiderLiveGps({
       navigator.geolocation.clearWatch(watchId);
       void releaseWakeLock();
     };
-  }, [hasActiveOrders, requestWakeLock, releaseWakeLock]);
+  }, [hasActiveOrders, isGpsLeader, requestWakeLock, releaseWakeLock]);
 
   // Android browsers may throttle work in the background. When the rider
   // returns to the foreground, reacquire the wake lock and resend promptly.
@@ -457,7 +477,9 @@ export default function RiderLiveGps({
         return;
       }
 
-      void requestWakeLock();
+      if (isGpsLeader) {
+        void requestWakeLock();
+      }
       if (hasEligibleOrders && fixRef.current) {
         void pushLocation(true);
       }
@@ -466,7 +488,13 @@ export default function RiderLiveGps({
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () =>
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [hasActiveOrders, hasEligibleOrders, pushLocation, requestWakeLock]);
+  }, [
+    hasActiveOrders,
+    hasEligibleOrders,
+    isGpsLeader,
+    pushLocation,
+    requestWakeLock,
+  ]);
 
   // One fixed-cadence heartbeat for all eligible deliveries.
   useEffect(() => {

@@ -1,20 +1,12 @@
 import {
-  CASH_LIMIT_BDT,
-  clusterAutoDispatchCandidates,
-} from "@/lib/delivery/autoCluster";
-import {
   findBestStopPermutation,
   getOsrmTableMatrix,
   type OptimizableTripStop,
 } from "@/lib/delivery/osrm";
-import { isUuid } from "@/lib/forms/parse";
 import { sendPushToEligibleRiders } from "@/lib/push/send";
 import type { ServiceSupabaseClient } from "@/lib/supabase/service";
 import { formatBdt } from "@/lib/utils/format";
-import type {
-  AutoDispatchCandidate,
-  Json,
-} from "@/types/database";
+import type { Json } from "@/types/database";
 
 export type AutoDispatchSource = "cron" | "admin";
 
@@ -66,122 +58,8 @@ function asNumber(value: Json | undefined): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-function asNullableString(value: Json | undefined): string | null {
-  return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function asNullableNumber(value: Json | undefined): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function parseCandidate(value: Json): AutoDispatchCandidate | null {
-  if (!isObject(value)) {
-    return null;
-  }
-  const id = asString(value.id);
-  const orderNumber = asString(value.order_number);
-  if (!isUuid(id) || !orderNumber) {
-    return null;
-  }
-  const pickupStopKeys = Array.isArray(value.pickup_stop_keys)
-    ? value.pickup_stop_keys.filter(
-        (entry): entry is string => typeof entry === "string",
-      )
-    : [];
-  const candidateKind =
-    value.candidate_kind === "immediate_single" ||
-    value.candidate_kind === "released_single"
-      ? value.candidate_kind
-      : "batch";
-  return {
-    id,
-    order_number: orderNumber,
-    candidate_kind: candidateKind,
-    status: asString(value.status) as AutoDispatchCandidate["status"],
-    created_at: asString(value.created_at),
-    ready_at: asNullableString(value.ready_at),
-    zone_id: asNullableString(value.zone_id),
-    zone_name: asString(value.zone_name) || "Zone",
-    customer_name: asString(value.customer_name),
-    delivery_address: asString(value.delivery_address),
-    delivery_lat: asNullableNumber(value.delivery_lat),
-    delivery_lng: asNullableNumber(value.delivery_lng),
-    total_payable: asNumber(value.total_payable),
-    pool_notified_at: asNullableString(value.pool_notified_at),
-    pickup_stop_keys: pickupStopKeys,
-  };
-}
-
-function parseCandidates(value: Json | null | undefined): AutoDispatchCandidate[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  const candidates: AutoDispatchCandidate[] = [];
-  for (const entry of value) {
-    const parsed = parseCandidate(entry);
-    if (parsed) {
-      candidates.push(parsed);
-    }
-  }
-  return candidates;
-}
-
-function parseRiderIds(value: Json | null | undefined): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.filter(
-    (entry): entry is string => typeof entry === "string" && isUuid(entry),
-  );
-}
-
-function parseTripId(value: Json | null | undefined): string | null {
-  if (!isObject(value)) {
-    return null;
-  }
-  const id = asString(value.id);
-  return isUuid(id) ? id : null;
-}
-
 function truncate(message: string): string {
   return message.length > 300 ? `${message.slice(0, 297)}...` : message;
-}
-
-async function finishRun(
-  client: ServiceSupabaseClient,
-  summary: AutoDispatchSummary,
-  errorMessage: string | null,
-): Promise<void> {
-  if (!summary.runId) {
-    return;
-  }
-  const summaryJson: Json = {
-    status: summary.status,
-    reason: summary.reason,
-    candidates: summary.candidates,
-    trips_created: summary.tripsCreated,
-    expired: summary.expired,
-    held: summary.held,
-    singles_notified: summary.singlesNotified,
-    optimized: summary.optimized,
-    outbox_sent: summary.outboxSent,
-    outbox_discarded: summary.outboxDiscarded,
-    errors: summary.errors,
-  };
-  await client
-    .from("automation_runs")
-    .update({
-      status: summary.status === "failed" ? "failed" : "completed",
-      candidates_count: summary.candidates,
-      trips_created: summary.tripsCreated,
-      expired_count: summary.expired,
-      held_count: summary.held,
-      singles_notified: summary.singlesNotified,
-      summary: summaryJson,
-      error: errorMessage,
-      finished_at: new Date().toISOString(),
-    })
-    .eq("id", summary.runId);
 }
 
 export type OutboxDrainCounts = {
@@ -472,19 +350,49 @@ async function optimizeCreatedTrip(
 }
 
 /**
- * One auto-dispatch pass: expire stale open trips, batch waiting ready
- * orders into trips riders can claim, and push one-time pool alerts for
- * lone orders. Safe to call concurrently — the automation_runs unique
- * index admits a single running pass; others return `skipped`.
+ * OSRM-optimize the given trips (best-effort). Sequential on purpose:
+ * a pass touches at most a handful of just-created trips.
+ */
+async function optimizeTrips(
+  client: ServiceSupabaseClient,
+  tripIds: string[],
+): Promise<number> {
+  let optimized = 0;
+  for (const tripId of tripIds) {
+    if (await optimizeCreatedTrip(client, tripId)) {
+      optimized += 1;
+    }
+  }
+  return optimized;
+}
+
+/**
+ * One auto-dispatch pass (wave 8: single creation engine).
+ *
+ * Creation -- expire, candidate selection, clustering, trip creation --
+ * lives ONLY in the DB-native engine run_auto_dispatch_db()
+ * (migrations 023/036, advisory-locked, pg_cron scheduled). This TS pass
+ * no longer clusters or creates trips. It:
+ *   1. flushes push alerts queued by earlier DB-native runs,
+ *   2. delegates creation to run_auto_dispatch_db() via the service role
+ *      (grant added in migration 036; the 024 admin wrapper is the same
+ *      engine for Admin "Run now" without a service key),
+ *   3. flushes the pushes that run just queued, and
+ *   4. OSRM-optimizes the trips created in this window (best-effort;
+ *      failure leaves the deterministic DB sequence untouched).
+ *
+ * Safe to call concurrently with the pg_cron schedule: the DB engine's
+ * advisory lock serializes creation, and the outbox claim stamp-then-send
+ * prevents double pushes.
  */
 export async function runAutoDispatch(
   client: ServiceSupabaseClient,
-  source: AutoDispatchSource,
+  _source: AutoDispatchSource,
 ): Promise<AutoDispatchSummary> {
   const summary = emptySummary();
 
-  // Queued pushes from DB-native runs (migration 023) flush whenever this
-  // engine runs with a working service key, even if automation is off.
+  // Queued pushes from DB-native runs flush on every pass, even when
+  // automation is disabled (the alerts describe already-created trips).
   await drainAutoDispatchOutbox(client, summary);
 
   const { data: settings, error: settingsError } = await client
@@ -509,158 +417,78 @@ export async function runAutoDispatch(
     return summary;
   }
 
-  const { data: runRow, error: runError } = await client
-    .from("automation_runs")
-    .insert({ source, status: "running" })
-    .select("id")
-    .maybeSingle();
-  if (runError || !runRow) {
-    if (runError?.code === "23505") {
-      summary.status = "skipped";
-      summary.reason = "already_running";
-      return summary;
-    }
-    summary.status = "failed";
-    summary.reason = "run_lock_failed";
-    summary.errors.push(truncate(runError?.message ?? "Could not start run."));
-    return summary;
-  }
-  summary.runId = runRow.id;
-
-  try {
-    // 1) Expire trips nobody claimed in time; their orders split into the
-    // legacy single-order pool (migration 021) and are picked up below as
-    // released_single candidates in this same run.
-    const { data: expireData, error: expireError } = await client.rpc(
-      "system_expire_unclaimed_trips",
-      {
-        p_expiry_minutes: settings.unclaimed_expiry_minutes,
-      },
-    );
-    if (expireError) {
-      throw new Error(expireError.message);
-    }
-    if (isObject(expireData)) {
-      summary.expired = asNumber(expireData.expired_count);
-    }
-
-    // 2) Candidates: aged 'batch' rows cluster; 'immediate_single' (quiet
-    // zone) and 'released_single' (split from an expired trip) rows go
-    // straight to the one-time legacy pool push in step 4.
-    const { data: candidateData, error: candidateError } = await client.rpc(
-      "get_auto_dispatch_candidates",
-    );
-    if (candidateError) {
-      throw new Error(candidateError.message);
-    }
-    const candidates = parseCandidates(candidateData);
-    summary.candidates = candidates.length;
-
-    const batchCandidates = candidates.filter(
-      (candidate) => candidate.candidate_kind === "batch",
-    );
-    const directSingles = candidates.filter(
-      (candidate) => candidate.candidate_kind !== "batch",
-    );
-    const { clusters, singles: batchSingles } = clusterAutoDispatchCandidates(
-      batchCandidates,
-      {
-        maxOrders: settings.max_orders,
-        maxPinKm: Number(settings.max_pin_km),
-        cashLimit: CASH_LIMIT_BDT,
-      },
-    );
-    const singles = [...batchSingles, ...directSingles];
-
-    // 3) Create a trip per cluster and push it to eligible riders.
-    for (const cluster of clusters) {
-      const orderIds = cluster.map((order) => order.id);
-      const cod = cluster.reduce((sum, order) => sum + order.total_payable, 0);
-
-      const { data: eligibleData } = await client.rpc(
-        "get_eligible_rider_ids_for_cod",
-        { p_cod: cod },
-      );
-      if (parseRiderIds(eligibleData).length === 0) {
-        summary.held += 1;
-        continue;
-      }
-
-      const { data: tripData, error: tripError } = await client.rpc(
-        "system_create_delivery_trip",
-        { p_order_ids: orderIds },
-      );
-      if (tripError) {
-        summary.held += 1;
-        summary.errors.push(truncate(tripError.message));
-        continue;
-      }
-      const tripId = parseTripId(tripData);
-      if (!tripId) {
-        summary.held += 1;
-        summary.errors.push("Trip creation returned no trip id.");
-        continue;
-      }
-      summary.tripsCreated += 1;
-      summary.tripIds.push(tripId);
-
-      if (await optimizeCreatedTrip(client, tripId)) {
-        summary.optimized += 1;
-      }
-
-      const orderNumbers = cluster.map((order) => order.order_number).join(" + ");
-      await sendPushToEligibleRiders(
-        client,
-        {
-          title: "New delivery trip",
-          body: `${orderNumbers} · ${cluster[0]?.zone_name ?? "Zone"} · collect ${formatBdt(cod)} COD`,
-          url: "/rider",
-          tag: `trip-${tripId}`,
-        },
-        cod,
-      );
-    }
-
-    // 4) Lone orders keep the legacy pool flow with a one-time push.
-    for (const single of singles) {
-      if (single.pool_notified_at !== null) {
-        continue;
-      }
-      const notified = await sendPushToEligibleRiders(
-        client,
-        {
-          title: "Order ready in pool",
-          body: `${single.order_number} is packed and waiting to be claimed.`,
-          url: "/rider",
-          tag: `pool-${single.id}`,
-        },
-        single.total_payable,
-      );
-      if (notified.length === 0) {
-        continue;
-      }
-      const { data: updated } = await client
-        .from("orders")
-        .update({ pool_notified_at: new Date().toISOString() })
-        .eq("id", single.id)
-        .is("pool_notified_at", null)
-        .select("id");
-      if (updated && updated.length > 0) {
-        summary.singlesNotified += 1;
-      }
-    }
-
-    summary.status = "completed";
-    await finishRun(client, summary, null);
-    return summary;
-  } catch (error) {
+  // 2) Delegate creation to the single DB engine. Allow one minute of
+  // clock skew when collecting this pass's trips below.
+  const windowStart = new Date(Date.now() - 60000).toISOString();
+  const { data, error } = await client.rpc("run_auto_dispatch_db");
+  if (error) {
     summary.status = "failed";
     summary.reason = "run_failed";
-    const message = error instanceof Error ? error.message : "Unknown error";
-    if (!summary.errors.includes(truncate(message))) {
-      summary.errors.push(truncate(message));
-    }
-    await finishRun(client, summary, truncate(message));
+    summary.errors.push(
+      /does not exist|permission denied|42501|42883/i.test(error.message)
+        ? "Auto-dispatch engine unavailable. Apply migration 036 (grants run_auto_dispatch_db to service_role), then retry."
+        : truncate(error.message),
+    );
     return summary;
   }
+  if (!isObject(data)) {
+    summary.status = "failed";
+    summary.reason = "run_failed";
+    summary.errors.push("Auto-dispatch engine returned no summary.");
+    return summary;
+  }
+
+  const dbStatus = asString(data.status);
+  if (dbStatus === "disabled") {
+    summary.status = "disabled";
+    summary.reason = "disabled";
+    return summary;
+  }
+  if (dbStatus === "skipped") {
+    summary.status = "skipped";
+    summary.reason = "already_running";
+    return summary;
+  }
+  if (dbStatus !== "completed") {
+    summary.status = "failed";
+    summary.reason = "run_failed";
+    const dbErrors = Array.isArray(data.errors) ? data.errors : [];
+    for (const entry of dbErrors) {
+      if (typeof entry === "string" && entry.length > 0) {
+        summary.errors.push(truncate(entry));
+      }
+    }
+    if (summary.errors.length === 0) {
+      summary.errors.push("Auto-dispatch engine failed. Check server logs.");
+    }
+    return summary;
+  }
+
+  summary.candidates = asNumber(data.candidates_count);
+  summary.tripsCreated = asNumber(data.trips_created);
+  summary.expired = asNumber(data.expired_count);
+  summary.held = asNumber(data.held_count);
+  // DB engine queues single-order alerts in the outbox; they are counted
+  // as sent/discarded by the drain below, not here.
+  summary.singlesNotified = 0;
+
+  // 3) Flush the pushes queued by the run above (same pass, so riders see
+  // new trips immediately instead of on the next minute's pass).
+  await drainAutoDispatchOutbox(client, summary);
+
+  // 4) OSRM-optimize trips created in this window (still open or just
+  // claimed). Best-effort: any failure keeps the DB sequence.
+  const { data: tripRows } = await client
+    .from("delivery_trips")
+    .select("id")
+    .in("status", ["open", "claimed"])
+    .gte("created_at", windowStart)
+    .order("created_at", { ascending: true })
+    .limit(20);
+  const tripIds = (tripRows ?? []).map((row) => row.id);
+  summary.tripIds = tripIds;
+  summary.optimized = await optimizeTrips(client, tripIds);
+
+  summary.status = "completed";
+  return summary;
 }
