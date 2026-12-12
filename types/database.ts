@@ -430,6 +430,7 @@ export type RiderPoolOrder = {
   status: OrderStatus;
   created_at: string;
   total_payable: number;
+  rider_cost: number;
   distance_km: number;
   delivery_address: string;
   customer_name: string;
@@ -450,6 +451,7 @@ export type RiderActiveOrder = {
   status: OrderStatus;
   created_at: string;
   total_payable: number;
+  rider_cost: number;
   distance_km: number;
   delivery_address: string;
   delivery_note: string | null;
@@ -611,6 +613,12 @@ export type Database = {
         Update: OrderItemUpdate;
         Relationships: [];
       };
+      order_status_events: {
+        Row: OrderStatusEventRow;
+        Insert: OrderStatusEventInsert;
+        Update: OrderStatusEventUpdate;
+        Relationships: [];
+      };
       fulfillment_tasks: {
         Row: FulfillmentTaskRow;
         Insert: FulfillmentTaskInsert;
@@ -688,6 +696,10 @@ export type Database = {
         Returns: Json;
       };
       get_available_rider_orders: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      get_rider_payouts: {
         Args: Record<string, never>;
         Returns: Json;
       };

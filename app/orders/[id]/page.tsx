@@ -25,7 +25,11 @@ import { requireUser } from "@/lib/auth/require-user";
 import { isUuid } from "@/lib/forms/parse";
 import { DELIVERY_TIMELINE, ORDER_STATUS, orderStatusIndex } from "@/lib/orders/status";
 import { formatBdt, formatDhakaDateTime, formatNumber } from "@/lib/utils/format";
-import type { OrderStatus, ReturnRequestStatus } from "@/types/database";
+import type {
+  OrderStatus,
+  OrderStatusEventRow,
+  ReturnRequestStatus,
+} from "@/types/database";
 
 export const metadata: Metadata = { title: "Order details · ZingoDelivery" };
 
@@ -36,8 +40,22 @@ const RETURN_LABEL: Record<ReturnRequestStatus, string> = {
   refunded: "Refund completed",
 };
 
-function OrderTimeline({ status }: { status: OrderStatus }) {
+function OrderTimeline({
+  status,
+  events,
+}: {
+  status: OrderStatus;
+  events: OrderStatusEventRow[];
+}) {
   const current = orderStatusIndex(status);
+  const reachedAt = new Map<OrderStatus, string>();
+
+  // Events arrive oldest-first. Keep the first transition into each status.
+  for (const event of events) {
+    if (!reachedAt.has(event.to_status)) {
+      reachedAt.set(event.to_status, event.created_at);
+    }
+  }
 
   return (
     <ol className="mt-1">
@@ -46,6 +64,7 @@ function OrderTimeline({ status }: { status: OrderStatus }) {
         const active = current === index;
         const last = index === DELIVERY_TIMELINE.length - 1;
         const { label } = ORDER_STATUS[step];
+        const eventAt = reachedAt.get(step);
 
         return (
           <li
@@ -86,11 +105,16 @@ function OrderTimeline({ status }: { status: OrderStatus }) {
               >
                 {label}
               </p>
-              {active && (
+              {eventAt ? (
+                <p className="mt-0.5 text-[11px] text-subtle">
+                  {active ? "In progress · " : ""}
+                  {formatDhakaDateTime(eventAt)}
+                </p>
+              ) : active ? (
                 <p className="mt-0.5 text-[11px] font-semibold text-brand-700 dark:text-brand-300">
                   In progress
                 </p>
-              )}
+              ) : null}
             </div>
           </li>
         );
@@ -128,7 +152,7 @@ export default async function OrderDetailPage({
     notFound();
   }
 
-  const [itemsResult, returnResult, noteResult] = await Promise.all([
+  const [itemsResult, returnResult, noteResult, eventsResult] = await Promise.all([
     supabase
       .from("order_items")
       .select("id, product_id, product_name_snapshot, quantity, unit_price")
@@ -149,6 +173,13 @@ export default async function OrderDetailPage({
       .select("delivery_note")
       .eq("id", order.id)
       .maybeSingle(),
+    // Timestamps are additive. A missing migration or policy simply leaves the
+    // timeline without per-step times.
+    supabase
+      .from("order_status_events")
+      .select("id, order_id, from_status, to_status, actor_id, created_at")
+      .eq("order_id", order.id)
+      .order("created_at", { ascending: true }),
   ]);
 
   const items = itemsResult.data ?? [];
@@ -156,6 +187,10 @@ export default async function OrderDetailPage({
   const deliveryNote = noteResult.error
     ? null
     : (noteResult.data?.delivery_note ?? null);
+  const statusEvents = eventsResult.error ? [] : (eventsResult.data ?? []);
+  const cancelledAt =
+    statusEvents.filter((event) => event.to_status === "cancelled").at(-1)
+      ?.created_at ?? null;
   const productIds = items
     .map((item) => item.product_id)
     .filter((value): value is string => typeof value === "string");
@@ -459,13 +494,16 @@ export default async function OrderDetailPage({
                     aria-hidden="true"
                   />
                   <p>
-                    This order was cancelled. Reserved stock was released and no
-                    payment is due.
+                    This order was cancelled
+                    {cancelledAt
+                      ? ` on ${formatDhakaDateTime(cancelledAt)}`
+                      : ""}
+                    . Reserved stock was released and no payment is due.
                   </p>
                 </div>
               ) : (
                 <div className="mt-4">
-                  <OrderTimeline status={order.status} />
+                  <OrderTimeline status={order.status} events={statusEvents} />
                 </div>
               )}
 

@@ -216,6 +216,9 @@ function parsePoolOrder(value: Json): RiderPoolOrder | null {
     status,
     created_at: asString(value.created_at),
     total_payable: asNumber(value.total_payable),
+    // Placeholder; the authoritative payout is overlaid from
+    // get_rider_payouts in loadRiderDispatch.
+    rider_cost: asNumber(value.rider_cost),
     distance_km: asNumber(value.distance_km),
     delivery_address: asString(value.delivery_address),
     customer_name: asString(value.customer_name),
@@ -276,6 +279,7 @@ function parseActiveOrder(value: Json): RiderMyOrdersPayload["active"][number] |
     status,
     created_at: asString(value.created_at),
     total_payable: asNumber(value.total_payable),
+    rider_cost: asNumber(value.rider_cost),
     distance_km: asNumber(value.distance_km),
     delivery_address: asString(value.delivery_address),
     delivery_note: asNullableString(value.delivery_note),
@@ -315,6 +319,38 @@ function parseDeliveredOrder(
     rider_cost: asNumber(value.rider_cost),
     customer_name: asString(value.customer_name),
     zone_name: asString(value.zone_name) || "Zone",
+  };
+}
+
+type RiderPayoutMaps = {
+  pool: Map<string, number>;
+  active: Map<string, number>;
+};
+
+function parsePayoutMap(value: Json | null | undefined): Map<string, number> {
+  const payouts = new Map<string, number>();
+
+  if (value === null || value === undefined || !isObject(value)) {
+    return payouts;
+  }
+
+  for (const [orderId, amount] of Object.entries(value)) {
+    if (isUuid(orderId) && typeof amount === "number" && Number.isFinite(amount)) {
+      payouts.set(orderId, amount);
+    }
+  }
+
+  return payouts;
+}
+
+function parseRiderPayouts(value: Json | null | undefined): RiderPayoutMaps {
+  if (value === null || value === undefined || !isObject(value)) {
+    return { pool: new Map(), active: new Map() };
+  }
+
+  return {
+    pool: parsePayoutMap(value.pool),
+    active: parsePayoutMap(value.active),
   };
 }
 
@@ -394,17 +430,38 @@ export async function loadRiderDispatch(): Promise<{
 }> {
   const { supabase } = await requireRider();
 
-  const [poolResult, mineResult] = await Promise.all([
+  const [poolResult, mineResult, payoutResult] = await Promise.all([
     supabase.rpc("get_available_rider_orders"),
     supabase.rpc("get_rider_my_orders"),
+    supabase.rpc("get_rider_payouts"),
   ]);
 
   const error =
     poolResult.error?.message ?? mineResult.error?.message ?? null;
 
+  // Payouts are additive. If migration 010 has not been applied yet, keep the
+  // dispatch console usable and show "payout pending" instead of failing.
+  const payouts = payoutResult.error
+    ? { pool: new Map<string, number>(), active: new Map<string, number>() }
+    : parseRiderPayouts(payoutResult.data);
+
+  const pool = (poolResult.data ? parsePoolOrders(poolResult.data) : []).map(
+    (order) => ({
+      ...order,
+      rider_cost: payouts.pool.get(order.id) ?? 0,
+    }),
+  );
+  const mine = mineResult.data ? parseMyOrders(mineResult.data) : emptyMyOrders();
+
   return {
-    pool: poolResult.data ? parsePoolOrders(poolResult.data) : [],
-    mine: mineResult.data ? parseMyOrders(mineResult.data) : emptyMyOrders(),
+    pool,
+    mine: {
+      ...mine,
+      active: mine.active.map((order) => ({
+        ...order,
+        rider_cost: payouts.active.get(order.id) ?? 0,
+      })),
+    },
     error: error
       ? "Some rider data could not be loaded. Pull to refresh."
       : null,

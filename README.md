@@ -59,10 +59,18 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
    assigned orders, restrictive RLS, and Realtime publication setup
 9. `supabase/migrations/009_repeat_ops.sql` — optional delivery notes,
    `order_status_events` history, and rider earnings in `get_rider_my_orders`
+10. `supabase/migrations/010_ops_clarity.sql` — customer read access to own
+    order status history (timeline timestamps) and the rider-safe
+    `get_rider_payouts()` payout maps for pool and active orders
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
 missing note column, but the note will not be saved until the migration runs.
+
+Run migration `010` **before** deploying the matching web build so rider
+payouts and customer timeline timestamps appear. Both are additive: without
+010 the rider console shows "Pending" payouts and the order timeline simply
+omits per-step times.
 
 Run migration `008` **before** deploying the matching web build. The migration
 adds `public.rider_locations` to the `supabase_realtime` publication when that

@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Phone } from "lucide-react";
+import { AlertTriangle, ClipboardList, Phone, Search, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -54,18 +54,28 @@ function ageLabel(minutes: number): string {
 export default async function AdminOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string }>;
 }) {
-  const { status: statusParam } = await searchParams;
+  const { status: statusParam, q: qParam } = await searchParams;
   const selectedStatus = parseStatus(statusParam);
+  const searchQuery = (qParam ?? "").trim().slice(0, 60);
+  // Strip PostgREST filter syntax so the value is safe inside .or().
+  const safeQuery = searchQuery.replace(/[^a-zA-Z0-9 _-]/g, "").trim();
   const { supabase } = await requireAdmin();
 
+  const ordersBase = supabase
+    .from("orders")
+    .select(
+      "id, order_number, customer_name, customer_phone, status, payment_status, total_payable, created_at, rider_id, zone_id",
+    );
+
   const [ordersResult, ridersResult] = await Promise.all([
-    supabase
-      .from("orders")
-      .select(
-        "id, order_number, customer_name, customer_phone, status, payment_status, total_payable, created_at, rider_id, zone_id",
-      )
+    (safeQuery
+      ? ordersBase.or(
+          `order_number.ilike.%${safeQuery}%,customer_name.ilike.%${safeQuery}%,customer_phone.ilike.%${safeQuery}%`,
+        )
+      : ordersBase
+    )
       .order("created_at", { ascending: false })
       .limit(200),
     supabase
@@ -84,11 +94,45 @@ export default async function AdminOrdersPage({
     ]),
   );
 
+  // Time in the current status, from the migration 009 history. Additive:
+  // without the table or policy this stays empty and ages fall back to
+  // the order creation time.
+  const statusById = new Map(allOrders.map((order) => [order.id, order.status]));
+  const activeOrderIds = allOrders
+    .filter((order) => order.status !== "delivered" && order.status !== "cancelled")
+    .map((order) => order.id);
+  const enteredStatusAt = new Map<string, string>();
+
+  if (activeOrderIds.length > 0) {
+    const { data: events } = await supabase
+      .from("order_status_events")
+      .select("order_id, to_status, created_at")
+      .in("order_id", activeOrderIds)
+      .order("created_at", { ascending: true });
+
+    for (const event of events ?? []) {
+      if (event.to_status === statusById.get(event.order_id)) {
+        enteredStatusAt.set(event.order_id, event.created_at);
+      }
+    }
+  }
+
+  const statusAgeMinutes = (orderId: string, fallbackIso: string): number =>
+    minutesSince(enteredStatusAt.get(orderId) ?? fallbackIso);
+
+  const hrefForStatus = (status: OrderStatus | null): string => {
+    const params = new URLSearchParams();
+    if (status) params.set("status", status);
+    if (searchQuery) params.set("q", searchQuery);
+    const queryString = params.toString();
+    return queryString ? `/admin/orders?${queryString}` : "/admin/orders";
+  };
+
   const unclaimedOld = allOrders.filter(
     (order) =>
       order.rider_id === null &&
       ["confirmed", "preparing", "ready_for_pickup"].includes(order.status) &&
-      minutesSince(order.created_at) >= 10,
+      statusAgeMinutes(order.id, order.created_at) >= 10,
   );
 
   const counts = new Map<OrderStatus, number>();
@@ -109,6 +153,51 @@ export default async function AdminOrdersPage({
         title="Orders"
         description="Confirm, source, pack, dispatch, or manually assign cash-on-delivery orders."
       />
+
+      <form action="/admin/orders" method="get" className="mb-4 flex gap-2">
+        {selectedStatus && (
+          <input type="hidden" name="status" value={selectedStatus} />
+        )}
+        <div className="relative min-w-0 flex-1">
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            name="q"
+            defaultValue={searchQuery}
+            placeholder="Search order no., customer name or phone"
+            aria-label="Search orders by order number, customer name or phone"
+            className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+          />
+        </div>
+        <button
+          type="submit"
+          className="inline-flex shrink-0 items-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-slate-700"
+        >
+          Search
+        </button>
+        {searchQuery && (
+          <Link
+            href={hrefForStatus(selectedStatus)}
+            aria-label="Clear search"
+            title="Clear search"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-slate-600 shadow-sm transition hover:bg-slate-50"
+          >
+            <X size={16} aria-hidden="true" />
+          </Link>
+        )}
+      </form>
+
+      {searchQuery && (
+        <p className="mb-3 text-xs text-slate-500">
+          {formatNumber(allOrders.length)} result
+          {allOrders.length === 1 ? "" : "s"} for{" "}
+          <strong className="text-slate-800">“{searchQuery}”</strong>
+        </p>
+      )}
 
       {loadError && (
         <p
@@ -157,7 +246,7 @@ export default async function AdminOrdersPage({
 
       <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <Link
-          href="/admin/orders"
+          href={hrefForStatus(null)}
           className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
             selectedStatus === null
               ? "border-slate-900 bg-slate-900 text-white"
@@ -174,7 +263,7 @@ export default async function AdminOrdersPage({
           return (
             <Link
               key={status}
-              href={`/admin/orders?status=${status}`}
+              href={hrefForStatus(status)}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 active
                   ? "border-brand-600 bg-brand-600 text-white"
@@ -197,23 +286,33 @@ export default async function AdminOrdersPage({
             aria-hidden="true"
           />
           <p className="mt-3 text-sm font-semibold text-slate-900">
-            {selectedStatus
-              ? `No ${ORDER_STATUS[selectedStatus].label.toLowerCase()} orders`
-              : "No orders yet"}
+            {searchQuery
+              ? `No orders match “${searchQuery}”`
+              : selectedStatus
+                ? `No ${ORDER_STATUS[selectedStatus].label.toLowerCase()} orders`
+                : "No orders yet"}
           </p>
           <p className="mt-1 text-sm text-slate-600">
-            New cash-on-delivery orders will appear here automatically.
+            {searchQuery
+              ? "Try a different order number, customer name, or phone."
+              : "New cash-on-delivery orders will appear here automatically."}
           </p>
         </div>
       ) : (
         <ul className="space-y-3">
           {orders.map((order) => {
+            const inStatusMinutes = statusAgeMinutes(order.id, order.created_at);
             const unclaimedMinutes =
               order.rider_id === null &&
               ["confirmed", "preparing", "ready_for_pickup"].includes(order.status)
-                ? minutesSince(order.created_at)
+                ? inStatusMinutes
                 : 0;
-            const needsAttention = unclaimedMinutes >= 10;
+            const pendingConfirmMinutes =
+              order.status === "pending" ? inStatusMinutes : 0;
+            const longTripMinutes =
+              order.status === "out_for_delivery" ? inStatusMinutes : 0;
+            const needsAttention =
+              unclaimedMinutes >= 10 || pendingConfirmMinutes >= 30;
 
             return (
               <li key={order.id}>
@@ -233,9 +332,25 @@ export default async function AdminOrdersPage({
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 ring-1 ring-inset ring-slate-200">
                           {PAYMENT_LABEL[order.payment_status] ?? order.payment_status}
                         </span>
-                        {needsAttention && (
+                        {unclaimedMinutes >= 10 && (
                           <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-700 ring-1 ring-inset ring-red-200">
-                            Unclaimed {ageLabel(unclaimedMinutes)}
+                            No rider · {ageLabel(unclaimedMinutes)}
+                          </span>
+                        )}
+                        {pendingConfirmMinutes >= 10 && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ring-1 ring-inset ${
+                              pendingConfirmMinutes >= 30
+                                ? "bg-red-50 text-red-700 ring-red-200"
+                                : "bg-amber-50 text-amber-700 ring-amber-200"
+                            }`}
+                          >
+                            Awaiting confirmation · {ageLabel(pendingConfirmMinutes)}
+                          </span>
+                        )}
+                        {longTripMinutes >= 45 && (
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-700 ring-1 ring-inset ring-amber-200">
+                            On trip · {ageLabel(longTripMinutes)}
                           </span>
                         )}
                       </div>

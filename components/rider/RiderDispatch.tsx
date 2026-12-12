@@ -69,6 +69,21 @@ function mapHref(lat: number | null, lng: number | null, address: string): strin
   )}`;
 }
 
+function payoutText(riderCost: number): string {
+  return riderCost > 0 ? formatBdt(riderCost) : "Pending";
+}
+
+function nextActionFor(order: RiderActiveOrder): string {
+  switch (order.status) {
+    case "ready_for_pickup":
+      return "Confirm pickup at the hub";
+    case "out_for_delivery":
+      return "Collect the cash and complete delivery";
+    default:
+      return "Wait for the hub to mark it ready";
+  }
+}
+
 function PickupStops({
   stops,
 }: {
@@ -235,12 +250,24 @@ function PoolCard({
           </p>
         </div>
 
-        <div className="rounded-xl bg-emerald-50 px-3 py-2 text-right ring-1 ring-inset ring-emerald-200">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-            Earn / Collect COD
-          </p>
-          <p className="text-lg font-black text-emerald-900">
-            {formatBdt(order.total_payable)}
+        <div className="w-full rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-inset ring-emerald-200 sm:w-auto sm:min-w-36 sm:text-right">
+          <div className="flex items-baseline justify-between gap-3 sm:block">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+              You earn
+            </p>
+            <p
+              className={`text-lg font-black ${
+                order.rider_cost > 0 ? "text-emerald-900" : "text-amber-700"
+              }`}
+            >
+              {payoutText(order.rider_cost)}
+            </p>
+          </div>
+          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-slate-600 sm:border-0 sm:pt-0">
+            Collect COD{" "}
+            <span className="font-black text-slate-900">
+              {formatBdt(order.total_payable)}
+            </span>
           </p>
         </div>
       </div>
@@ -297,13 +324,26 @@ function ActiveOrderCard({
           <p className="mt-1 text-xs text-slate-500">
             {formatNumber(order.distance_km)} km · {ageLabel(order.created_at)}
           </p>
-        </div>
-        <div className="text-right">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-            Collect COD
+          <p className="mt-1 text-[11px] font-bold text-brand-700">
+            Next: {nextActionFor(order)}
           </p>
-          <p className="text-lg font-black text-slate-900">
-            {formatBdt(order.total_payable)}
+        </div>
+        <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-right">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+            You earn
+          </p>
+          <p
+            className={`text-base font-black ${
+              order.rider_cost > 0 ? "text-emerald-900" : "text-amber-700"
+            }`}
+          >
+            {payoutText(order.rider_cost)}
+          </p>
+          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] text-slate-600">
+            COD{" "}
+            <span className="font-bold text-slate-900">
+              {formatBdt(order.total_payable)}
+            </span>
           </p>
         </div>
       </div>
@@ -702,13 +742,27 @@ export default function RiderDispatch({
         <RiderLiveGps orders={mine.active} />
       </div>
 
+      {tab !== "cash" && (
+        <p className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] leading-relaxed text-emerald-900">
+          <Banknote size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>You earn</strong> the payout shown on each order.{" "}
+            <strong>Collect COD</strong> is cash you collect for the customer and
+            return to admin — it is not your payout.
+          </span>
+        </p>
+      )}
+
       {tab === "pool" && (
         <section className="mt-4 space-y-3">
           {pool.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
               <Bike size={30} className="mx-auto text-slate-400" aria-hidden="true" />
               <p className="mt-3 text-base font-bold text-slate-900">No orders in the pool</p>
-              <p className="mt-1 text-sm text-slate-600">New confirmed orders will appear here automatically.</p>
+              <p className="mt-1 text-sm text-slate-600">
+                New confirmed orders appear here automatically every 10 seconds.
+                Keep this tab open while you are available.
+              </p>
             </div>
           ) : (
             pool.map((order) => (
@@ -729,7 +783,10 @@ export default function RiderDispatch({
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
               <Truck size={30} className="mx-auto text-slate-400" aria-hidden="true" />
               <p className="mt-3 text-base font-bold text-slate-900">No active deliveries</p>
-              <p className="mt-1 text-sm text-slate-600">Claim an order from the New Pool to start.</p>
+              <p className="mt-1 text-sm text-slate-600">
+                Accept an order from New Pool. When admin marks it ready, confirm
+                pickup here.
+              </p>
             </div>
           ) : (
             mine.active.map((order) => (
@@ -801,7 +858,10 @@ export default function RiderDispatch({
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Delivered today</h2>
             {mine.delivered_today.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-600">No deliveries completed today yet.</p>
+              <p className="mt-3 text-sm text-slate-600">
+                No deliveries completed today yet. Your payout appears here after
+                your first completed order.
+              </p>
             ) : (
               <ul className="mt-3 divide-y divide-slate-100">
                 {mine.delivered_today.map((order) => (

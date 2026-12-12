@@ -131,6 +131,7 @@ export default async function RiderOrderPage({
         status: order.status,
         created_at: order.created_at,
         total_payable: total,
+        rider_cost: Number(order.rider_cost),
         distance_km: Number(order.distance_km),
         delivery_address: order.delivery_address,
         delivery_note: order.delivery_note,
@@ -173,9 +174,15 @@ export default async function RiderOrderPage({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right">
+        <div className="shrink-0 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right">
           <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Cash to collect</p>
           <p className="text-xl font-black text-emerald-900">{formatBdt(total)}</p>
+          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-emerald-800">
+            Your payout{" "}
+            <span className="font-black">
+              {formatBdt(Number(order.rider_cost))}
+            </span>
+          </p>
         </div>
       </div>
 
