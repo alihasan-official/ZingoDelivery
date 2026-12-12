@@ -337,7 +337,7 @@ export default function ChittagongMapPicker({
               event.preventDefault();
               void runSearch();
             }}
-            className="flex items-center gap-1.5"
+            className="flex w-full min-w-0 items-center gap-2"
           >
             <div className="relative min-w-0 flex-1">
               <Search
@@ -349,7 +349,7 @@ export default function ChittagongMapPicker({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search area, road or landmark in Chittagong"
-                className="field-compact pl-9 pr-8"
+                className="min-w-0 flex-1 field-compact pl-9 pr-8"
                 aria-label="Search for a location in Chittagong"
               />
               {query.length > 0 && (
@@ -416,7 +416,7 @@ export default function ChittagongMapPicker({
             </p>
           )}
 
-          <div className="hide-scrollbar mt-1.5 flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className="hide-scrollbar flex w-full max-w-full overflow-x-auto gap-2 pb-1">
             {CHITTAGONG_AREAS.map((area) => (
               <button
                 key={area.name}
@@ -431,9 +431,23 @@ export default function ChittagongMapPicker({
         </div>
 
         <div className="relative">
+          <button
+            type="button"
+            onClick={useCurrentLocation}
+            disabled={locating}
+            className="inline-flex min-h-10 w-full items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-2 text-[11px] font-bold text-brand-700 shadow-md backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
+          >
+            {locating ? (
+              <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <LocateFixed size={13} aria-hidden="true" />
+            )}
+            {locating ? "Locating…" : "Use My GPS"}
+          </button>
+
           <div
             ref={containerRef}
-            className="h-[220px] w-full overflow-hidden bg-surface-2 sm:h-[260px]"
+            className="max-w-full w-full h-56 rounded-xl overflow-hidden relative bg-surface-2 sm:h-[260px]"
           />
 
           <div className="glass pointer-events-none absolute left-2 top-2 z-[500] rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted shadow-sm">
@@ -441,19 +455,6 @@ export default function ChittagongMapPicker({
           </div>
 
           <div className="absolute right-2 top-2 z-[500] flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={useCurrentLocation}
-              disabled={locating}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-2 text-[11px] font-bold text-brand-700 shadow-md backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
-            >
-              {locating ? (
-                <Loader2 size={13} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <LocateFixed size={13} aria-hidden="true" />
-              )}
-              {locating ? "Locating…" : "Use My GPS"}
-            </button>
             {value && (
               <button
                 type="button"

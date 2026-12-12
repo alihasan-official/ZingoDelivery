@@ -78,7 +78,7 @@ export default function CheckoutForm({
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [zoneSheetOpen, setZoneSheetOpen] = useState(false);
   const [zoneSearch, setZoneSearch] = useState("");
-  const [mapOpen, setMapOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(true);
   const zoneTriggerRef = useRef<HTMLButtonElement>(null);
 
   const zone = zones.find((entry) => entry.id === zoneId) ?? null;
@@ -272,7 +272,7 @@ export default function CheckoutForm({
   return (
     <form
       action={formAction}
-      className="container-page max-w-3xl py-3 pb-28 sm:py-5 sm:pb-28 lg:max-w-6xl lg:pb-8"
+      className="container-page max-w-3xl overflow-x-hidden max-w-full py-3 pb-28 sm:py-5 sm:pb-28 lg:max-w-6xl lg:pb-8"
     >
       <div className="mb-3">
         <div className="flex items-center gap-3">
@@ -446,7 +446,7 @@ export default function CheckoutForm({
             </div>
           </section>
 
-          <section className="card overflow-hidden">
+          <section className="card overflow-hidden overflow-x-hidden max-w-full">
             <StepHeader step={2} title="Delivery" icon={MapPin} />
             <div className="p-3.5 sm:p-5">
               <div>
@@ -571,9 +571,9 @@ export default function CheckoutForm({
                     <span className="block truncate text-sm font-bold text-content">
                       {point
                         ? "Location pinned"
-                        : "Pin location on map"}
+                        : "Pin delivery location *"}
                       <span className="ml-1.5 text-[11px] font-medium text-subtle">
-                        optional
+                        *
                       </span>
                     </span>
                     <span className="block truncate text-[11px] text-subtle">
@@ -581,7 +581,7 @@ export default function CheckoutForm({
                         ? "Locating…"
                         : point && straightKm !== null
                           ? `~${formatNumber(straightKm)} km straight-line from hub`
-                          : "Improves the delivery distance estimate"}
+                          : "Required so the rider can find your exact spot"}
                     </span>
                   </span>
                   <ChevronDown
@@ -592,7 +592,7 @@ export default function CheckoutForm({
                 </button>
 
                 {mapOpen && (
-                  <div id="checkout-map-panel" className="mt-2.5">
+                  <div id="checkout-map-panel" className="mt-2.5 overflow-x-hidden max-w-full">
                     <DeliveryMap
                       hub={hub}
                       value={point}
@@ -791,7 +791,7 @@ export default function CheckoutForm({
             <div className="mt-4">
               <SubmitButton
                 pendingLabel="Placing order…"
-                disabled={belowMinimum || locating}
+                disabled={belowMinimum || locating || !point}
                 className="min-h-12 w-full !rounded-2xl text-base font-black"
               >
                 <ShieldCheck size={17} aria-hidden="true" />
@@ -966,7 +966,11 @@ export default function CheckoutForm({
             <p className="truncate text-lg font-black leading-tight text-content">
               {totalFrom !== null ? `${formatBdt(totalFrom)}+` : "Choose a zone"}
             </p>
-            {belowMinimum ? (
+            {!point ? (
+              <p className="truncate text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                Please pin your delivery location on the map
+              </p>
+            ) : belowMinimum ? (
               <p className="truncate text-[10px] font-semibold text-amber-700 dark:text-amber-400">
                 Add {formatBdt(shortfall)} to meet the minimum
               </p>
@@ -978,7 +982,7 @@ export default function CheckoutForm({
           </div>
           <SubmitButton
             pendingLabel="Placing…"
-            disabled={belowMinimum || locating}
+            disabled={belowMinimum || locating || !point}
             className="min-h-11 shrink-0 !rounded-2xl px-5 text-sm font-black"
           >
             <ShieldCheck size={16} aria-hidden="true" />
