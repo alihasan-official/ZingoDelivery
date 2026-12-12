@@ -57,7 +57,7 @@ function MarginLine({
     >
       {negative ? "Loss" : "Margin"} {formatBdt(Math.abs(margin))}
       {percent !== null && (
-        <span className="font-medium text-slate-500">
+        <span className="font-medium text-muted">
           {" "}
           ({negative ? "-" : ""}
           {percent.toFixed(0)}%)
@@ -173,14 +173,14 @@ function SourceEditor({
   const lowStock = available <= lowStockThreshold;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
+    <div className="rounded-2xl border border-line bg-surface-2/60 p-3">
       <form action={formAction}>
         <input type="hidden" name="id" value={source.id} />
         <input type="hidden" name="product_id" value={productId} />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 ring-1 ring-inset ring-slate-200">
+            <span className="inline-flex items-center rounded-full bg-surface px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
               {sourceLabel(source.source_type, source.supplier_id, supplierNames)}
             </span>
             <MarginLine
@@ -190,7 +190,7 @@ function SourceEditor({
           </div>
 
           <p
-            className={`text-xs font-semibold ${lowStock ? "text-red-600" : "text-slate-500"}`}
+            className={`text-xs font-semibold ${lowStock ? "text-red-600" : "text-muted"}`}
           >
             {available} available
             {lowStock ? ` · low stock (≤ ${lowStockThreshold})` : ""}
@@ -307,11 +307,11 @@ function AddSourceForm({
     <form
       ref={formRef}
       action={formAction}
-      className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white p-3"
+      className="mt-3 rounded-2xl border border-dashed border-line bg-surface p-3"
     >
       <input type="hidden" name="product_id" value={productId} />
 
-      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">
         Add a stock source
       </p>
 
@@ -376,20 +376,20 @@ export default function InventoryManager({
     <section className={`${adminCard} mt-5 p-4 sm:p-5`}>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-bold text-content">
             Hybrid inventory
           </h2>
-          <p className="mt-0.5 text-sm text-slate-600">
+          <p className="mt-0.5 text-sm text-muted">
             Own stock is reserved first; supplier stock fills the rest.
           </p>
         </div>
-        <p className="text-sm font-bold text-slate-900">
+        <p className="text-sm font-bold text-content">
           {totalAvailable} total available
         </p>
       </div>
 
       {sources.length === 0 ? (
-        <p className="rounded-xl bg-slate-50 px-3 py-4 text-sm text-slate-600">
+        <p className="rounded-xl bg-surface-2 px-3 py-4 text-sm text-muted">
           No stock sources yet. Add your own warehouse stock, a supplier
           source, or both.
         </p>

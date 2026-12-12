@@ -136,7 +136,7 @@ export default async function AdminDashboardPage() {
       hint: "Placed since midnight (Dhaka)",
       href: "/admin/orders",
       icon: ShoppingBag,
-      badge: "bg-brand-50 text-brand-600",
+      badge: "bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-300",
     },
     {
       label: "Pending Fulfillment",
@@ -144,7 +144,7 @@ export default async function AdminDashboardPage() {
       hint: "Tasks not yet packed",
       href: "/admin/orders",
       icon: ClipboardList,
-      badge: "bg-sky-50 text-sky-600",
+      badge: "bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-200",
     },
     {
       label: "Live Products",
@@ -152,7 +152,7 @@ export default async function AdminDashboardPage() {
       hint: "Published with stock on hand",
       href: "/admin/products",
       icon: Package,
-      badge: "bg-emerald-50 text-emerald-600",
+      badge: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-200",
     },
     {
       label: "Low Stock Alerts",
@@ -160,7 +160,7 @@ export default async function AdminDashboardPage() {
       hint: "Visible products at or below threshold",
       href: "/admin/products",
       icon: AlertTriangle,
-      badge: "bg-amber-50 text-amber-600",
+      badge: "bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-200",
     },
     {
       label: "Pending Rider Cash",
@@ -168,7 +168,7 @@ export default async function AdminDashboardPage() {
       hint: `${formatNumber(pendingCashCount)} collection(s) awaiting deposit`,
       href: "/admin/cod",
       icon: Wallet,
-      badge: "bg-red-50 text-red-600",
+      badge: "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-200",
     },
   ];
 
@@ -228,7 +228,7 @@ export default async function AdminDashboardPage() {
       {loadError && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           Some dashboard figures could not be loaded. Refresh to retry.
         </p>
@@ -247,13 +247,13 @@ export default async function AdminDashboardPage() {
               <Icon size={17} aria-hidden="true" />
             </span>
             <span>
-              <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              <span className="block text-[11px] font-bold uppercase tracking-wide text-muted">
                 {label}
               </span>
-              <span className="mt-1 block text-2xl font-black tracking-tight text-slate-900">
+              <span className="mt-1 block text-2xl font-black tracking-tight text-content">
                 {value}
               </span>
-              <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>
+              <span className="mt-0.5 block text-xs text-muted">{hint}</span>
             </span>
           </Link>
         ))}
@@ -261,7 +261,7 @@ export default async function AdminDashboardPage() {
 
       <section className="mt-7">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
             Action queue
           </h2>
           {queueItems.length > 0 && (
@@ -273,7 +273,7 @@ export default async function AdminDashboardPage() {
 
         {queueItems.length === 0 ? (
           <div
-            className={`${adminCard} flex items-center gap-3 p-4 text-sm text-slate-600`}
+            className={`${adminCard} flex items-center gap-3 p-4 text-sm text-muted`}
           >
             <CheckCircle2
               size={18}
@@ -297,12 +297,12 @@ export default async function AdminDashboardPage() {
                   <Icon size={16} aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-slate-900">
+                  <span className="block text-sm font-bold text-content">
                     {label}
                   </span>
-                  <span className="block text-xs text-slate-500">{hint}</span>
+                  <span className="block text-xs text-muted">{hint}</span>
                 </span>
-                <span className="shrink-0 text-xl font-black tracking-tight text-slate-900">
+                <span className="shrink-0 text-xl font-black tracking-tight text-content">
                   {formatNumber(count)}
                 </span>
               </Link>
@@ -312,27 +312,27 @@ export default async function AdminDashboardPage() {
       </section>
 
       <section className="mt-7">
-        <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+        <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
           Quick actions
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <Link
             href="/admin/products/new"
-            className={`${adminCard} flex items-center gap-3 p-4 text-sm font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700`}
+            className={`${adminCard} flex items-center gap-3 p-4 text-sm font-semibold text-muted transition hover:border-brand-300 hover:text-brand-700`}
           >
             <PlusCircle size={19} className="text-brand-600" aria-hidden="true" />
             Add a product
           </Link>
           <Link
             href="/admin/suppliers?new=1"
-            className={`${adminCard} flex items-center gap-3 p-4 text-sm font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700`}
+            className={`${adminCard} flex items-center gap-3 p-4 text-sm font-semibold text-muted transition hover:border-brand-300 hover:text-brand-700`}
           >
             <Store size={19} className="text-brand-600" aria-hidden="true" />
             Add a supplier
           </Link>
           <Link
             href="/admin/zones"
-            className={`${adminCard} flex items-center gap-3 p-4 text-sm font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700`}
+            className={`${adminCard} flex items-center gap-3 p-4 text-sm font-semibold text-muted transition hover:border-brand-300 hover:text-brand-700`}
           >
             <MapPin size={19} className="text-brand-600" aria-hidden="true" />
             Manage delivery zones

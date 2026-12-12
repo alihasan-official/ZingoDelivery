@@ -19,11 +19,11 @@ export default function PageHeader({
             {eyebrow}
           </p>
         )}
-        <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="mt-1 text-2xl font-black tracking-tight text-content sm:text-3xl">
           {title}
         </h1>
         {description && (
-          <p className="mt-1 max-w-2xl text-sm text-slate-600">{description}</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>
         )}
       </div>
       {action && <div className="shrink-0">{action}</div>}

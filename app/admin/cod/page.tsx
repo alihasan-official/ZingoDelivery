@@ -158,14 +158,14 @@ export default async function AdminCodPage({
       {loadError && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           The COD ledger could not be fully loaded. Refresh to retry.
         </p>
       )}
 
       {pendingRequests.length > 0 && (
-        <section className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        <section className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/40">
           <h2 className="text-sm font-black text-amber-900">
             Deposit verifications waiting ({pendingRequests.length})
           </h2>
@@ -177,16 +177,16 @@ export default async function AdminCodPage({
             {pendingRequests.map((request) => (
               <li
                 key={request.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 shadow-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2.5 shadow-sm"
               >
                 <span className="min-w-0 text-sm">
-                  <strong className="text-slate-900">
+                  <strong className="text-content">
                     {formatBdt(Number(request.amount))}
                   </strong>{" "}
-                  <span className="text-slate-600">
+                  <span className="text-muted">
                     · {riderLabel(depositRiderById.get(request.rider_id)?.full_name, depositRiderById.get(request.rider_id)?.phone, request.rider_id)}
                   </span>
-                  <span className="block text-[11px] text-slate-500">
+                  <span className="block text-[11px] text-muted">
                     {formatDhakaDateTime(request.created_at)}
                     {request.note ? ` · ${request.note}` : ""}
                   </span>
@@ -207,7 +207,7 @@ export default async function AdminCodPage({
                     <input type="hidden" name="decision" value="rejected" />
                     <button
                       type="submit"
-                      className="inline-flex min-h-9 items-center rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                      className="inline-flex min-h-9 items-center rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900 dark:hover:bg-red-900/50"
                     >
                       Reject
                     </button>
@@ -221,35 +221,35 @@ export default async function AdminCodPage({
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className={`${adminCard} p-4`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Pending rider cash
           </p>
           <p className="mt-1 text-2xl font-black tracking-tight text-red-700">
             {formatBdt(pendingCash)}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             {pendingRows.length} open entr{pendingRows.length === 1 ? "y" : "ies"}
           </p>
         </div>
         <div className={`${adminCard} p-4`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Deposited to date
           </p>
           <p className="mt-1 text-2xl font-black tracking-tight text-emerald-700">
             {formatBdt(depositedTotal)}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             Across every reconciled and partial deposit
           </p>
         </div>
         <div className={`${adminCard} p-4`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Fully reconciled
           </p>
-          <p className="mt-1 text-2xl font-black tracking-tight text-slate-900">
+          <p className="mt-1 text-2xl font-black tracking-tight text-content">
             {reconciledRows.length}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             Orders with cash closed out
           </p>
         </div>
@@ -269,8 +269,8 @@ export default async function AdminCodPage({
               href={href}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 active
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
+                  ? "border-content bg-content text-canvas"
+                  : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
               }`}
             >
               {tab.label} · {tab.count}
@@ -283,15 +283,15 @@ export default async function AdminCodPage({
         <div className={`${adminCard} mt-3 px-6 py-14 text-center`}>
           <Wallet
             size={30}
-            className="mx-auto text-slate-400"
+            className="mx-auto text-subtle"
             aria-hidden="true"
           />
-          <p className="mt-3 text-sm font-semibold text-slate-900">
+          <p className="mt-3 text-sm font-semibold text-content">
             {filter === "all"
               ? "No COD collections yet"
               : "Nothing in this bucket"}
           </p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-slate-600">
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
             Ledger entries appear when a rider confirms delivery and collects
             cash from the customer.
           </p>
@@ -317,12 +317,12 @@ export default async function AdminCodPage({
                       {order ? (
                         <Link
                           href={`/admin/orders/${order.id}`}
-                          className="text-sm font-black tracking-tight text-slate-900 hover:text-brand-700"
+                          className="text-sm font-black tracking-tight text-content hover:text-brand-700"
                         >
                           {order.order_number}
                         </Link>
                       ) : (
-                        <span className="text-sm font-black text-slate-900">
+                        <span className="text-sm font-black text-content">
                           Order removed
                         </span>
                       )}
@@ -330,11 +330,11 @@ export default async function AdminCodPage({
                         {isOpen ? "Awaiting deposit" : "Reconciled"}
                       </StatusPill>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-muted">
                       {order?.customer_name ?? "Customer"} ·{" "}
                       {riderLabel(rider?.full_name, rider?.phone, row.rider_id)}
                     </p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-subtle">
                       Collected {formatDhakaDateTime(row.created_at)}
                       {row.reconciled_at &&
                         ` · Reconciled ${formatDhakaDateTime(row.reconciled_at)}`}
@@ -342,51 +342,51 @@ export default async function AdminCodPage({
                   </div>
 
                   <div className="text-right">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                       Outstanding
                     </p>
-                    <p className="text-lg font-black text-slate-900">
+                    <p className="text-lg font-black text-content">
                       {formatBdt(outstanding)}
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-3 grid grid-cols-3 gap-2">
-                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-surface-2 px-2.5 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                       Expected
                     </p>
-                    <p className="text-sm font-bold text-slate-900">
+                    <p className="text-sm font-bold text-content">
                       {formatBdt(Number(row.expected_amount))}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-surface-2 px-2.5 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                       Collected
                     </p>
-                    <p className="text-sm font-bold text-slate-900">
+                    <p className="text-sm font-bold text-content">
                       {formatBdt(Number(row.collected_amount))}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-surface-2 px-2.5 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                       Deposited
                     </p>
-                    <p className="text-sm font-bold text-slate-900">
+                    <p className="text-sm font-bold text-content">
                       {formatBdt(Number(row.deposited_amount))}
                     </p>
                   </div>
                 </div>
 
                 {isOpen ? (
-                  <div className="mt-3 border-t border-slate-100 pt-3">
+                  <div className="mt-3 border-t border-line pt-3">
                     <CodReconcileForm
                       ledgerId={row.id}
                       outstanding={outstanding}
                     />
                   </div>
                 ) : (
-                  <p className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-2 text-xs font-semibold text-emerald-700">
+                  <p className="mt-3 flex items-center gap-1.5 border-t border-line pt-2 text-xs font-semibold text-emerald-700">
                     <CheckCircle2 size={14} aria-hidden="true" />
                     Cash fully handed over and reconciled.
                   </p>

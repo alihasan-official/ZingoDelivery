@@ -41,7 +41,7 @@ export function TaskProgressForm({
           {FULFILLMENT_ACTION_LABEL[status]}
         </SubmitButton>
       ) : (
-        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900">
           <CheckCircle2 size={13} aria-hidden="true" />
           Packed
         </span>
@@ -111,7 +111,7 @@ export function OrderWorkflowActions({
             Mark ready for pickup
           </SubmitButton>
           {!allPacked && (
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[11px] text-muted">
               {taskCount === 0
                 ? "This order has no fulfillment tasks."
                 : "All fulfillment tasks must be packed first."}

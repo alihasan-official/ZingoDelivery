@@ -166,7 +166,7 @@ export default async function AdminReturnsPage({
       {loadError && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           Some return requests could not be fully loaded. Refresh to retry.
         </p>
@@ -174,36 +174,36 @@ export default async function AdminReturnsPage({
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className={`${adminCard} p-4`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Awaiting review
           </p>
           <p className="mt-1 text-2xl font-black tracking-tight text-amber-700">
             {formatNumber(requestedRows.length)}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             Requests needing an approve or reject decision
           </p>
         </div>
         <div className={`${adminCard} p-4`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Approved · cash pending
           </p>
           <p className="mt-1 text-2xl font-black tracking-tight text-sky-700">
             {formatBdt(approvedTotal)}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             {formatNumber(approvedRows.length)} approved request
             {approvedRows.length === 1 ? "" : "s"} awaiting handover
           </p>
         </div>
         <div className={`${adminCard} p-4`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Refunded to date
           </p>
           <p className="mt-1 text-2xl font-black tracking-tight text-emerald-700">
             {formatBdt(refundedTotal)}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             {formatNumber(refundedRows.length)} completed ·{" "}
             {formatNumber(rejectedRows.length)} rejected
           </p>
@@ -224,8 +224,8 @@ export default async function AdminReturnsPage({
               href={href}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 active
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
+                  ? "border-content bg-content text-canvas"
+                  : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
               }`}
             >
               {tab.label} · {counts[tab.value]}
@@ -238,15 +238,15 @@ export default async function AdminReturnsPage({
         <div className={`${adminCard} mt-3 px-6 py-14 text-center`}>
           <RotateCcw
             size={30}
-            className="mx-auto text-slate-400"
+            className="mx-auto text-subtle"
             aria-hidden="true"
           />
-          <p className="mt-3 text-sm font-semibold text-slate-900">
+          <p className="mt-3 text-sm font-semibold text-content">
             {filter === "all"
               ? "No return requests yet"
               : "Nothing in this bucket"}
           </p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted">
             Cancelled orders land here automatically. Customer return requests
             appear as soon as they are submitted.
           </p>
@@ -267,12 +267,12 @@ export default async function AdminReturnsPage({
                       {order ? (
                         <Link
                           href={`/admin/orders/${order.id}`}
-                          className="text-sm font-black tracking-tight text-slate-900 hover:text-brand-700"
+                          className="text-sm font-black tracking-tight text-content hover:text-brand-700"
                         >
                           {order.order_number}
                         </Link>
                       ) : (
-                        <span className="text-sm font-black text-slate-900">
+                        <span className="text-sm font-black text-content">
                           Order removed
                         </span>
                       )}
@@ -285,38 +285,38 @@ export default async function AdminReturnsPage({
                       {order && <OrderStatusPill status={order.status} />}
                     </div>
 
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-muted">
                       {order?.customer_name ?? "Customer"} ·{" "}
                       {order?.customer_phone ?? "No phone"} · Requested{" "}
                       {formatDhakaDateTime(row.created_at)}
                     </p>
                     {order?.delivered_at && (
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-subtle">
                         Delivered {formatDhakaDateTime(order.delivered_at)}
                       </p>
                     )}
                   </div>
 
                   <div className="text-right">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                       Refund
                     </p>
-                    <p className="text-lg font-black text-slate-900">
+                    <p className="text-lg font-black text-content">
                       {refund > 0 ? formatBdt(refund) : "No cash"}
                     </p>
                     {order && (
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-subtle">
                         Order total {formatBdt(Number(order.total_payable))}
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                     Customer reason
                   </p>
-                  <p className="mt-0.5 text-sm text-slate-700">{row.reason}</p>
+                  <p className="mt-0.5 text-sm text-muted">{row.reason}</p>
                 </div>
 
                 {row.proof_image_url && (
@@ -333,7 +333,7 @@ export default async function AdminReturnsPage({
                           alt={`Proof for ${order?.order_number ?? "return request"}`}
                           loading="lazy"
                           referrerPolicy="no-referrer"
-                          className="h-20 w-20 rounded-xl border border-slate-200 object-cover transition group-hover:opacity-90"
+                          className="h-20 w-20 rounded-xl border border-line object-cover transition group-hover:opacity-90"
                         />
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 group-hover:text-brand-800">
                           <ImageIcon size={13} aria-hidden="true" />
@@ -345,7 +345,7 @@ export default async function AdminReturnsPage({
                         href={row.proof_image_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2"
                       >
                         <ImageIcon size={13} aria-hidden="true" />
                         Open proof attachment
@@ -355,10 +355,10 @@ export default async function AdminReturnsPage({
                 )}
 
                 {row.admin_decision_note && (
-                  <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-600">
+                  <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">
                     <CheckCircle2
                       size={13}
-                      className="mt-0.5 shrink-0 text-slate-400"
+                      className="mt-0.5 shrink-0 text-subtle"
                       aria-hidden="true"
                     />
                     {row.admin_decision_note}
@@ -366,7 +366,7 @@ export default async function AdminReturnsPage({
                 )}
 
                 {row.status === "requested" && (
-                  <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3 md:grid-cols-2">
+                  <div className="mt-3 grid gap-3 border-t border-line pt-3 md:grid-cols-2">
                     <div>
                       <p className="mb-2 text-xs font-bold uppercase tracking-wide text-emerald-700">
                         Approve return
@@ -385,7 +385,7 @@ export default async function AdminReturnsPage({
                         returnId={row.id}
                         orderId={row.order_id}
                       />
-                      <p className="mt-2 flex items-start gap-1 text-[11px] text-slate-500">
+                      <p className="mt-2 flex items-start gap-1 text-[11px] text-muted">
                         <XCircle
                           size={12}
                           className="mt-0.5 shrink-0"
@@ -398,7 +398,7 @@ export default async function AdminReturnsPage({
                 )}
 
                 {row.status === "approved" && (
-                  <div className="mt-3 border-t border-slate-100 pt-3">
+                  <div className="mt-3 border-t border-line pt-3">
                     <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-700">
                       <Banknote size={13} aria-hidden="true" />
                       Hand back the cash
@@ -411,7 +411,7 @@ export default async function AdminReturnsPage({
                 )}
 
                 {(row.status === "rejected" || row.status === "refunded") && (
-                  <p className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-2 text-xs font-semibold text-slate-500">
+                  <p className="mt-3 flex items-center gap-1.5 border-t border-line pt-2 text-xs font-semibold text-muted">
                     {row.status === "refunded" ? (
                       <CheckCircle2
                         size={14}

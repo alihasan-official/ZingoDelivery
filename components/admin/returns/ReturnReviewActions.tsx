@@ -50,12 +50,12 @@ export function ApproveReturnForm({
           step="0.01"
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+          className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-content shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
         />
         <button
           type="button"
           onClick={() => setAmount(maxAmount.toFixed(2))}
-          className="shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+          className="shrink-0 rounded-lg border border-line bg-surface px-2.5 py-2 text-xs font-semibold text-muted shadow-sm hover:bg-surface-2"
         >
           Full {formatBdt(maxAmount)}
         </button>

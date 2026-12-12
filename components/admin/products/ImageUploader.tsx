@@ -68,7 +68,7 @@ export default function ImageUploader({
     <div>
       <span className={adminLabel}>Product image</span>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50">
+        <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-line bg-surface-2">
           {value ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -79,7 +79,7 @@ export default function ImageUploader({
           ) : (
             <ImagePlus
               size={26}
-              className="text-slate-400"
+              className="text-subtle"
               aria-hidden="true"
             />
           )}
@@ -125,7 +125,7 @@ export default function ImageUploader({
                   onChange("");
                   setError(null);
                 }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900 dark:hover:bg-red-900/50"
               >
                 <Trash2 size={15} aria-hidden="true" />
                 Remove
@@ -133,7 +133,7 @@ export default function ImageUploader({
             )}
           </div>
 
-          <p className="mt-2 max-w-sm text-xs text-slate-500">
+          <p className="mt-2 max-w-sm text-xs text-muted">
             Photos are resized to max 800px in WebP (JPEG fallback) before
             uploading, so gallery photos stay fast.
           </p>

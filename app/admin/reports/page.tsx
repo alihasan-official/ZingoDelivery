@@ -84,9 +84,9 @@ const ID_CHUNK_SIZE = 150;
 type MetricTone = "revenue" | "cost" | "refund";
 
 const METRIC_TONES: Record<MetricTone, string> = {
-  revenue: "bg-emerald-50 text-emerald-700",
-  cost: "bg-slate-100 text-slate-700",
-  refund: "bg-red-50 text-red-700",
+  revenue: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200",
+  cost: "bg-surface-2 text-muted",
+  refund: "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-200",
 };
 
 function round2(value: number): number {
@@ -391,8 +391,8 @@ export default async function AdminReportsPage({
                 href={`/admin/reports?range=${preset.key}`}
                 className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
+                    ? "border-content bg-content text-canvas"
+                    : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
                 }`}
               >
                 {preset.label}
@@ -409,7 +409,7 @@ export default async function AdminReportsPage({
             <div className="w-36">
               <label
                 htmlFor="report-from"
-                className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500"
+                className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-muted"
               >
                 From
               </label>
@@ -425,7 +425,7 @@ export default async function AdminReportsPage({
             <div className="w-36">
               <label
                 htmlFor="report-to"
-                className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500"
+                className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-muted"
               >
                 To
               </label>
@@ -444,7 +444,7 @@ export default async function AdminReportsPage({
           </form>
         </div>
 
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-muted">
           {rangeDetail} · {formatNumber(orderCount)} delivered order
           {orderCount === 1 ? "" : "s"} · Times shown in Asia/Dhaka
         </p>
@@ -453,7 +453,7 @@ export default async function AdminReportsPage({
       {range.invalidCustom && (
         <p
           role="alert"
-          className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+          className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900"
         >
           Pick a valid custom range with the start date on or before the end
           date. Showing the last 30 days instead.
@@ -463,7 +463,7 @@ export default async function AdminReportsPage({
       {loadError && (
         <p
           role="alert"
-          className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           Some report figures could not be loaded. Refresh to retry.
         </p>
@@ -473,7 +473,7 @@ export default async function AdminReportsPage({
         className={`${adminCard} mt-3 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between`}
       >
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted">
             <TrendingUp size={14} aria-hidden="true" />
             Gross contribution
           </p>
@@ -484,26 +484,26 @@ export default async function AdminReportsPage({
           >
             {formatBdt(grossContribution)}
           </p>
-          <p className="mt-1 max-w-xl text-xs text-slate-500">
+          <p className="mt-1 max-w-xl text-xs text-muted">
             Product and delivery revenue, minus product COGS, rider cost,
             packaging cost, and approved refunds.
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:shrink-0">
-          <div className="rounded-xl bg-slate-50 px-3 py-2">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+          <div className="rounded-xl bg-surface-2 px-3 py-2">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
               Orders
             </p>
-            <p className="text-xl font-black tracking-tight text-slate-900">
+            <p className="text-xl font-black tracking-tight text-content">
               {formatNumber(orderCount)}
             </p>
           </div>
-          <div className="rounded-xl bg-slate-50 px-3 py-2">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+          <div className="rounded-xl bg-surface-2 px-3 py-2">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
               Net margin
             </p>
-            <p className="text-xl font-black tracking-tight text-slate-900">
+            <p className="text-xl font-black tracking-tight text-content">
               {formatNumber(round2(netMargin))}%
             </p>
           </div>
@@ -515,10 +515,10 @@ export default async function AdminReportsPage({
           <div key={label} className={`${adminCard} p-4`}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
                   {label}
                 </p>
-                <p className="mt-1 text-xl font-black tracking-tight text-slate-900">
+                <p className="mt-1 text-xl font-black tracking-tight text-content">
                   {formatBdt(value)}
                 </p>
               </div>
@@ -528,7 +528,7 @@ export default async function AdminReportsPage({
                 <Icon size={17} aria-hidden="true" />
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">{hint}</p>
+            <p className="mt-1 text-xs text-muted">{hint}</p>
           </div>
         ))}
       </div>
@@ -536,16 +536,16 @@ export default async function AdminReportsPage({
       <section className={`${adminCard} mt-5 p-5`}>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
               Own stock vs supplier sales
             </h2>
-            <p className="mt-1 max-w-2xl text-xs text-slate-500">
+            <p className="mt-1 max-w-2xl text-xs text-muted">
               Revenue and purchase cost split by the stock source actually used
               to fulfill delivered orders. This sourcing split is admin-only and
               never reaches customers or riders.
             </p>
           </div>
-          <p className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+          <p className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
             <ReceiptText size={13} aria-hidden="true" />
             {formatNumber(orderCount)} orders in range
           </p>
@@ -563,19 +563,19 @@ export default async function AdminReportsPage({
             return (
               <div
                 key={source.label}
-                className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4"
+                className="rounded-2xl border border-line bg-surface-2/60 p-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-content">
                     <Icon size={15} aria-hidden="true" />
                     {source.label}
                   </p>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-inset ring-slate-200">
+                  <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-bold text-muted ring-1 ring-inset ring-line">
                     {formatNumber(round2(share))}% of sales
                   </span>
                 </div>
 
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-line">
                   <div
                     className={`h-full rounded-full ${
                       own ? "bg-brand-600" : "bg-sky-500"
@@ -585,35 +585,35 @@ export default async function AdminReportsPage({
                 </div>
 
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                  <div className="rounded-xl bg-white px-3 py-2">
-                    <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-surface px-3 py-2">
+                    <dt className="text-[10px] font-bold uppercase tracking-wide text-muted">
                       Units sold
                     </dt>
-                    <dd className="font-bold text-slate-900">
+                    <dd className="font-bold text-content">
                       {formatNumber(source.units)}
                     </dd>
                   </div>
-                  <div className="rounded-xl bg-white px-3 py-2">
-                    <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-surface px-3 py-2">
+                    <dt className="text-[10px] font-bold uppercase tracking-wide text-muted">
                       Revenue
                     </dt>
-                    <dd className="font-bold text-slate-900">
+                    <dd className="font-bold text-content">
                       {formatBdt(source.revenue)}
                     </dd>
                   </div>
-                  <div className="rounded-xl bg-white px-3 py-2">
-                    <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-surface px-3 py-2">
+                    <dt className="text-[10px] font-bold uppercase tracking-wide text-muted">
                       COGS
                     </dt>
-                    <dd className="font-bold text-slate-900">
+                    <dd className="font-bold text-content">
                       {formatBdt(source.cogs)}
                     </dd>
                   </div>
-                  <div className="rounded-xl bg-white px-3 py-2">
-                    <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <div className="rounded-xl bg-surface px-3 py-2">
+                    <dt className="text-[10px] font-bold uppercase tracking-wide text-muted">
                       Gross
                     </dt>
-                    <dd className="font-bold text-slate-900">
+                    <dd className="font-bold text-content">
                       {formatBdt(source.gross)}
                     </dd>
                   </div>
@@ -624,7 +624,7 @@ export default async function AdminReportsPage({
         </div>
       </section>
 
-      <p className="mt-4 rounded-2xl bg-slate-100 px-3 py-2.5 text-xs text-slate-600">
+      <p className="mt-4 rounded-2xl bg-surface-2 px-3 py-2.5 text-xs text-muted">
         Reports use orders with status <strong>delivered</strong> and a delivery
         timestamp inside the selected window. Refunds count rows marked approved
         or refunded. Revenue and costs are derived from order snapshots, so later

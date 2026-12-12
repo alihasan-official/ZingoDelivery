@@ -60,10 +60,10 @@ export default async function AdminSuppliersPage({
 
       {rows.length === 0 ? (
         <div className={`${adminCard} px-6 py-12 text-center`}>
-          <p className="text-sm font-semibold text-slate-900">
+          <p className="text-sm font-semibold text-content">
             No suppliers yet
           </p>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted">
             Add the shops and wholesalers you source from in Chittagong.
           </p>
         </div>
@@ -74,7 +74,7 @@ export default async function AdminSuppliersPage({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate text-sm font-bold text-slate-900">
+                    <h2 className="truncate text-sm font-bold text-content">
                       {supplier.name}
                     </h2>
                     <StatusPill
@@ -84,7 +84,7 @@ export default async function AdminSuppliersPage({
                     </StatusPill>
                   </div>
 
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                     {supplier.phone && (
                       <span className="inline-flex items-center gap-1">
                         <Phone size={12} aria-hidden="true" />
@@ -100,7 +100,7 @@ export default async function AdminSuppliersPage({
                   </div>
 
                   {supplier.notes && (
-                    <p className="mt-2 line-clamp-2 max-w-2xl text-xs text-slate-600">
+                    <p className="mt-2 line-clamp-2 max-w-2xl text-xs text-muted">
                       {supplier.notes}
                     </p>
                   )}

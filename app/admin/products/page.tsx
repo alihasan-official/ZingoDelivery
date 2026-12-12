@@ -144,7 +144,7 @@ export default async function AdminProductsPage({
       {loadFailed && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           Some catalog data could not be loaded. Refresh to retry.
         </p>
@@ -152,15 +152,15 @@ export default async function AdminProductsPage({
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className={`${adminCard} p-3`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Total
           </p>
-          <p className="text-xl font-black text-slate-900">
+          <p className="text-xl font-black text-content">
             {formatNumber(rows.length)}
           </p>
         </div>
         <div className={`${adminCard} p-3`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Live
           </p>
           <p className="text-xl font-black text-emerald-700">
@@ -168,7 +168,7 @@ export default async function AdminProductsPage({
           </p>
         </div>
         <div className={`${adminCard} p-3`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Out of stock
           </p>
           <p className="text-xl font-black text-amber-700">
@@ -176,13 +176,13 @@ export default async function AdminProductsPage({
           </p>
         </div>
         <div className={`${adminCard} p-3`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Low stock
           </p>
           <p className="text-xl font-black text-red-600">
             {formatNumber(lowStockCount)}
           </p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-muted">
             {formatNumber(hiddenCount)} hidden
           </p>
         </div>
@@ -202,8 +202,8 @@ export default async function AdminProductsPage({
               href={href}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 active
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
+                  ? "border-content bg-content text-canvas"
+                  : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
               }`}
             >
               {tab.label} · {counts[tab.value]}
@@ -216,13 +216,13 @@ export default async function AdminProductsPage({
         <div className={`${adminCard} px-6 py-12 text-center`}>
           <Package
             size={28}
-            className="mx-auto text-slate-400"
+            className="mx-auto text-subtle"
             aria-hidden="true"
           />
-          <p className="mt-3 text-sm font-semibold text-slate-900">
+          <p className="mt-3 text-sm font-semibold text-content">
             {rows.length === 0 ? "No products yet" : "Nothing in this bucket"}
           </p>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted">
             {rows.length === 0
               ? "Add your first product, then attach own-warehouse or supplier stock."
               : "Switch tabs to see the rest of the catalog."}
@@ -248,7 +248,7 @@ export default async function AdminProductsPage({
             return (
               <li key={product.id} className={`${adminCard} p-4`}>
                 <div className="flex items-start gap-3">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-2">
                     {product.image_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -260,7 +260,7 @@ export default async function AdminProductsPage({
                     ) : (
                       <Package
                         size={20}
-                        className="text-slate-400"
+                        className="text-subtle"
                         aria-hidden="true"
                       />
                     )}
@@ -270,37 +270,37 @@ export default async function AdminProductsPage({
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/admin/products/${product.id}`}
-                        className="truncate text-sm font-bold text-slate-900 hover:text-brand-700"
+                        className="truncate text-sm font-bold text-content hover:text-brand-700"
                       >
                         {product.name}
                       </Link>
                       <ProductStatusPill status={effective} />
                       {lowStock && (
-                        <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-600 ring-1 ring-inset ring-red-200">
+                        <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-600 ring-1 ring-inset ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900">
                           Low stock
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                    <p className="mt-0.5 truncate text-xs text-muted">
                       {product.sku ?? "No SKU"} ·{" "}
                       {categoryName ?? "No category"} · {product.unit_label}
                     </p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                      <span className="font-bold text-slate-900">
+                      <span className="font-bold text-content">
                         {formatBdt(Number(product.selling_price))}
                       </span>
                       <span
                         className={
                           lowStock || effective === "out_of_stock"
                             ? "font-semibold text-red-600"
-                            : "text-slate-500"
+                            : "text-muted"
                         }
                       >
                         {formatNumber(available)} available
                       </span>
-                      <span className="text-slate-500">
+                      <span className="text-muted">
                         {formatNumber(sourceCount)} source
                         {sourceCount === 1 ? "" : "s"}
                       </span>

@@ -72,7 +72,7 @@ function WorkflowTimeline({ status }: { status: OrderStatus }) {
               className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${
                 complete
                   ? "bg-emerald-600 text-white ring-emerald-600"
-                  : "bg-white text-slate-300 ring-slate-300"
+                  : "bg-surface text-subtle ring-line"
               }`}
             >
               {complete ? (
@@ -84,10 +84,10 @@ function WorkflowTimeline({ status }: { status: OrderStatus }) {
             <span
               className={`text-sm ${
                 active
-                  ? "font-bold text-slate-900"
+                  ? "font-bold text-content"
                   : complete
-                    ? "font-medium text-slate-700"
-                    : "text-slate-400"
+                    ? "font-medium text-muted"
+                    : "text-subtle"
               }`}
             >
               {step === "pending"
@@ -251,7 +251,7 @@ export default async function AdminOrderDetailPage({
       {loadError && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           Some order data could not be loaded. Refresh to retry.
         </p>
@@ -277,7 +277,7 @@ export default async function AdminOrderDetailPage({
         <div className="space-y-4">
           <section className={`${adminCard} p-4`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
                 Workflow
               </h2>
               <OrderStatusPill status={order.status} />
@@ -293,13 +293,13 @@ export default async function AdminOrderDetailPage({
             </div>
 
             {order.status === "ready_for_pickup" && (
-              <div className="mt-4 border-t border-slate-100 pt-3">
+              <div className="mt-4 border-t border-line pt-3">
                 <AssignRiderForm
                   orderId={order.id}
                   currentRiderId={order.rider_id}
                   riders={riderOptions}
                 />
-                <p className="mt-2 text-[11px] text-slate-500">
+                <p className="mt-2 text-[11px] text-muted">
                   Riders only see orders assigned to them. The rider confirms
                   pickup in their delivery console, then collects the COD
                   amount on delivery.
@@ -308,7 +308,7 @@ export default async function AdminOrderDetailPage({
             )}
 
             {order.status === "out_for_delivery" && rider && (
-              <div className="mt-4 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-800">
+              <div className="mt-4 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
                 <span className="font-semibold">
                   {rider.full_name?.trim() || rider.phone}
                 </span>{" "}
@@ -319,50 +319,50 @@ export default async function AdminOrderDetailPage({
           </section>
 
           <section className={`${adminCard} p-4`}>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
               Items
             </h2>
-            <ul className="mt-3 divide-y divide-slate-100">
+            <ul className="mt-3 divide-y divide-line">
               {items.map((item) => (
                 <li
                   key={item.id}
                   className="flex items-center justify-between gap-3 py-2 text-sm"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-900">
+                    <p className="truncate font-semibold text-content">
                       {item.product_name_snapshot}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted">
                       {item.quantity} × {formatBdt(Number(item.unit_price))}
                     </p>
                   </div>
-                  <span className="shrink-0 font-bold text-slate-900">
+                  <span className="shrink-0 font-bold text-content">
                     {formatBdt(Number(item.unit_price) * Number(item.quantity))}
                   </span>
                 </li>
               ))}
             </ul>
 
-            <dl className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-sm">
+            <dl className="mt-3 space-y-1.5 border-t border-line pt-3 text-sm">
               <div className="flex items-center justify-between">
-                <dt className="text-slate-600">Subtotal</dt>
-                <dd className="font-semibold text-slate-900">
+                <dt className="text-muted">Subtotal</dt>
+                <dd className="font-semibold text-content">
                   {formatBdt(Number(order.subtotal))}
                 </dd>
               </div>
               <div className="flex items-center justify-between">
-                <dt className="text-slate-600">
+                <dt className="text-muted">
                   Delivery
                   {Number(order.distance_km) > 0 &&
                     ` · ${formatNumber(Number(order.distance_km))} km (${order.distance_method})`}
                 </dt>
-                <dd className="font-semibold text-slate-900">
+                <dd className="font-semibold text-content">
                   {deliveryFee > 0 ? formatBdt(deliveryFee) : "Free"}
                 </dd>
               </div>
-              <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-                <dt className="font-bold text-slate-900">Total payable</dt>
-                <dd className="text-lg font-black text-slate-900">
+              <div className="flex items-center justify-between border-t border-line pt-2">
+                <dt className="font-bold text-content">Total payable</dt>
+                <dd className="text-lg font-black text-content">
                   {formatBdt(Number(order.total_payable))}
                 </dd>
               </div>
@@ -371,15 +371,15 @@ export default async function AdminOrderDetailPage({
 
           <section className={`${adminCard} p-4`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
                 Fulfillment
               </h2>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 ring-1 ring-inset ring-slate-200">
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
                 Internal only
               </span>
             </div>
 
-            <p className="mt-1 flex items-start gap-1 text-[11px] text-slate-500">
+            <p className="mt-1 flex items-start gap-1 text-[11px] text-muted">
               <ShieldAlert
                 size={12}
                 className="mt-0.5 shrink-0 text-amber-600"
@@ -390,7 +390,7 @@ export default async function AdminOrderDetailPage({
             </p>
 
             {tasks.length === 0 ? (
-              <p className="mt-3 rounded-xl bg-slate-50 px-3 py-3 text-sm text-slate-600">
+              <p className="mt-3 rounded-xl bg-surface-2 px-3 py-3 text-sm text-muted">
                 No fulfillment tasks. Orders placed through checkout always
                 split into own/supplier tasks automatically.
               </p>
@@ -407,15 +407,15 @@ export default async function AdminOrderDetailPage({
                   return (
                     <li
                       key={task.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/60 p-3"
+                      className="rounded-xl border border-line bg-surface-2/60 p-3"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">
+                          <p className="truncate text-sm font-semibold text-content">
                             {task.quantity} ×{" "}
                             {item?.product_name_snapshot ?? "Order item"}
                           </p>
-                          <p className="mt-0.5 text-xs text-slate-600">
+                          <p className="mt-0.5 text-xs text-muted">
                             {task.source_type === "own"
                               ? "Own stock"
                               : `Supplier: ${supplier?.name ?? "Unknown"}`}
@@ -423,7 +423,7 @@ export default async function AdminOrderDetailPage({
                               ? ` · ${supplier.phone}`
                               : ""}
                           </p>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-muted">
                             Cost {formatBdt(Number(task.unit_purchase_cost))} ×{" "}
                             {task.quantity} = {formatBdt(lineCost)}
                           </p>
@@ -446,33 +446,33 @@ export default async function AdminOrderDetailPage({
             )}
 
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              <div className="rounded-xl bg-slate-50 px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              <div className="rounded-xl bg-surface-2 px-3 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                   Goods cost
                 </p>
-                <p className="text-sm font-black text-slate-900">
+                <p className="text-sm font-black text-content">
                   {formatBdt(goodsCost)}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              <div className="rounded-xl bg-surface-2 px-3 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                   Gross margin
                 </p>
-                <p className="text-sm font-black text-slate-900">
+                <p className="text-sm font-black text-content">
                   {formatBdt(grossMargin)}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              <div className="rounded-xl bg-surface-2 px-3 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                   Net after rider + pack
                 </p>
-                <p className="text-sm font-black text-slate-900">
+                <p className="text-sm font-black text-content">
                   {formatBdt(netMargin)}
                 </p>
               </div>
             </div>
 
-            <div className="mt-3 border-t border-slate-100 pt-3">
+            <div className="mt-3 border-t border-line pt-3">
               <OrderCostsForm
                 orderId={order.id}
                 packagingCost={Number(order.packaging_cost)}
@@ -482,10 +482,10 @@ export default async function AdminOrderDetailPage({
           </section>
 
           <section className={`${adminCard} p-4`}>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
               Delivery details
             </h2>
-            <div className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
+            <div className="mt-3 grid gap-2 text-sm text-muted sm:grid-cols-2">
               <p className="flex items-start gap-2">
                 <UserRound
                   size={15}
@@ -516,7 +516,7 @@ export default async function AdminOrderDetailPage({
                 {order.delivery_address}
               </p>
               {order.delivery_note && (
-                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 sm:col-span-2">
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 sm:col-span-2 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
                   Delivery note: {order.delivery_note}
                 </p>
               )}
@@ -528,7 +528,7 @@ export default async function AdminOrderDetailPage({
                     alt="Proof of delivery"
                     className="max-h-64 w-full rounded-xl object-cover"
                   />
-                  <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                  <p className="mt-1 text-[11px] font-semibold text-muted">
                     Proof of delivery{order.proof_attached_at
                       ? ` · ${formatDhakaDateTime(order.proof_attached_at)}`
                       : ""}
@@ -536,7 +536,7 @@ export default async function AdminOrderDetailPage({
                 </div>
               )}
               {review && (
-                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 sm:col-span-2">
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 sm:col-span-2 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
                   Customer rating: {review.overall_rating}/5 overall
                   {review.rider_rating !== null
                     ? ` · Rider ${review.rider_rating}/5`
@@ -545,7 +545,7 @@ export default async function AdminOrderDetailPage({
                 </p>
               )}
               {zone?.areas_description && (
-                <p className="text-xs text-slate-500 sm:col-span-2">
+                <p className="text-xs text-muted sm:col-span-2">
                   {zone.areas_description}
                 </p>
               )}
@@ -564,14 +564,14 @@ export default async function AdminOrderDetailPage({
             )}
 
             {order.admin_notes && (
-              <p className="mt-3 whitespace-pre-line rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p className="mt-3 whitespace-pre-line rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                 {order.admin_notes}
               </p>
             )}
           </section>
 
           {canCancel && (
-            <section className="rounded-2xl border border-red-200 bg-red-50/60 p-4">
+            <section className="rounded-2xl border border-red-200 bg-red-50/60 p-4 dark:border-red-900">
               <h2 className="text-sm font-bold text-red-800">Cancel order</h2>
               <p className="mt-0.5 text-xs text-red-700">
                 Admin cancellation releases every reserved stock unit and logs a
@@ -589,12 +589,12 @@ export default async function AdminOrderDetailPage({
 
         <aside className="space-y-4">
           <section className={`${adminCard} p-4`}>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
               Status timeline
             </h2>
 
             {isCancelled ? (
-              <div className="mt-3 flex items-start gap-2 rounded-xl bg-red-50 px-3 py-3 text-sm text-red-800">
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-red-50 px-3 py-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">
                 <XCircle
                   size={17}
                   className="mt-0.5 shrink-0"
@@ -609,14 +609,14 @@ export default async function AdminOrderDetailPage({
             )}
 
             {order.delivered_at && (
-              <p className="mt-3 border-t border-slate-100 pt-2 text-xs text-slate-500">
+              <p className="mt-3 border-t border-line pt-2 text-xs text-muted">
                 Delivered {formatDhakaDateTime(order.delivered_at)}
               </p>
             )}
           </section>
 
           <section className={`${adminCard} p-4`}>
-            <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-slate-500">
+            <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-muted">
               <Wallet size={14} aria-hidden="true" />
               Cash on delivery
             </h2>
@@ -624,20 +624,20 @@ export default async function AdminOrderDetailPage({
             {cod ? (
               <dl className="mt-3 space-y-1.5 text-sm">
                 <div className="flex items-center justify-between">
-                  <dt className="text-slate-600">Expected</dt>
-                  <dd className="font-semibold text-slate-900">
+                  <dt className="text-muted">Expected</dt>
+                  <dd className="font-semibold text-content">
                     {formatBdt(Number(cod.collected_amount))}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-slate-600">Deposited</dt>
-                  <dd className="font-semibold text-slate-900">
+                  <dt className="text-muted">Deposited</dt>
+                  <dd className="font-semibold text-content">
                     {formatBdt(Number(cod.deposited_amount))}
                   </dd>
                 </div>
-                <div className="flex items-center justify-between border-t border-slate-100 pt-1.5">
-                  <dt className="font-semibold text-slate-900">Outstanding</dt>
-                  <dd className="font-black text-slate-900">
+                <div className="flex items-center justify-between border-t border-line pt-1.5">
+                  <dt className="font-semibold text-content">Outstanding</dt>
+                  <dd className="font-black text-content">
                     {formatBdt(codOutstanding)}
                   </dd>
                 </div>
@@ -659,7 +659,7 @@ export default async function AdminOrderDetailPage({
                 </Link>
               </dl>
             ) : (
-              <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-500">
+              <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">
                 <ClipboardList
                   size={13}
                   className="mt-0.5 shrink-0"
@@ -672,7 +672,7 @@ export default async function AdminOrderDetailPage({
           </section>
 
           <section className={`${adminCard} p-4`}>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
               Fulfillment progress
             </h2>
             <ol className="mt-3 space-y-2">
@@ -687,10 +687,10 @@ export default async function AdminOrderDetailPage({
                     key={step}
                     className="flex items-center justify-between text-sm"
                   >
-                    <span className="text-slate-600">
+                    <span className="text-muted">
                       {FULFILLMENT_LABEL[step]}
                     </span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-content">
                       {count}
                       {total > 0 ? ` / ${total}` : ""}
                     </span>
@@ -698,7 +698,7 @@ export default async function AdminOrderDetailPage({
                 );
               })}
             </ol>
-            <p className="mt-2 flex items-start gap-1 text-[11px] text-slate-500">
+            <p className="mt-2 flex items-start gap-1 text-[11px] text-muted">
               <Package size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
               Pack every task before marking the order ready for pickup.
             </p>

@@ -50,8 +50,8 @@ function NavItems({ pathname }: { pathname: string }) {
             aria-current={active ? "page" : undefined}
             className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition ${
               active
-                ? "bg-brand-50 text-brand-700"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                ? "bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
+                : "text-muted hover:bg-surface-2 hover:text-content"
             }`}
           >
             <Icon size={17} aria-hidden="true" />
@@ -92,20 +92,20 @@ export default function AdminShell({
 
   return (
     <div className="mx-auto flex w-full max-w-7xl gap-6 px-4 py-6">
-      <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-60 shrink-0 flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm md:flex">
+      <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-60 shrink-0 flex-col rounded-2xl border border-line bg-surface p-3 shadow-sm md:flex">
         <div className="px-2 pb-3">
           <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
             Admin panel
           </p>
-          <p className="mt-1 truncate text-xs text-slate-500">{adminName}</p>
+          <p className="mt-1 truncate text-xs text-muted">{adminName}</p>
         </div>
 
         <NavItems pathname={pathname} />
 
-        <div className="mt-auto border-t border-slate-100 pt-3">
+        <div className="mt-auto border-t border-line pt-3">
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted transition hover:bg-surface-2 hover:text-content"
           >
             <Store size={17} aria-hidden="true" />
             View storefront
@@ -118,12 +118,12 @@ export default function AdminShell({
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm"
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-muted shadow-sm"
           >
             <Menu size={18} aria-hidden="true" />
             Menu
           </button>
-          <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
+          <span className="text-xs font-bold uppercase tracking-wide text-muted">
             Admin panel
           </span>
         </div>
@@ -144,13 +144,13 @@ export default function AdminShell({
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 h-full w-full bg-slate-900/50"
           />
-          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white p-4 shadow-xl">
+          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface p-4 shadow-xl">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
                   Admin panel
                 </p>
-                <p className="mt-1 truncate text-sm font-semibold text-slate-900">
+                <p className="mt-1 truncate text-sm font-semibold text-content">
                   {adminName}
                 </p>
               </div>
@@ -158,7 +158,7 @@ export default function AdminShell({
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close menu"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-muted hover:bg-surface-2"
               >
                 <X size={18} aria-hidden="true" />
               </button>
@@ -166,11 +166,11 @@ export default function AdminShell({
 
             <NavItems pathname={pathname} />
 
-            <div className="mt-auto border-t border-slate-100 pt-3">
+            <div className="mt-auto border-t border-line pt-3">
               <Link
                 href="/"
                 onClick={() => setDrawerOpen(false)}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted hover:bg-surface-2"
               >
                 <Store size={17} aria-hidden="true" />
                 View storefront

@@ -159,7 +159,7 @@ export default async function AdminRidersPage({
       {loadError && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           Riders could not be fully loaded. Refresh to retry.
         </p>
@@ -167,10 +167,10 @@ export default async function AdminRidersPage({
 
       <div className="grid gap-4 xl:grid-cols-[360px_1fr]">
         <section className={`${adminCard} h-fit p-4`}>
-          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
             Find an account
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-muted">
             Search by email, phone, or name. At least 2 characters.
           </p>
 
@@ -202,12 +202,12 @@ export default async function AdminRidersPage({
           {query.length >= 2 && (
             <div className="mt-4">
               {searchResult.error ? (
-                <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900">
                   Account search is unavailable. Apply migration 003 to enable
                   it.
                 </p>
               ) : matches.length === 0 ? (
-                <p className="rounded-xl bg-slate-50 px-3 py-3 text-sm text-slate-600">
+                <p className="rounded-xl bg-surface-2 px-3 py-3 text-sm text-muted">
                   No accounts matched “{query}”.
                 </p>
               ) : (
@@ -222,14 +222,14 @@ export default async function AdminRidersPage({
                     return (
                       <li
                         key={match.id}
-                        className="rounded-xl border border-slate-200 p-3"
+                        className="rounded-xl border border-line p-3"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-900">
+                            <p className="truncate text-sm font-semibold text-content">
                               {label}
                             </p>
-                            <p className="truncate text-xs text-slate-500">
+                            <p className="truncate text-xs text-muted">
                               {match.email ?? "No email"}
                               {match.phone ? ` · ${match.phone}` : ""}
                             </p>
@@ -265,7 +265,7 @@ export default async function AdminRidersPage({
                             </>
                           )}
                           {match.role === "admin" && (
-                            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                            <span className="inline-flex items-center gap-1 text-xs text-muted">
                               <ShieldCheck size={13} aria-hidden="true" />
                               Admin accounts manage riders here.
                             </span>
@@ -288,10 +288,10 @@ export default async function AdminRidersPage({
 
         <section>
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
               Rider team
             </h2>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-muted">
               {formatNumber(riders.length)} total
             </span>
           </div>
@@ -300,13 +300,13 @@ export default async function AdminRidersPage({
             <div className={`${adminCard} px-6 py-14 text-center`}>
               <Bike
                 size={28}
-                className="mx-auto text-slate-400"
+                className="mx-auto text-subtle"
                 aria-hidden="true"
               />
-              <p className="mt-3 text-sm font-semibold text-slate-900">
+              <p className="mt-3 text-sm font-semibold text-content">
                 No riders yet
               </p>
-              <p className="mx-auto mt-1 max-w-sm text-sm text-slate-600">
+              <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
                 Search for a customer account and promote them to rider to give
                 access to the delivery console.
               </p>
@@ -327,14 +327,14 @@ export default async function AdminRidersPage({
                   <li key={rider.id} className={`${adminCard} p-4`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-300">
                           <UserRound size={17} aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-slate-900">
+                          <p className="truncate text-sm font-bold text-content">
                             {label}
                           </p>
-                          <p className="truncate text-xs text-slate-500">
+                          <p className="truncate text-xs text-muted">
                             {rider.phone ?? "No phone on file"}
                           </p>
                         </div>
@@ -347,8 +347,8 @@ export default async function AdminRidersPage({
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                               rider.is_available === false
-                                ? "bg-slate-100 text-slate-500"
-                                : "bg-emerald-50 text-emerald-700"
+                                ? "bg-surface-2 text-muted"
+                                : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200"
                             }`}
                           >
                             {rider.is_available === false ? "Off duty" : "On duty"}
@@ -358,19 +358,19 @@ export default async function AdminRidersPage({
                     </div>
 
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                      <div className="rounded-xl bg-surface-2 px-2.5 py-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                           Active deliveries
                         </p>
-                        <p className="text-lg font-black text-slate-900">
+                        <p className="text-lg font-black text-content">
                           {formatNumber(activeCount)}
                         </p>
                       </div>
-                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                      <div className="rounded-xl bg-surface-2 px-2.5 py-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
                           Delivered today
                         </p>
-                        <p className="text-lg font-black text-slate-900">
+                        <p className="text-lg font-black text-content">
                           {formatNumber(deliveredToday)}
                         </p>
                       </div>
@@ -396,7 +396,7 @@ export default async function AdminRidersPage({
 
         {(openReports ?? []).length > 0 && (
           <section className="mt-6">
-            <h2 className="text-base font-black text-slate-900">
+            <h2 className="text-base font-black text-content">
               Open delivery issues ({(openReports ?? []).length})
             </h2>
             <ul className="mt-3 space-y-2">
@@ -406,7 +406,7 @@ export default async function AdminRidersPage({
                 return (
                   <li
                     key={report.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 dark:border-amber-900 dark:bg-amber-950/40"
                   >
                     <div className="min-w-0 text-sm">
                       <p className="font-bold capitalize text-amber-900">
@@ -434,7 +434,7 @@ export default async function AdminRidersPage({
                       <input type="hidden" name="report_id" value={report.id} />
                       <button
                         type="submit"
-                        className="inline-flex min-h-9 items-center rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-700"
+                        className="inline-flex min-h-9 items-center rounded-lg bg-content px-3 py-1.5 text-xs font-bold text-canvas shadow-sm transition hover:bg-content/90"
                       >
                         Mark resolved
                       </button>

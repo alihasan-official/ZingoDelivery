@@ -66,10 +66,10 @@ export default async function AdminSupportPage({
           <LifeBuoy size={13} aria-hidden="true" />
           Customer support
         </p>
-        <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900">
+        <h1 className="mt-1 text-2xl font-black tracking-tight text-content">
           Tickets
         </h1>
-        <p className="mt-0.5 text-sm text-slate-500">
+        <p className="mt-0.5 text-sm text-muted">
           Replies notify the customer in-app instantly.
         </p>
       </div>
@@ -86,7 +86,7 @@ export default async function AdminSupportPage({
                 className={`inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
                   selected
                     ? "border-brand-600 bg-brand-600 text-white shadow-sm"
-                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    : "border-line bg-surface text-muted hover:bg-surface-2"
                 }`}
               >
                 {value ? SUPPORT_STATUS_LABEL[value] : "All"}
@@ -97,22 +97,22 @@ export default async function AdminSupportPage({
       </div>
 
       {error ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-          <p className="text-sm font-semibold text-slate-700">
+        <div className="mt-4 rounded-2xl border border-dashed border-line bg-surface-2 p-6 text-center">
+          <p className="text-sm font-semibold text-muted">
             Support inbox is not available yet
           </p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-muted">
             It appears once migration 011 is applied.
           </p>
         </div>
       ) : tickets.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+        <div className="mt-4 rounded-2xl border border-dashed border-line bg-surface-2 p-6 text-center">
           <MessageSquareText
             size={24}
-            className="mx-auto text-slate-400"
+            className="mx-auto text-subtle"
             aria-hidden="true"
           />
-          <p className="mt-2 text-sm font-semibold text-slate-700">
+          <p className="mt-2 text-sm font-semibold text-muted">
             No tickets here
           </p>
         </div>
@@ -124,16 +124,16 @@ export default async function AdminSupportPage({
               <li key={ticket.id}>
                 <Link
                   href={`/admin/support/${ticket.id}`}
-                  className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-300"
+                  className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm transition hover:border-brand-300 dark:border-brand-900"
                 >
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
                     <MessageSquareText size={18} aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-slate-900">
+                    <span className="block truncate text-sm font-bold text-content">
                       {ticket.subject}
                     </span>
-                    <span className="block truncate text-[11px] text-slate-500">
+                    <span className="block truncate text-[11px] text-muted">
                       {customer?.full_name?.trim() || "Customer"}
                       {customer?.phone ? ` · ${customer.phone}` : ""} ·{" "}
                       {formatDhakaDateTime(ticket.created_at)}

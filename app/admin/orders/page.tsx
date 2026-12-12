@@ -161,7 +161,7 @@ export default async function AdminOrdersPage({
         <div className="relative min-w-0 flex-1">
           <Search
             size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
             aria-hidden="true"
           />
           <input
@@ -170,12 +170,12 @@ export default async function AdminOrdersPage({
             defaultValue={searchQuery}
             placeholder="Search order no., customer name or phone"
             aria-label="Search orders by order number, customer name or phone"
-            className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="w-full rounded-xl border border-line bg-surface py-2.5 pl-10 pr-3 text-sm text-content shadow-sm outline-none transition placeholder:text-subtle focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
         </div>
         <button
           type="submit"
-          className="inline-flex shrink-0 items-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-slate-700"
+          className="inline-flex shrink-0 items-center rounded-xl bg-content px-4 py-2.5 text-sm font-bold text-canvas shadow-sm transition hover:bg-content/90"
         >
           Search
         </button>
@@ -184,7 +184,7 @@ export default async function AdminOrdersPage({
             href={hrefForStatus(selectedStatus)}
             aria-label="Clear search"
             title="Clear search"
-            className="inline-flex shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-slate-600 shadow-sm transition hover:bg-slate-50"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl border border-line bg-surface px-3 text-muted shadow-sm transition hover:bg-surface-2"
           >
             <X size={16} aria-hidden="true" />
           </Link>
@@ -192,26 +192,26 @@ export default async function AdminOrdersPage({
       </form>
 
       {searchQuery && (
-        <p className="mb-3 text-xs text-slate-500">
+        <p className="mb-3 text-xs text-muted">
           {formatNumber(allOrders.length)} result
           {allOrders.length === 1 ? "" : "s"} for{" "}
-          <strong className="text-slate-800">“{searchQuery}”</strong>
+          <strong className="text-content">“{searchQuery}”</strong>
         </p>
       )}
 
       {loadError && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           Orders could not be fully loaded. Refresh to retry.
         </p>
       )}
 
       {unclaimedOld.length > 0 && (
-        <section className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4">
+        <section className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/40">
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
+            <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-200">
               <AlertTriangle size={18} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
@@ -226,11 +226,11 @@ export default async function AdminOrdersPage({
                   <Link
                     key={order.id}
                     href={`/admin/orders/${order.id}`}
-                    className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-900 hover:bg-red-100"
+                    className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-surface px-3 py-2 text-xs font-semibold text-red-900 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900 dark:hover:bg-red-900/50"
                   >
                     <span className="font-black">{order.order_number}</span>
                     <span className="text-red-700">{ageLabel(minutesSince(order.created_at))}</span>
-                    <span className="text-slate-500">{formatBdt(Number(order.total_payable))}</span>
+                    <span className="text-muted">{formatBdt(Number(order.total_payable))}</span>
                   </Link>
                 ))}
                 {unclaimedOld.length > 6 && (
@@ -249,8 +249,8 @@ export default async function AdminOrdersPage({
           href={hrefForStatus(null)}
           className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
             selectedStatus === null
-              ? "border-slate-900 bg-slate-900 text-white"
-              : "border-slate-200 bg-white text-slate-600 hover:border-brand-300 hover:text-brand-700"
+              ? "border-content bg-content text-canvas"
+              : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
           }`}
         >
           All · {allOrders.length}
@@ -268,8 +268,8 @@ export default async function AdminOrdersPage({
                 active
                   ? "border-brand-600 bg-brand-600 text-white"
                   : count > 0
-                    ? "border-slate-200 bg-white text-slate-700 hover:border-brand-300 hover:text-brand-700"
-                    : "border-slate-200 bg-slate-50 text-slate-400 hover:text-slate-600"
+                    ? "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
+                    : "border-line bg-surface-2 text-subtle hover:text-muted"
               }`}
             >
               {label} · {count}
@@ -282,17 +282,17 @@ export default async function AdminOrdersPage({
         <div className={`${adminCard} px-6 py-14 text-center`}>
           <ClipboardList
             size={28}
-            className="mx-auto text-slate-400"
+            className="mx-auto text-subtle"
             aria-hidden="true"
           />
-          <p className="mt-3 text-sm font-semibold text-slate-900">
+          <p className="mt-3 text-sm font-semibold text-content">
             {searchQuery
               ? `No orders match “${searchQuery}”`
               : selectedStatus
                 ? `No ${ORDER_STATUS[selectedStatus].label.toLowerCase()} orders`
                 : "No orders yet"}
           </p>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted">
             {searchQuery
               ? "Try a different order number, customer name, or phone."
               : "New cash-on-delivery orders will appear here automatically."}
@@ -319,21 +319,21 @@ export default async function AdminOrdersPage({
                 <Link
                   href={`/admin/orders/${order.id}`}
                   className={`${adminCard} block p-4 transition hover:border-brand-300 hover:shadow-md ${
-                    needsAttention ? "border-red-200 ring-1 ring-red-100" : ""
+                    needsAttention ? "border-red-200 ring-1 ring-red-100 dark:border-red-900" : ""
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-black tracking-tight text-slate-900">
+                        <span className="text-sm font-black tracking-tight text-content">
                           {order.order_number}
                         </span>
                         <OrderStatusPill status={order.status} />
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600 ring-1 ring-inset ring-slate-200">
+                        <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
                           {PAYMENT_LABEL[order.payment_status] ?? order.payment_status}
                         </span>
                         {unclaimedMinutes >= 10 && (
-                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-700 ring-1 ring-inset ring-red-200">
+                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900">
                             No rider · {ageLabel(unclaimedMinutes)}
                           </span>
                         )}
@@ -341,22 +341,22 @@ export default async function AdminOrdersPage({
                           <span
                             className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ring-1 ring-inset ${
                               pendingConfirmMinutes >= 30
-                                ? "bg-red-50 text-red-700 ring-red-200"
-                                : "bg-amber-50 text-amber-700 ring-amber-200"
+                                ? "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900"
+                                : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900"
                             }`}
                           >
                             Awaiting confirmation · {ageLabel(pendingConfirmMinutes)}
                           </span>
                         )}
                         {longTripMinutes >= 45 && (
-                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-700 ring-1 ring-inset ring-amber-200">
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900">
                             On trip · {ageLabel(longTripMinutes)}
                           </span>
                         )}
                       </div>
 
-                      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                        <span className="font-semibold text-slate-700">
+                      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                        <span className="font-semibold text-muted">
                           {order.customer_name}
                         </span>
                         <span className="inline-flex items-center gap-1">
@@ -368,10 +368,10 @@ export default async function AdminOrdersPage({
                     </div>
 
                     <div className="text-right">
-                      <p className="text-lg font-black text-slate-900">
+                      <p className="text-lg font-black text-content">
                         {formatBdt(Number(order.total_payable))}
                       </p>
-                      <p className={`text-[11px] ${order.rider_id ? "text-slate-500" : "font-semibold text-amber-700"}`}>
+                      <p className={`text-[11px] ${order.rider_id ? "text-muted" : "font-semibold text-amber-700"}`}>
                         {order.rider_id
                           ? `Rider: ${riderName.get(order.rider_id) ?? "Assigned"}`
                           : "No rider assigned"}

@@ -73,7 +73,7 @@ export default async function AdminTicketPage({
     <div>
       <Link
         href="/admin/support"
-        className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 transition hover:text-brand-700"
+        className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700"
       >
         <ArrowLeft size={13} aria-hidden="true" />
         All tickets
@@ -81,10 +81,10 @@ export default async function AdminTicketPage({
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-2xl font-black tracking-tight text-slate-900">
+          <h1 className="text-2xl font-black tracking-tight text-content">
             {ticket.subject}
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-muted">
             {customer?.full_name?.trim() || "Customer"}
             {customer?.phone ? ` · ${customer.phone}` : ""} · Opened{" "}
             {formatDhakaDateTime(ticket.created_at)}
@@ -107,17 +107,17 @@ export default async function AdminTicketPage({
 
       <form
         action={setTicketStatus}
-        className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+        className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-sm"
       >
         <input type="hidden" name="ticket_id" value={ticket.id} />
-        <label htmlFor="ticket-status" className="text-xs font-bold text-slate-600">
+        <label htmlFor="ticket-status" className="text-xs font-bold text-muted">
           Status
         </label>
         <select
           id="ticket-status"
           name="status"
           defaultValue={ticket.status}
-          className="min-h-10 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-800"
+          className="min-h-10 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-sm font-semibold text-content"
         >
           {STATUSES.map((status) => (
             <option key={status} value={status}>
@@ -127,7 +127,7 @@ export default async function AdminTicketPage({
         </select>
         <button
           type="submit"
-          className="inline-flex min-h-10 items-center rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-700"
+          className="inline-flex min-h-10 items-center rounded-xl bg-content px-3.5 py-1.5 text-xs font-bold text-canvas shadow-sm transition hover:bg-content/90"
         >
           Update status
         </button>
@@ -143,10 +143,10 @@ export default async function AdminTicketPage({
               key={message.id}
               className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 ${
                 mine
-                  ? "ml-auto bg-slate-900 text-white"
+                  ? "ml-auto bg-content text-canvas"
                   : isAdmin
-                    ? "border border-brand-200 bg-brand-50 text-slate-900"
-                    : "border border-slate-200 bg-white text-slate-900 shadow-sm"
+                    ? "border border-brand-200 bg-brand-50 text-content dark:border-brand-900 dark:bg-brand-950/50"
+                    : "border border-line bg-surface text-content shadow-sm"
               }`}
             >
               <p className="text-[10px] font-bold uppercase tracking-wide opacity-70">
@@ -163,8 +163,8 @@ export default async function AdminTicketPage({
         })}
       </ul>
 
-      <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-black text-slate-900">Reply to customer</h2>
+      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+        <h2 className="text-sm font-black text-content">Reply to customer</h2>
         <ReplyForm
           action={adminReply}
           ticketId={ticket.id}

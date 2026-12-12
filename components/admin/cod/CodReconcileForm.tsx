@@ -47,7 +47,7 @@ export default function CodReconcileForm({
         <button
           type="button"
           onClick={() => setAmount(outstanding.toFixed(2))}
-          className="shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+          className="shrink-0 rounded-lg border border-line bg-surface px-2.5 py-2 text-xs font-semibold text-muted shadow-sm hover:bg-surface-2"
         >
           Full {formatBdt(outstanding)}
         </button>

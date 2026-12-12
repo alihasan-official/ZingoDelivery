@@ -19,12 +19,12 @@ export default function ZoneCard({ zone }: { zone: ZoneRow }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-bold text-slate-900">{zone.name}</h2>
+            <h2 className="text-sm font-bold text-content">{zone.name}</h2>
             <StatusPill tone={zone.is_open ? "emerald" : "slate"}>
               {zone.is_open ? "Open" : "Closed"}
             </StatusPill>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-muted">
             {zone.areas_description || "No areas description"}
           </p>
         </div>

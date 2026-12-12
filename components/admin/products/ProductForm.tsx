@@ -95,7 +95,7 @@ export default function ProductForm({
       <input type="hidden" name="image_url" value={imageUrl} />
 
       <section className={`${adminCard} p-4 sm:p-5`}>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-muted">
           Basics
         </h2>
 
@@ -200,7 +200,7 @@ export default function ProductForm({
       </section>
 
       <section className={`${adminCard} p-4 sm:p-5`}>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-muted">
           Pricing &amp; visibility
         </h2>
 
@@ -239,7 +239,7 @@ export default function ProductForm({
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-[11px] leading-snug text-slate-500">
+            <p className="mt-1 text-[11px] leading-snug text-muted">
               Published products switch to <strong>Out of stock</strong>{" "}
               automatically when available stock hits zero, and return to
               Published when stock is added.{" "}
@@ -268,7 +268,7 @@ export default function ProductForm({
       </section>
 
       <section className={`${adminCard} p-4 sm:p-5`}>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-muted">
           Media
         </h2>
         <ImageUploader

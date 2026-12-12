@@ -36,12 +36,12 @@ export default function SupplierForm({
       <input type="hidden" name="lng" value={point?.lng ?? ""} />
 
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-slate-900">
+        <h2 className="text-base font-bold text-content">
           {supplier ? "Edit supplier" : "Add supplier"}
         </h2>
         <Link
           href="/admin/suppliers"
-          className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+          className="text-xs font-semibold text-muted hover:text-content"
         >
           Cancel
         </Link>
@@ -107,19 +107,19 @@ export default function SupplierForm({
           />
         </div>
 
-        <details className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:col-span-2">
+        <details className="rounded-2xl border border-line bg-surface-2/70 p-3 sm:col-span-2">
           <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-content">
               <MapPin size={15} aria-hidden="true" />
               Map location
             </span>
-            <span className="text-[11px] font-bold text-slate-500">
+            <span className="text-[11px] font-bold text-muted">
               {point
                 ? `${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}`
                 : "Not pinned"}
             </span>
           </summary>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">
             Pin the shop so riders get accurate pickup stops. Optional, but
             supplier stops without a pin are skipped in route navigation.
           </p>

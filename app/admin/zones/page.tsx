@@ -31,7 +31,7 @@ export default async function AdminZonesPage() {
       {error && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
         >
           Zones could not be loaded. Refresh to retry.
         </p>
@@ -39,15 +39,15 @@ export default async function AdminZonesPage() {
 
       <div className="mb-4 grid grid-cols-2 gap-3">
         <div className={`${adminCard} p-3`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Total zones
           </p>
-          <p className="text-xl font-black text-slate-900">
+          <p className="text-xl font-black text-content">
             {formatNumber(rows.length)}
           </p>
         </div>
         <div className={`${adminCard} p-3`}>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
             Open now
           </p>
           <p className="text-xl font-black text-emerald-700">
@@ -60,13 +60,13 @@ export default async function AdminZonesPage() {
         <div className={`${adminCard} px-6 py-12 text-center`}>
           <MapPin
             size={28}
-            className="mx-auto text-slate-400"
+            className="mx-auto text-subtle"
             aria-hidden="true"
           />
-          <p className="mt-3 text-sm font-semibold text-slate-900">
+          <p className="mt-3 text-sm font-semibold text-content">
             No zones configured
           </p>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted">
             Run the schema seed to load the Chittagong zones.
           </p>
         </div>
