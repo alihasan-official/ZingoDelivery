@@ -330,7 +330,7 @@ export default function ChittagongMapPicker({
 
   return (
     <div className="relative">
-      <div className="card-flat overflow-hidden">
+      <div className="card-flat overflow-hidden overflow-x-hidden max-w-full min-w-0">
         <div className="relative rounded-t-2xl border-b border-line p-2">
           <form
             onSubmit={(event) => {
@@ -416,7 +416,7 @@ export default function ChittagongMapPicker({
             </p>
           )}
 
-          <div className="hide-scrollbar flex w-full max-w-full overflow-x-auto gap-2 pb-1">
+          <div className="hide-scrollbar flex w-full max-w-full min-w-0 overflow-x-auto gap-2 pb-1">
             {CHITTAGONG_AREAS.map((area) => (
               <button
                 key={area.name}
@@ -435,7 +435,7 @@ export default function ChittagongMapPicker({
             type="button"
             onClick={useCurrentLocation}
             disabled={locating}
-            className="inline-flex min-h-10 w-full items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-2 text-[11px] font-bold text-brand-700 shadow-md backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
+            className="flex min-h-10 w-full max-w-full items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/95 px-3 py-2 text-[11px] font-bold text-brand-700 shadow-md backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
           >
             {locating ? (
               <Loader2 size={13} className="animate-spin" aria-hidden="true" />
@@ -447,7 +447,7 @@ export default function ChittagongMapPicker({
 
           <div
             ref={containerRef}
-            className="max-w-full w-full h-56 rounded-xl overflow-hidden relative bg-surface-2 sm:h-[260px]"
+            className="w-full max-w-full min-w-0 h-52 rounded-xl overflow-hidden relative z-0 bg-surface-2 sm:h-[260px]"
           />
 
           <div className="glass pointer-events-none absolute left-2 top-2 z-[500] rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted shadow-sm">

@@ -637,7 +637,7 @@ export default function CheckoutForm({
                       aria-hidden="true"
                     />
                   </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted min-w-0 flex-1 break-words whitespace-normal">
                     Pay the rider in BDT when your order arrives. No card or
                     online payment is needed.
                   </p>
