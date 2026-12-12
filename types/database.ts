@@ -1496,6 +1496,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      run_auto_dispatch_db_for_admin: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
       apply_trip_sequence: {
         Args: {
           p_trip_id: string;

@@ -36,7 +36,7 @@ function tripErrorMessage(message: string | undefined): string {
     return "Your admin session expired. Log in again.";
   }
   if (/function .*does not exist|42883/i.test(message)) {
-    return "Trip dispatch is not available yet. Apply migrations 016-021 first.";
+    return "Trip dispatch is not available yet. Apply migrations 016-024 first.";
   }
   return message.length <= 180
     ? message
@@ -136,18 +136,82 @@ export async function updateAutomationSettings(formData: FormData): Promise<void
   revalidatePath("/admin/dispatch");
 }
 
+type AdminSupabase = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
+
+/**
+ * DB-native dispatch (migration 023 via the 024 admin wrapper) using the
+ * admin session — used when the service-role key is missing or invalid,
+ * so "Run now" still expires/batches instead of failing on the key.
+ * Push alerts are queued in auto_dispatch_outbox for the TS engine.
+ */
+async function runDbNativeDispatch(
+  adminSupabase: AdminSupabase,
+): Promise<FormState> {
+  const { data, error } = await adminSupabase.rpc(
+    "run_auto_dispatch_db_for_admin",
+  );
+  revalidatePath("/admin/dispatch");
+  revalidatePath("/rider");
+  if (error) {
+    return {
+      error:
+        error.message ??
+        "Database dispatch failed. Apply migrations 023-024 and check the server logs.",
+      success: null,
+    };
+  }
+  const record =
+    data && typeof data === "object" && !Array.isArray(data)
+      ? (data as { [key: string]: unknown })
+      : {};
+  const readCount = (key: string): number =>
+    typeof record[key] === "number" && Number.isFinite(record[key])
+      ? (record[key] as number)
+      : 0;
+  const errors = Array.isArray(record.errors)
+    ? record.errors.filter(
+        (entry): entry is string => typeof entry === "string",
+      )
+    : [];
+
+  if (record.status === "disabled") {
+    return {
+      error: "Auto-dispatch is off. Turn it on above, then run again.",
+      success: null,
+    };
+  }
+  if (record.status === "skipped") {
+    return {
+      error: "An auto-dispatch run is already in progress. Try again in a moment.",
+      success: null,
+    };
+  }
+  if (record.status !== "completed") {
+    return {
+      error:
+        errors[0] ??
+        "Database dispatch failed. Apply migrations 023-024 and check the server logs.",
+      success: null,
+    };
+  }
+  return {
+    error: null,
+    success:
+      `Run complete (database scheduler): ${readCount("trips_created")} trip(s) created, ` +
+      `${readCount("expired_count")} expired, ${readCount("held_count")} held (no eligible rider), ` +
+      `${readCount("singles_queued")} single-order alert(s) queued for push. ` +
+      "Fix SUPABASE_SERVICE_ROLE_KEY in Vercel to also enable OSRM optimization and instant pushes.",
+  };
+}
+
 export async function runAutoDispatchNow(
   _prevState: FormState,
   _formData: FormData,
 ): Promise<FormState> {
-  await requireAdmin();
+  const { supabase: adminSupabase } = await requireAdmin();
   const supabase = getServiceSupabase();
   if (!supabase) {
-    return {
-      error:
-        "SUPABASE_SERVICE_ROLE_KEY is not set on the server, so auto-dispatch cannot run yet.",
-      success: null,
-    };
+    return runDbNativeDispatch(adminSupabase);
   }
 
   const summary = await runAutoDispatch(supabase, "admin");
@@ -167,10 +231,15 @@ export async function runAutoDispatchNow(
     };
   }
   if (summary.status === "failed") {
+    // A bad service key must not block dispatch: fall back to the
+    // DB-native engine (migration 024), which needs no server key.
+    if (summary.errors[0]?.includes("Invalid API key")) {
+      return runDbNativeDispatch(adminSupabase);
+    }
     return {
       error:
         summary.errors[0] ??
-        "Auto-dispatch failed. Apply migrations 019-020 and check the server logs.",
+        "Auto-dispatch failed. Apply migrations 019-024 and check the server logs.",
       success: null,
     };
   }

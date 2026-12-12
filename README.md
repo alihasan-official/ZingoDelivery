@@ -131,6 +131,11 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
      in `auto_dispatch_outbox` and flushed by the TypeScript engine the
      next time it runs with a valid service key. Unschedules any `022`
      job; remove with `cron.unschedule('auto-dispatch-db')`
+24. `supabase/migrations/024_auto_dispatch_admin_fallback.sql` — admin-only
+     wrapper `run_auto_dispatch_db_for_admin()` (authenticated +
+     `is_admin()` check) so Admin → Trip dispatch → "Run now" falls back
+     to the DB-native engine when `SUPABASE_SERVICE_ROLE_KEY` is missing
+     or invalid, instead of failing with "Invalid API key"
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
