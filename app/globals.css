@@ -508,15 +508,21 @@ html.dark .bg-slate-50 {
     0 12px 28px -18px rgba(15, 23, 42, 0.45);
 }
 
-/* Checkout map: grows with the phone viewport without taking over the page. */
+/* Delivery map: compact on phones and roomier on larger screens. */
 .zingo-map-canvas {
-  height: 220px;
-  height: clamp(210px, 33svh, 300px);
+  height: 180px;
+  height: clamp(170px, 24svh, 200px);
+}
+
+@media (min-width: 640px) {
+  .zingo-map-canvas {
+    height: 250px;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
   .zingo-map-canvas {
-    height: clamp(160px, 42vh, 220px);
+    height: clamp(150px, 36vh, 190px);
   }
 }
 

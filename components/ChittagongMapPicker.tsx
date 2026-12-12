@@ -158,6 +158,8 @@ export default function ChittagongMapPicker({
 
     const initial = valueRef.current ?? hubRef.current ?? CHITTAGONG_CENTER;
     const map = createMap(container, initial);
+    // Keep the top-left corner free for the current-location action.
+    map.zoomControl?.setPosition("topright");
     addChittagongBaseLayer(map);
 
     const hubMarker = L.marker([hubRef.current.lat, hubRef.current.lng], {
@@ -573,7 +575,7 @@ export default function ChittagongMapPicker({
             onClick={useCurrentLocation}
             disabled={locating}
             aria-label="Use My GPS"
-            className="absolute right-3 top-3 z-[550] inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-brand-200 bg-brand-50/95 px-3 py-1.5 text-xs font-bold text-brand-700 shadow-lg backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
+            className="absolute left-3 top-3 z-[550] inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-brand-200 bg-brand-50/95 px-3 py-1.5 text-xs font-bold text-brand-700 shadow-lg backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
           >
             {locating ? (
               <Loader2 size={14} className="animate-spin" aria-hidden="true" />
@@ -588,7 +590,7 @@ export default function ChittagongMapPicker({
             className="zingo-map-canvas relative z-0 w-full max-w-full min-w-0 overflow-hidden rounded-xl bg-surface-2"
           />
 
-          <div className="absolute right-3 top-16 z-[500] flex items-center gap-1.5">
+          <div className="absolute bottom-3 left-3 z-[550] flex items-center gap-1.5">
             {value && (
               <button
                 type="button"
