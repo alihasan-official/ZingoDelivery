@@ -20,12 +20,12 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
 import { placeOrder } from "@/app/checkout/actions";
 import type { MapPoint } from "@/components/map/mapConfig";
-import DeliveryMap from "@/components/maps/DeliveryMap";
+import CheckoutDeliveryLocationPicker from "./CheckoutDeliveryLocationPicker";
 import SubmitButton from "@/components/admin/SubmitButton";
 import { useCart } from "@/context/CartContext";
 import { haversineKm } from "@/lib/delivery/geo";
 import { emptyFormState } from "@/lib/forms/types";
-import { formatBdt, formatNumber } from "@/lib/utils/format";
+import { formatBdt } from "@/lib/utils/format";
 import type { ZoneRow } from "@/types/database";
 
 type CheckoutDefaults = {
@@ -74,7 +74,6 @@ export default function CheckoutForm({
   const [zoneId, setZoneId] = useState(initialZone?.id ?? "");
   const [point, setPoint] = useState<MapPoint | null>(null);
   const [address, setAddress] = useState(defaults.address);
-  const [locating, setLocating] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [zoneSheetOpen, setZoneSheetOpen] = useState(false);
   const [zoneSearch, setZoneSearch] = useState("");
@@ -107,13 +106,7 @@ export default function CheckoutForm({
   };
 
   const toggleMap = () => {
-    setMapOpen((open) => {
-      if (open && locating) {
-        // Unmounting the picker mid-fix would strand the submitting state.
-        setLocating(false);
-      }
-      return !open;
-    });
+    setMapOpen((open) => !open);
   };
 
   const hub = useMemo<MapPoint>(
@@ -555,66 +548,13 @@ export default function CheckoutForm({
               </div>
 
               <div className="mt-3.5">
-                <button
-                  type="button"
-                  onClick={toggleMap}
-                  aria-expanded={mapOpen}
-                  aria-controls="checkout-map-panel"
-                  className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left shadow-sm transition hover:border-brand-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                >
-                  <MapPin
-                    size={16}
-                    className="shrink-0 text-brand-600 dark:text-brand-400"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-content">
-                      {point
-                        ? "Location pinned"
-                        : "Pin delivery location *"}
-                      <span className="ml-1.5 text-[11px] font-medium text-subtle">
-                        *
-                      </span>
-                    </span>
-                    <span className="block truncate text-[11px] text-subtle">
-                      {locating
-                        ? "Locating…"
-                        : point && straightKm !== null
-                          ? `~${formatNumber(straightKm)} km straight-line from hub`
-                          : "Required so the rider can find your exact spot"}
-                    </span>
-                  </span>
-                  <ChevronDown
-                    size={16}
-                    className={`shrink-0 text-subtle transition-transform ${mapOpen ? "rotate-180" : ""}`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                {mapOpen && (
-                  <div id="checkout-map-panel" className="mt-2.5 max-w-full min-w-0">
-                    <DeliveryMap
-                      hub={hub}
-                      value={point}
-                      onChange={setPoint}
-                      onAddressSelect={(label) => setAddress(label)}
-                      onLocatingChange={setLocating}
-                      mapOpen={mapOpen}
-                    />
-                    <button
-                      type="button"
-                      onClick={toggleMap}
-                      className="mt-2 inline-flex min-h-9 items-center gap-1 px-1 text-xs font-bold text-brand-700 dark:text-brand-300"
-                    >
-                      <ChevronDown
-                        size={13}
-                        className="rotate-180"
-                        aria-hidden="true"
-                      />
-                      Hide map
-                    </button>
-                  </div>
-                )}
+                <CheckoutDeliveryLocationPicker
+                  zone={zone}
+                  selectedPoint={point}
+                  onLocationChange={setPoint}
+                  collapsed={!mapOpen}
+                  onToggle={toggleMap}
+                />
               </div>
             </div>
           </section>
@@ -792,7 +732,7 @@ export default function CheckoutForm({
             <div className="mt-4">
               <SubmitButton
                 pendingLabel="Placing order…"
-                disabled={belowMinimum || locating || !point}
+                disabled={belowMinimum || !point}
                 className="min-h-12 w-full !rounded-2xl text-base font-black"
               >
                 <ShieldCheck size={17} aria-hidden="true" />
@@ -983,7 +923,7 @@ export default function CheckoutForm({
           </div>
           <SubmitButton
             pendingLabel="Placing…"
-            disabled={belowMinimum || locating || !point}
+            disabled={belowMinimum || !point}
             className="min-h-11 shrink-0 !rounded-2xl px-5 text-sm font-black"
           >
             <ShieldCheck size={16} aria-hidden="true" />
