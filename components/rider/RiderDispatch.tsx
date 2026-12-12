@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { claimOrder, loadRiderDispatch } from "@/app/rider/actions";
+import AvailabilityToggle from "@/components/rider/AvailabilityToggle";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
@@ -435,11 +436,13 @@ export default function RiderDispatch({
   initialMine,
   riderName,
   initialError,
+  isAvailable = true,
 }: {
   initialPool: RiderPoolOrder[];
   initialMine: RiderMyOrdersPayload;
   riderName: string | null;
   initialError: string | null;
+  isAvailable?: boolean;
 }) {
   const router = useRouter();
   const activeSectionRef = useRef<HTMLElement | null>(null);
@@ -753,9 +756,22 @@ export default function RiderDispatch({
         </p>
       )}
 
+      <div className="mt-4">
+        <AvailabilityToggle available={isAvailable} />
+      </div>
+
       {tab === "pool" && (
         <section className="mt-4 space-y-3">
-          {pool.length === 0 ? (
+          {!isAvailable ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+              <Bike size={30} className="mx-auto text-slate-400" aria-hidden="true" />
+              <p className="mt-3 text-base font-bold text-slate-900">You are off duty</p>
+              <p className="mt-1 text-sm text-slate-600">
+                Turn on availability above to see and claim new pool orders.
+                Your active deliveries are unaffected.
+              </p>
+            </div>
+          ) : pool.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
               <Bike size={30} className="mx-auto text-slate-400" aria-hidden="true" />
               <p className="mt-3 text-base font-bold text-slate-900">No orders in the pool</p>

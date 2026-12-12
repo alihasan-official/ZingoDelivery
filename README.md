@@ -66,6 +66,10 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
     in-app notifications (order-status trigger + support alerts), order
     ratings/reviews, support tickets/messages, private `delivery-proofs`
     bucket with `attach_delivery_proof()`, and `get_best_seller_ids()`
+12. `supabase/migrations/012_rider_reliability.sql` — rider on/off-duty
+    availability (enforced when claiming pool orders), `cod_deposit_requests`,
+    `rider_issue_reports`, admin notification alerts for both, and the
+    rider-safe `get_rider_earnings_summary()` earnings/wallet RPC
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -81,6 +85,12 @@ addresses, favorites, notifications, reviews, support, proof photos, and best
 sellers appear. Everything is additive: without 011 those features show
 "not available yet" states and proof upload stays optional — delivery,
 checkout, and COD flows are unchanged.
+
+Run migration `012` **before** deploying the matching web build so rider
+availability, earnings, deposit requests, and issue reports appear. Without
+012 riders stay available by default, earnings show as unavailable, and
+deposit/issue submissions fail with a try-again message — dispatch, GPS, and
+COD reconciliation are unchanged.
 
 Run migration `008` **before** deploying the matching web build. The migration
 adds `public.rider_locations` to the `supabase_realtime` publication when that

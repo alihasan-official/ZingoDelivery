@@ -3,11 +3,17 @@
 import { revalidatePath } from "next/cache";
 
 import { requireRider } from "@/lib/auth/require-rider";
-import { isUuid, readDecimal, readString } from "@/lib/forms/parse";
+import {
+  isUuid,
+  readDecimal,
+  readOptionalString,
+  readString,
+} from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
 import type {
   Json,
   RiderEarningsSummary,
+  RiderIssueCategory,
   RiderMyOrdersPayload,
   RiderPoolOrder,
 } from "@/types/database";
@@ -505,8 +511,17 @@ export async function claimOrder(
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const { supabase } = await requireRider();
+  const { supabase, profile } = await requireRider();
   const orderId = readString(formData, "order_id");
+
+  // Off-duty riders cannot claim new pool orders (migration 012). Tolerate a
+  // missing column before the migration runs (value reads as undefined).
+  if (profile.is_available === false) {
+    return {
+      error: "You are off duty. Turn on availability to claim new deliveries.",
+      success: null,
+    };
+  }
 
   if (!isUuid(orderId)) {
     return { error: "Invalid order.", success: null };
@@ -574,5 +589,159 @@ export async function confirmDelivery(
   return {
     error: null,
     success: "Delivery confirmed. The cash is now in your COD ledger.",
+  };
+}
+
+export async function setAvailability(formData: FormData): Promise<void> {
+  const { supabase, user } = await requireRider();
+  const available = readString(formData, "available") === "true";
+
+  await supabase
+    .from("profiles")
+    .update({ is_available: available })
+    .eq("id", user.id);
+
+  revalidatePath("/rider");
+}
+
+async function notifyAdmins(
+  supabase: Awaited<ReturnType<typeof requireRider>>["supabase"],
+  title: string,
+  body: string,
+) {
+  const { data: admins } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("role", "admin")
+    .eq("is_active", true);
+
+  if (!admins || admins.length === 0) {
+    return;
+  }
+
+  await supabase.from("notifications").insert(
+    admins.map((admin) => ({
+      user_id: admin.id,
+      type: "system" as const,
+      title,
+      body,
+    })),
+  );
+}
+
+export async function requestCodDeposit(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase, user } = await requireRider();
+  const amount = readDecimal(formData, "amount");
+  const note = readOptionalString(formData, "note");
+
+  if (amount === null || amount <= 0 || amount > 10_000_000) {
+    return { error: "Enter the amount you deposited (more than ৳0).", success: null };
+  }
+
+  if (note && note.length > 300) {
+    return { error: "Note is too long.", success: null };
+  }
+
+  const { error } = await supabase.from("cod_deposit_requests").insert({
+    rider_id: user.id,
+    amount,
+    note,
+    status: "pending",
+  });
+
+  if (error) {
+    return {
+      error: "Deposit request could not be sent yet. Please try again shortly.",
+      success: null,
+    };
+  }
+
+  await notifyAdmins(
+    supabase,
+    "COD deposit request",
+    `A rider deposited ${amount} BDT and is waiting for verification.`,
+  );
+
+  revalidatePath("/rider/earnings");
+  revalidatePath("/admin/cod");
+
+  return {
+    error: null,
+    success: "Sent. Admin will verify and reconcile your COD desk entry.",
+  };
+}
+
+const ISSUE_CATEGORIES: RiderIssueCategory[] = [
+  "customer_unavailable",
+  "wrong_address",
+  "item_issue",
+  "payment_issue",
+  "accident",
+  "other",
+];
+
+export async function reportDeliveryIssue(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase, user } = await requireRider();
+  const orderId = readString(formData, "order_id");
+  const categoryRaw = readString(formData, "category");
+  const note = readOptionalString(formData, "note");
+
+  if (!isUuid(orderId)) {
+    return { error: "Invalid order.", success: null };
+  }
+
+  if (!(ISSUE_CATEGORIES as string[]).includes(categoryRaw)) {
+    return { error: "Choose what happened.", success: null };
+  }
+
+  if (note && note.length > 500) {
+    return { error: "Note is too long (500 characters max).", success: null };
+  }
+
+  const { data: order } = await supabase
+    .from("orders")
+    .select("id, order_number")
+    .eq("id", orderId)
+    .eq("rider_id", user.id)
+    .maybeSingle();
+
+  if (!order) {
+    return { error: "This order is not assigned to you.", success: null };
+  }
+
+  const { error } = await supabase.from("rider_issue_reports").insert({
+    rider_id: user.id,
+    order_id: orderId,
+    category: categoryRaw as RiderIssueCategory,
+    note,
+    status: "open",
+  });
+
+  if (error) {
+    return {
+      error: "Report could not be sent yet. Please try again shortly.",
+      success: null,
+    };
+  }
+
+  await notifyAdmins(
+    supabase,
+    "Delivery issue reported",
+    `Order ${order.order_number}: ${categoryRaw.replace(/_/g, " ")}.`,
+  );
+
+  revalidatePath(`/rider/orders/${orderId}`);
+  revalidatePath("/admin/riders");
+  revalidatePath(`/admin/orders/${orderId}`);
+
+  return {
+    error: null,
+    success: "Report sent to the admin team. Keep the customer updated by phone.",
   };
 }

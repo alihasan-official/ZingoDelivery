@@ -187,3 +187,20 @@ export async function setRiderActive(
       : `${name} is suspended and cannot access the rider console.`,
   );
 }
+
+export async function resolveIssueReport(formData: FormData): Promise<void> {
+  const { supabase } = await requireAdmin();
+  const reportId = readString(formData, "report_id");
+
+  if (!isUuid(reportId)) {
+    return;
+  }
+
+  await supabase
+    .from("rider_issue_reports")
+    .update({ status: "resolved" })
+    .eq("id", reportId);
+
+  revalidatePath("/admin/riders");
+  revalidatePath("/admin/orders");
+}

@@ -9,6 +9,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import PageHeader from "@/components/admin/PageHeader";
+import { resolveIssueReport } from "@/app/admin/riders/actions";
 import {
   DemoteToCustomerForm,
   PromoteToRiderForm,
@@ -21,7 +22,11 @@ import {
   adminCard,
   adminInput,
 } from "@/lib/ui/admin";
-import { formatNumber, startOfTodayDhakaIso } from "@/lib/utils/format";
+import {
+  formatDhakaDateTime,
+  formatNumber,
+  startOfTodayDhakaIso,
+} from "@/lib/utils/format";
 
 export const metadata: Metadata = { title: "Riders · Zingo Admin" };
 
@@ -52,7 +57,7 @@ export default async function AdminRidersPage({
 
   const ridersResult = await supabase
     .from("profiles")
-    .select("id, full_name, phone, role, is_active, created_at")
+    .select("id, full_name, phone, role, is_active, is_available, created_at")
     .eq("role", "rider")
     .order("created_at", { ascending: false });
 
@@ -114,6 +119,28 @@ export default async function AdminRidersPage({
     activeOrdersResult.error ??
     deliveredTodayResult.error ??
     searchResult.error;
+
+  const { data: openReports } = await supabase
+    .from("rider_issue_reports")
+    .select("*")
+    .eq("status", "open")
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  const reportOrderIds = [
+    ...new Set((openReports ?? []).map((report) => report.order_id)),
+  ];
+  const { data: reportOrders } =
+    reportOrderIds.length > 0
+      ? await supabase
+          .from("orders")
+          .select("id, order_number")
+          .in("id", reportOrderIds)
+      : { data: [] };
+  const reportOrderById = new Map(
+    (reportOrders ?? []).map((order) => [order.id, order]),
+  );
+  const riderById = new Map(riders.map((rider) => [rider.id, rider]));
 
   return (
     <div>
@@ -312,9 +339,22 @@ export default async function AdminRidersPage({
                           </p>
                         </div>
                       </div>
-                      <StatusPill tone={rider.is_active ? "emerald" : "red"}>
-                        {rider.is_active ? "Active" : "Suspended"}
-                      </StatusPill>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <StatusPill tone={rider.is_active ? "emerald" : "red"}>
+                          {rider.is_active ? "Active" : "Suspended"}
+                        </StatusPill>
+                        {rider.is_active && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                              rider.is_available === false
+                                ? "bg-slate-100 text-slate-500"
+                                : "bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {rider.is_available === false ? "Off duty" : "On duty"}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="mt-3 grid grid-cols-2 gap-2">
@@ -353,6 +393,58 @@ export default async function AdminRidersPage({
             </ul>
           )}
         </section>
+
+        {(openReports ?? []).length > 0 && (
+          <section className="mt-6">
+            <h2 className="text-base font-black text-slate-900">
+              Open delivery issues ({(openReports ?? []).length})
+            </h2>
+            <ul className="mt-3 space-y-2">
+              {(openReports ?? []).map((report) => {
+                const order = reportOrderById.get(report.order_id);
+                const rider = riderById.get(report.rider_id);
+                return (
+                  <li
+                    key={report.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5"
+                  >
+                    <div className="min-w-0 text-sm">
+                      <p className="font-bold capitalize text-amber-900">
+                        {report.category.replace(/_/g, " ")}
+                        {order && (
+                          <>
+                            {" · "}
+                            <Link
+                              href={`/admin/orders/${order.id}`}
+                              className="text-brand-700 hover:text-brand-800"
+                            >
+                              {order.order_number}
+                            </Link>
+                          </>
+                        )}
+                      </p>
+                      <p className="text-xs text-amber-800">
+                        {riderLabel(rider?.full_name ?? null, rider?.phone ?? null, report.rider_id)}
+                        {" · "}
+                        {formatDhakaDateTime(report.created_at)}
+                        {report.note ? ` · ${report.note}` : ""}
+                      </p>
+                    </div>
+                    <form action={resolveIssueReport}>
+                      <input type="hidden" name="report_id" value={report.id} />
+                      <button
+                        type="submit"
+                        className="inline-flex min-h-9 items-center rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-700"
+                      >
+                        Mark resolved
+                      </button>
+                    </form>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   );

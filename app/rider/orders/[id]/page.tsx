@@ -15,6 +15,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import IssueReportForm from "@/components/rider/IssueReportForm";
 import ProofUpload from "@/components/rider/ProofUpload";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
@@ -258,6 +259,8 @@ export default async function RiderOrderPage({
           <div className="mt-3"><DeliveryForm orderId={order.id} total={total} /></div>
         </section>
       )}
+
+      {(canPickup || canDeliver) && <IssueReportForm orderId={order.id} />}
 
       {delivered && (
         <section className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">

@@ -48,6 +48,7 @@ export type ProfileRow = {
   default_address: string | null;
   default_zone_id: string | null;
   is_active: boolean;
+  is_available: boolean;
   created_at: string;
 };
 
@@ -59,6 +60,7 @@ export type ProfileInsert = {
   default_address?: string | null;
   default_zone_id?: string | null;
   is_active?: boolean;
+  is_available?: boolean;
   created_at?: string;
 };
 
@@ -429,6 +431,62 @@ export type OrderReviewInsert = {
 };
 
 export type OrderReviewUpdate = Partial<OrderReviewRow>;
+
+export type CodDepositRequestStatus = "pending" | "approved" | "rejected";
+
+export type CodDepositRequestRow = {
+  id: string;
+  rider_id: string;
+  amount: number;
+  note: string | null;
+  status: CodDepositRequestStatus;
+  reviewed_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CodDepositRequestInsert = {
+  id?: string;
+  rider_id: string;
+  amount: number;
+  note?: string | null;
+  status?: CodDepositRequestStatus;
+  reviewed_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type CodDepositRequestUpdate = Partial<CodDepositRequestRow>;
+
+export type RiderIssueCategory =
+  | "customer_unavailable"
+  | "wrong_address"
+  | "item_issue"
+  | "payment_issue"
+  | "accident"
+  | "other";
+
+export type RiderIssueReportRow = {
+  id: string;
+  rider_id: string;
+  order_id: string;
+  category: RiderIssueCategory;
+  note: string | null;
+  status: "open" | "resolved";
+  created_at: string;
+};
+
+export type RiderIssueReportInsert = {
+  id?: string;
+  rider_id: string;
+  order_id: string;
+  category: RiderIssueCategory;
+  note?: string | null;
+  status?: "open" | "resolved";
+  created_at?: string;
+};
+
+export type RiderIssueReportUpdate = Partial<RiderIssueReportRow>;
 
 export type OrderItemRow = {
   id: string;
@@ -833,6 +891,18 @@ export type Database = {
         Update: OrderReviewUpdate;
         Relationships: [];
       };
+      cod_deposit_requests: {
+        Row: CodDepositRequestRow;
+        Insert: CodDepositRequestInsert;
+        Update: CodDepositRequestUpdate;
+        Relationships: [];
+      };
+      rider_issue_reports: {
+        Row: RiderIssueReportRow;
+        Insert: RiderIssueReportInsert;
+        Update: RiderIssueReportUpdate;
+        Relationships: [];
+      };
     };
     Views: {
       public_products_view: {
@@ -905,6 +975,10 @@ export type Database = {
           p_limit?: number;
         };
         Returns: string[];
+      };
+      get_rider_earnings_summary: {
+        Args: Record<string, never>;
+        Returns: Json;
       };
       get_rider_my_orders: {
         Args: Record<string, never>;

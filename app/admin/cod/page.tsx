@@ -2,6 +2,7 @@ import { CheckCircle2, ClipboardList, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { reviewDepositRequest } from "@/app/admin/cod/actions";
 import CodReconcileForm from "@/components/admin/cod/CodReconcileForm";
 import PageHeader from "@/components/admin/PageHeader";
 import StatusPill from "@/components/admin/StatusPill";
@@ -103,6 +104,29 @@ export default async function AdminCodPage({
       ? allRows
       : allRows.filter((row) => row.status === filter);
 
+  const { data: depositRequests } = await supabase
+    .from("cod_deposit_requests")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  const depositRiderIds = [
+    ...new Set((depositRequests ?? []).map((request) => request.rider_id)),
+  ];
+  const { data: depositRiders } =
+    depositRiderIds.length > 0
+      ? await supabase
+          .from("profiles")
+          .select("id, full_name, phone")
+          .in("id", depositRiderIds)
+      : { data: [] };
+  const depositRiderById = new Map(
+    (depositRiders ?? []).map((rider) => [rider.id, rider]),
+  );
+  const pendingRequests = (depositRequests ?? []).filter(
+    (request) => request.status === "pending",
+  );
+
   const tabs: { value: Filter; label: string; count: number }[] = [
     { value: "all", label: "All entries", count: allRows.length },
     {
@@ -138,6 +162,61 @@ export default async function AdminCodPage({
         >
           The COD ledger could not be fully loaded. Refresh to retry.
         </p>
+      )}
+
+      {pendingRequests.length > 0 && (
+        <section className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <h2 className="text-sm font-black text-amber-900">
+            Deposit verifications waiting ({pendingRequests.length})
+          </h2>
+          <p className="mt-0.5 text-xs text-amber-800">
+            Riders say they handed over this cash. Verify, then record the
+            deposit on the ledger entry below.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {pendingRequests.map((request) => (
+              <li
+                key={request.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 shadow-sm"
+              >
+                <span className="min-w-0 text-sm">
+                  <strong className="text-slate-900">
+                    {formatBdt(Number(request.amount))}
+                  </strong>{" "}
+                  <span className="text-slate-600">
+                    · {riderLabel(depositRiderById.get(request.rider_id)?.full_name, depositRiderById.get(request.rider_id)?.phone, request.rider_id)}
+                  </span>
+                  <span className="block text-[11px] text-slate-500">
+                    {formatDhakaDateTime(request.created_at)}
+                    {request.note ? ` · ${request.note}` : ""}
+                  </span>
+                </span>
+                <span className="flex gap-2">
+                  <form action={reviewDepositRequest}>
+                    <input type="hidden" name="request_id" value={request.id} />
+                    <input type="hidden" name="decision" value="approved" />
+                    <button
+                      type="submit"
+                      className="inline-flex min-h-9 items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                    >
+                      Verified
+                    </button>
+                  </form>
+                  <form action={reviewDepositRequest}>
+                    <input type="hidden" name="request_id" value={request.id} />
+                    <input type="hidden" name="decision" value="rejected" />
+                    <button
+                      type="submit"
+                      className="inline-flex min-h-9 items-center rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                    >
+                      Reject
+                    </button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">

@@ -85,3 +85,22 @@ export async function reconcileCod(
         : "Partial deposit recorded. The balance stays open.",
   };
 }
+
+export async function reviewDepositRequest(formData: FormData): Promise<void> {
+  const { supabase, user } = await requireAdmin();
+  const requestId = readString(formData, "request_id");
+  const decision = readString(formData, "decision");
+
+  if (!isUuid(requestId) || (decision !== "approved" && decision !== "rejected")) {
+    return;
+  }
+
+  await supabase
+    .from("cod_deposit_requests")
+    .update({ status: decision, reviewed_by: user.id })
+    .eq("id", requestId)
+    .eq("status", "pending");
+
+  revalidatePath("/admin/cod");
+  revalidatePath("/rider/earnings");
+}
