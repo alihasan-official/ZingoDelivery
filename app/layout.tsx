@@ -1,17 +1,59 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 
 import Navbar from "@/components/Navbar";
 import { CartProvider } from "@/context/CartContext";
 
 import "./globals.css";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+const SITE_DESCRIPTION =
+  "Fresh groceries and everyday essentials, delivered across Chittagong with cash on delivery.";
 
-export const metadata: Metadata = {
-  ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
+/**
+ * Absolute base for og:/twitter: image URLs so social scrapers (WhatsApp,
+ * Messenger, Facebook) fetch the brand icon from the real public host instead
+ * of localhost. Prefers NEXT_PUBLIC_SITE_URL, then the forwarded host/proto
+ * of the incoming request (the tunnel/proxy sets these).
+ */
+async function resolveMetadataBase(): Promise<URL | undefined> {
+  const fromEnv = process.env.NEXT_PUBLIC_SITE_URL;
+  if (fromEnv) {
+    try {
+      return new URL(fromEnv);
+    } catch {
+      // fall through to request headers
+    }
+  }
+
+  const requestHeaders = await headers();
+  const forwardedHost = requestHeaders.get("x-forwarded-host");
+  const host = forwardedHost ?? requestHeaders.get("host");
+  if (!host) {
+    return undefined;
+  }
+
+  const forwardedProto = requestHeaders.get("x-forwarded-proto");
+  const isLocalHost =
+    host.startsWith("localhost") || host.startsWith("127.0.0.1");
+  // Public hosts (tunnel/CDN/proxy) are always addressed over HTTPS by
+  // scrapers; only local dev hosts keep plain HTTP.
+  const proto =
+    forwardedProto === "https" || !isLocalHost ? "https" : "http";
+
+  try {
+    return new URL(`${proto}://${host}`);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const metadataBase = await resolveMetadataBase();
+
+  return {
+  ...(metadataBase ? { metadataBase } : {}),
   title: "ZingoDelivery",
-  description:
-    "Fresh groceries and everyday essentials, delivered across Chittagong with cash on delivery.",
+  description: SITE_DESCRIPTION,
   applicationName: "ZingoDelivery",
   manifest: "/manifest.json",
   icons: {
@@ -32,8 +74,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "ZingoDelivery",
-    description:
-      "Fresh groceries and everyday essentials, delivered across Chittagong with cash on delivery.",
+    description: SITE_DESCRIPTION,
     siteName: "ZingoDelivery",
     type: "website",
     images: [
@@ -48,11 +89,11 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary",
     title: "ZingoDelivery",
-    description:
-      "Fresh groceries and everyday essentials, delivered across Chittagong with cash on delivery.",
+    description: SITE_DESCRIPTION,
     images: ["/images/zingo-icon.png"],
   },
-};
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
