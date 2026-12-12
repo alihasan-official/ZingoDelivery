@@ -93,6 +93,15 @@ function claimErrorMessage(message: string | undefined): string {
   if (/already claimed/i.test(message)) {
     return "Another rider claimed this order first. Refreshing the pool.";
   }
+  if (/part of a delivery trip/i.test(message)) {
+    return "This order is part of a delivery trip. Claim the trip above instead of the single order.";
+  }
+  if (/finish your active trip/i.test(message)) {
+    return "Finish your active trip before claiming a single order.";
+  }
+  if (/off duty/i.test(message)) {
+    return "You are off duty. Turn on availability to claim new deliveries.";
+  }
 
   if (/2 active orders/i.test(message)) {
     return "You already have 2 active orders. Complete one before claiming another.";
@@ -116,6 +125,35 @@ function claimErrorMessage(message: string | undefined): string {
 
   return message.length <= 180 ? message : "Could not claim this order. Please try again.";
 }
+
+type RiderSupabase = Awaited<
+  ReturnType<typeof requireRider>
+>["supabase"];
+
+/**
+ * Trip membership for an order visible to this rider. Returns true when
+ * the order belongs to a trip (legacy single-order pickup/delivery/claim
+ * actions must not bypass the sequenced trip stop list), false when it
+ * is a plain single order, and null when the lookup itself failed (the
+ * RPCs re-check server-side, so callers proceed).
+ */
+async function orderBelongsToTrip(
+  supabase: RiderSupabase,
+  orderId: string,
+): Promise<boolean | null> {
+  const { data, error } = await supabase
+    .from("orders")
+    .select("trip_id")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (error || !data) {
+    return null;
+  }
+  return data.trip_id !== null;
+}
+
+const TRIP_ORDER_ACTION_ERROR =
+  "This order is part of a delivery trip. Use the trip stop list on the rider home page instead.";
 
 function revalidateOrder(orderId: string) {
   revalidatePath("/rider");
@@ -669,12 +707,6 @@ export async function loadRiderDispatch(): Promise<{
     ? { pool: new Map<string, number>(), active: new Map<string, number>() }
     : parseRiderPayouts(payoutResult.data);
 
-  const pool = (poolResult.data ? parsePoolOrders(poolResult.data) : []).map(
-    (order) => ({
-      ...order,
-      rider_cost: payouts.pool.get(order.id) ?? 0,
-    }),
-  );
   const mine = mineResult.data ? parseMyOrders(mineResult.data) : emptyMyOrders();
 
   // Trips are additive (migrations 016+). Before they are applied the RPCs
@@ -682,6 +714,19 @@ export async function loadRiderDispatch(): Promise<{
   const openTrips = openTripsResult.error
     ? []
     : parseOpenTrips(openTripsResult.data);
+
+  // Defensive: orders bundled into an open trip must never also appear as
+  // claimable singles. Migration 025 filters them in SQL; this keeps the
+  // panel correct even before that migration is applied.
+  const tripOrderIds = new Set(
+    openTrips.flatMap((trip) => trip.orders.map((order) => order.id)),
+  );
+  const pool = (poolResult.data ? parsePoolOrders(poolResult.data) : [])
+    .filter((order) => !tripOrderIds.has(order.id))
+    .map((order) => ({
+      ...order,
+      rider_cost: payouts.pool.get(order.id) ?? 0,
+    }));
   const activeTrip = activeTripResult.error
     ? null
     : parseRiderTrip(activeTripResult.data);
@@ -712,6 +757,11 @@ export async function markPickedUp(
 
   if (!isUuid(orderId)) {
     return { error: "Invalid delivery.", success: null };
+  }
+
+  // Trip orders move only through the sequenced trip stop list.
+  if ((await orderBelongsToTrip(supabase, orderId)) === true) {
+    return { error: TRIP_ORDER_ACTION_ERROR, success: null };
   }
 
   // Per-stop tracking (migration 014): when stop keys are present, every
@@ -796,6 +846,15 @@ export async function claimOrder(
     };
   }
 
+  // An order bundled into an open trip can only be claimed as that trip.
+  if ((await orderBelongsToTrip(supabase, orderId)) === true) {
+    return {
+      error:
+        "This order is part of a delivery trip. Claim the trip above instead of the single order.",
+      success: null,
+    };
+  }
+
   const { data, error } = await supabase.rpc("claim_order_by_rider", {
     p_order_id: orderId,
   });
@@ -836,6 +895,12 @@ export async function confirmDelivery(
       error: "Enter the cash amount you collected from the customer.",
       success: null,
     };
+  }
+
+  // Trip orders are delivered from the trip stop list (server-side COD),
+  // never through this legacy per-order form.
+  if ((await orderBelongsToTrip(supabase, orderId)) === true) {
+    return { error: TRIP_ORDER_ACTION_ERROR, success: null };
   }
 
   const { data, error } = await supabase.rpc("complete_rider_delivery", {
@@ -1026,6 +1091,11 @@ export async function setPickupStopCompleted(
 
   if (!isUuid(orderId) || !stopKey || stopKey.length > 80) {
     return { error: "Invalid pickup stop.", success: null };
+  }
+
+  // Trip pickup stops are collected from the trip stop list, in sequence.
+  if ((await orderBelongsToTrip(supabase, orderId)) === true) {
+    return { error: TRIP_ORDER_ACTION_ERROR, success: null };
   }
 
   const { error } = await supabase.rpc("set_pickup_stop_completed", {

@@ -305,7 +305,7 @@ export async function assignRider(
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id, status, order_number")
+    .select("id, status, order_number, trip_id")
     .eq("id", orderId)
     .maybeSingle();
 
@@ -315,6 +315,14 @@ export async function assignRider(
 
   if (!order) {
     return { error: "Order not found.", success: null };
+  }
+
+  if (order.trip_id) {
+    return {
+      error:
+        "This order is part of a delivery trip. Cancel the trip on Trip dispatch first, then assign it singly.",
+      success: null,
+    };
   }
 
   if (order.status !== "ready_for_pickup") {
@@ -347,7 +355,8 @@ export async function assignRider(
     .from("orders")
     .update({ rider_id: riderId })
     .eq("id", orderId)
-    .eq("status", "ready_for_pickup");
+    .eq("status", "ready_for_pickup")
+    .is("trip_id", null);
 
   if (error) {
     return { error: friendlyDbError(error), success: null };

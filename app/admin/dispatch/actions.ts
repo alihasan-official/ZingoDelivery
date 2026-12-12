@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
-import { runAutoDispatch } from "@/lib/delivery/autoDispatch";
+import {
+  drainAutoDispatchOutbox,
+  runAutoDispatch,
+} from "@/lib/delivery/autoDispatch";
 import {
   isUuid,
   readDecimal,
@@ -36,7 +39,7 @@ function tripErrorMessage(message: string | undefined): string {
     return "Your admin session expired. Log in again.";
   }
   if (/function .*does not exist|42883/i.test(message)) {
-    return "Trip dispatch is not available yet. Apply migrations 016-024 first.";
+    return "Trip dispatch is not available yet. Apply migrations 016-025 first.";
   }
   return message.length <= 180
     ? message
@@ -142,7 +145,10 @@ type AdminSupabase = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
  * DB-native dispatch (migration 023 via the 024 admin wrapper) using the
  * admin session — used when the service-role key is missing or invalid,
  * so "Run now" still expires/batches instead of failing on the key.
- * Push alerts are queued in auto_dispatch_outbox for the TS engine.
+ * Afterwards the queued push alerts are flushed with this same admin
+ * session (migration 025 grants admins outbox + eligible-rider access),
+ * so riders still get the alert without a working service key. Only
+ * OSRM route optimization still needs the service-role path.
  */
 async function runDbNativeDispatch(
   adminSupabase: AdminSupabase,
@@ -156,7 +162,7 @@ async function runDbNativeDispatch(
     return {
       error:
         error.message ??
-        "Database dispatch failed. Apply migrations 023-024 and check the server logs.",
+        "Database dispatch failed. Apply migrations 023-025 and check the server logs.",
       success: null,
     };
   }
@@ -190,17 +196,27 @@ async function runDbNativeDispatch(
     return {
       error:
         errors[0] ??
-        "Database dispatch failed. Apply migrations 023-024 and check the server logs.",
+        "Database dispatch failed. Apply migrations 023-025 and check the server logs.",
       success: null,
     };
   }
+  // Flush queued push alerts (this run's + any earlier DB-native runs)
+  // with the admin session. Best-effort: the drain never throws, and
+  // rows with no eligible rider stay queued for the next run.
+  const drainCounts = { outboxSent: 0, outboxDiscarded: 0 };
+  await drainAutoDispatchOutbox(adminSupabase, drainCounts);
+
   return {
     error: null,
     success:
       `Run complete (database scheduler): ${readCount("trips_created")} trip(s) created, ` +
       `${readCount("expired_count")} expired, ${readCount("held_count")} held (no eligible rider), ` +
-      `${readCount("singles_queued")} single-order alert(s) queued for push. ` +
-      "Fix SUPABASE_SERVICE_ROLE_KEY in Vercel to also enable OSRM optimization and instant pushes.",
+      `${readCount("singles_queued")} single-order alert(s) queued, ` +
+      `${drainCounts.outboxSent} push alert(s) sent to riders` +
+      (drainCounts.outboxDiscarded > 0
+        ? `, ${drainCounts.outboxDiscarded} stale alert(s) dropped`
+        : "") +
+      ". Fix SUPABASE_SERVICE_ROLE_KEY in Vercel later only to enable OSRM route optimization.",
   };
 }
 
@@ -239,7 +255,7 @@ export async function runAutoDispatchNow(
     return {
       error:
         summary.errors[0] ??
-        "Auto-dispatch failed. Apply migrations 019-024 and check the server logs.",
+        "Auto-dispatch failed. Apply migrations 019-025 and check the server logs.",
       success: null,
     };
   }

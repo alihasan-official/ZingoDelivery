@@ -565,6 +565,9 @@ export default function RiderDispatch({
   const [poolAlert, setPoolAlert] = useState(0);
   const [sortBy, setSortBy] = useState<PoolSort>("waiting");
   const knownPoolIds = useRef<Set<string>>(new Set(initialPool.map((o) => o.id)));
+  const knownTripIds = useRef<Set<string>>(
+    new Set(initialOpenTrips.map((trip) => trip.id)),
+  );
   const initialized = useRef(false);
 
   const refresh = useCallback(async (silent: boolean) => {
@@ -575,13 +578,18 @@ export default function RiderDispatch({
     try {
       const result = await loadRiderDispatch();
       const nextIds = new Set(result.pool.map((order) => order.id));
+      const nextTripIds = new Set(result.openTrips.map((trip) => trip.id));
 
       if (initialized.current) {
         const newOrders = result.pool.filter(
           (order) => !knownPoolIds.current.has(order.id),
         );
-        if (newOrders.length > 0) {
-          setPoolAlert(newOrders.length);
+        const newTrips = result.openTrips.filter(
+          (trip) => !knownTripIds.current.has(trip.id),
+        );
+        const newCount = newOrders.length + newTrips.length;
+        if (newCount > 0) {
+          setPoolAlert((current) => current + newCount);
           playNewOrderSound();
           if (typeof navigator !== "undefined" && "vibrate" in navigator) {
             navigator.vibrate([200, 100, 200]);
@@ -590,6 +598,7 @@ export default function RiderDispatch({
       }
 
       knownPoolIds.current = nextIds;
+      knownTripIds.current = nextTripIds;
       initialized.current = true;
       setPool(result.pool);
       setMine(result.mine);
@@ -682,7 +691,19 @@ export default function RiderDispatch({
   }, [tab]);
 
   const activeCount = mine.active.length;
-  const poolCount = pool.length;
+  // Orders bundled into an open trip are claimable only as that trip, never
+  // as singles (migration 025 + the server-side filter in loadRiderDispatch).
+  const openTripOrderIds = new Set(
+    openTrips.flatMap((trip) => trip.orders.map((order) => order.id)),
+  );
+  const visiblePoolOrders = pool.filter(
+    (order) => !openTripOrderIds.has(order.id),
+  );
+  // A rider already carrying orders or a trip cannot claim another trip;
+  // hide claimable trips until they are free (the RPC filters the same way).
+  const hasActiveWork = Boolean(activeTrip) || mine.active.length > 0;
+  const claimableTrips = hasActiveWork ? [] : openTrips;
+  const poolCount = visiblePoolOrders.length + claimableTrips.length;
   const deliveredTodayCount = mine.delivered_today.length;
   const pendingCash = mine.cash.pending_total;
   const cashLimit = mine.cash.limit || 5000;
@@ -690,7 +711,7 @@ export default function RiderDispatch({
   const earningsDelta = mine.earnings.today - mine.earnings.yesterday;
 
   const sortedPool = useMemo(() => {
-    const copy = [...pool];
+    const copy = [...visiblePoolOrders];
     switch (sortBy) {
       case "payout":
         copy.sort((a, b) => b.rider_cost - a.rider_cost);
@@ -708,7 +729,7 @@ export default function RiderDispatch({
         );
     }
     return copy;
-  }, [pool, sortBy]);
+  }, [visiblePoolOrders, sortBy]);
 
   const onClaimed = (message: string, orderId: string) => {
     setClaimError(null);
@@ -848,8 +869,8 @@ export default function RiderDispatch({
         >
           <BellRing size={16} className="shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            {formatNumber(poolAlert)} new deliver
-            {poolAlert === 1 ? "y" : "ies"} in the pool. Tap to view.
+            {formatNumber(poolAlert)} new trip{poolAlert === 1 ? "" : "s"} /
+            deliver{poolAlert === 1 ? "y" : "ies"} in the pool. Tap to view.
           </span>
           <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-black text-white">
             {formatNumber(poolCount)}
@@ -941,12 +962,12 @@ export default function RiderDispatch({
 
       {tab === "pool" && (
         <section className="mt-4 space-y-3">
-          {isAvailable && openTrips.length > 0 && (
+          {isAvailable && claimableTrips.length > 0 && (
             <>
               <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
                 Grouped trips · one run, one stop list
               </p>
-              {openTrips.map((trip) => (
+              {claimableTrips.map((trip) => (
                 <OpenTripCard
                   key={trip.id}
                   trip={trip}
@@ -956,7 +977,7 @@ export default function RiderDispatch({
               ))}
             </>
           )}
-          {isAvailable && pool.length > 1 && (
+          {isAvailable && visiblePoolOrders.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
                 Sort pool
@@ -992,7 +1013,7 @@ export default function RiderDispatch({
                 Your active deliveries are unaffected.
               </p>
             </div>
-          ) : pool.length === 0 ? (
+          ) : visiblePoolOrders.length === 0 && claimableTrips.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
               <Bike size={30} className="mx-auto text-subtle" aria-hidden="true" />
               <p className="mt-3 text-base font-bold text-content">No orders in the pool</p>
@@ -1001,7 +1022,7 @@ export default function RiderDispatch({
                 Keep this tab open while you are available.
               </p>
             </div>
-          ) : (
+          ) : visiblePoolOrders.length === 0 ? null : (
             sortedPool.map((order) => (
               <PoolCard
                 key={order.id}

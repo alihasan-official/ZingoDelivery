@@ -116,8 +116,12 @@ export default async function RiderOrderPage({
   const total = Number(order.total_payable);
   const delivered = order.status === "delivered";
   const cancelled = order.status === "cancelled";
-  const canPickup = order.status === "ready_for_pickup";
-  const canDeliver = order.status === "out_for_delivery";
+  // Trip orders are worked from the sequenced trip stop list on the rider
+  // home page. The legacy per-order pickup/delivery forms and tick list
+  // are hidden for them so sequencing can never be bypassed here.
+  const inTrip = order.trip_id !== null && order.trip_id !== undefined;
+  const canPickup = !inTrip && order.status === "ready_for_pickup";
+  const canDeliver = !inTrip && order.status === "out_for_delivery";
   const mapsHref =
     order.delivery_lat !== null && order.delivery_lng !== null
       ? `https://www.google.com/maps/search/?api=1&query=${order.delivery_lat},${order.delivery_lng}`
@@ -226,7 +230,20 @@ export default async function RiderOrderPage({
         </div>
       )}
 
-      {pickupStops.length > 0 && !delivered && !cancelled && (
+      {inTrip && !delivered && !cancelled && (
+        <section className="mt-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/50">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-brand-900"><Package size={16} aria-hidden="true" />Part of your delivery trip</p>
+          <p className="mt-1 text-xs leading-relaxed text-brand-800">
+            Collect and deliver this order from the trip stop list, in order —
+            pickup stops, navigation and COD are all handled there.
+          </p>
+          <Link href="/rider" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700">
+            Open my trip stop list
+          </Link>
+        </section>
+      )}
+
+      {pickupStops.length > 0 && !inTrip && !delivered && !cancelled && (
         <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
           <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Pickup checklist</h2>
           <p className="mt-0.5 text-xs text-muted">

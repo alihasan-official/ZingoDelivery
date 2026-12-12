@@ -30,6 +30,7 @@ export type AutoDispatchSummary = {
   singlesNotified: number;
   optimized: number;
   outboxSent: number;
+  outboxDiscarded: number;
   errors: string[];
 };
 
@@ -46,6 +47,7 @@ function emptySummary(): AutoDispatchSummary {
     singlesNotified: 0,
     optimized: 0,
     outboxSent: 0,
+    outboxDiscarded: 0,
     errors: [],
   };
 }
@@ -163,6 +165,7 @@ async function finishRun(
     singles_notified: summary.singlesNotified,
     optimized: summary.optimized,
     outbox_sent: summary.outboxSent,
+    outbox_discarded: summary.outboxDiscarded,
     errors: summary.errors,
   };
   await client
@@ -181,14 +184,75 @@ async function finishRun(
     .eq("id", summary.runId);
 }
 
+export type OutboxDrainCounts = {
+  outboxSent: number;
+  outboxDiscarded: number;
+};
+
+/**
+ * Is a queued push still true? A trip queued minutes ago may since have
+ * been claimed or cancelled, and a single order may since have been
+ * assigned or batched into a trip — pushing the stale alert would send
+ * riders after work that no longer exists. Returns null on lookup error
+ * so the caller can retry later instead of discarding.
+ */
+async function outboxRowStillValid(
+  client: ServiceSupabaseClient,
+  row: {
+    kind: string;
+    trip_id: string | null;
+    order_id: string | null;
+  },
+): Promise<boolean | null> {
+  if (row.kind === "trip") {
+    if (!row.trip_id) {
+      return false;
+    }
+    const { data, error } = await client
+      .from("delivery_trips")
+      .select("status, rider_id")
+      .eq("id", row.trip_id)
+      .maybeSingle();
+    if (error) {
+      return null;
+    }
+    return Boolean(data && data.status === "open" && !data.rider_id);
+  }
+  if (row.kind === "single") {
+    if (!row.order_id) {
+      return false;
+    }
+    const { data, error } = await client
+      .from("orders")
+      .select("status, rider_id, trip_id")
+      .eq("id", row.order_id)
+      .maybeSingle();
+    if (error) {
+      return null;
+    }
+    return Boolean(
+      data &&
+        data.status === "ready_for_pickup" &&
+        !data.rider_id &&
+        !data.trip_id,
+    );
+  }
+  return false;
+}
+
 /**
  * Flush push notifications queued by the DB-native scheduler (migration
- * 023). Best-effort: rows stay queued until an eligible rider exists, and
- * any failure (including the table not existing yet pre-023) is ignored.
+ * 023). Works with either the service-role client or an admin-session
+ * client (migration 025 grants admins outbox access + the eligible-rider
+ * lookup). Each row is claimed first (stamp-then-send) so concurrent
+ * drains cannot double-push; stale rows are discarded, and rows with no
+ * eligible rider yet are released back to the queue for the next drain.
+ * Best-effort: any failure (including the table not existing yet
+ * pre-023) is ignored.
  */
-async function drainAutoDispatchOutbox(
+export async function drainAutoDispatchOutbox(
   client: ServiceSupabaseClient,
-  summary: AutoDispatchSummary,
+  counts: OutboxDrainCounts,
 ): Promise<void> {
   try {
     const { data, error } = await client
@@ -201,6 +265,37 @@ async function drainAutoDispatchOutbox(
       return;
     }
     for (const row of data) {
+      // Claim the row before sending: only the drain that stamps it may
+      // push for it, so two engines running at once cannot double-push.
+      const claimedAt = new Date().toISOString();
+      const { data: claimed, error: claimError } = await client
+        .from("auto_dispatch_outbox")
+        .update({ sent_at: claimedAt })
+        .eq("id", row.id)
+        .is("sent_at", null)
+        .select("id");
+      if (claimError || !claimed || claimed.length === 0) {
+        continue;
+      }
+
+      const release = async (): Promise<void> => {
+        await client
+          .from("auto_dispatch_outbox")
+          .update({ sent_at: null })
+          .eq("id", row.id)
+          .eq("sent_at", claimedAt);
+      };
+
+      const stillValid = await outboxRowStillValid(client, row);
+      if (stillValid === null) {
+        await release();
+        continue;
+      }
+      if (!stillValid) {
+        counts.outboxDiscarded += 1;
+        continue;
+      }
+
       const cod = Number(row.cod_snapshot ?? 0);
       const notified =
         row.kind === "trip" && row.trip_id
@@ -227,18 +322,11 @@ async function drainAutoDispatchOutbox(
               )
             : [];
       if (notified.length === 0) {
+        // No eligible rider right now — keep the alert queued.
+        await release();
         continue;
       }
-      const { data: updated } = await client
-        .from("auto_dispatch_outbox")
-        .update({ sent_at: new Date().toISOString() })
-        .eq("id", row.id)
-        .is("sent_at", null)
-        .select("id");
-      if (!updated || updated.length === 0) {
-        continue;
-      }
-      summary.outboxSent += 1;
+      counts.outboxSent += 1;
       if (row.kind === "single" && row.order_id) {
         await client
           .from("orders")

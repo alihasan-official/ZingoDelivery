@@ -96,8 +96,10 @@ export default function AutoDispatchControls({
           className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
           role="alert"
         >
-          <code>SUPABASE_SERVICE_ROLE_KEY</code> is not set on the server, so
-          the scheduled engine cannot run yet. Manual trips below still work.
+          <code>SUPABASE_SERVICE_ROLE_KEY</code> is not set on the server. The
+          database scheduler (migration 023) still runs every minute and
+          Run now below pushes rider alerts with your admin session — the
+          key is only needed later for OSRM route optimization.
         </p>
       )}
 

@@ -136,6 +136,15 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
      `is_admin()` check) so Admin → Trip dispatch → "Run now" falls back
      to the DB-native engine when `SUPABASE_SERVICE_ROLE_KEY` is missing
      or invalid, instead of failing with "Invalid API key"
+25. `supabase/migrations/025_auto_dispatch_rider_panel_fixes.sql` — rider
+     panel integration fixes: the legacy pool (`get_available_rider_orders`)
+     and single claim (`claim_order_by_rider`) now exclude/reject trip
+     orders (and off-duty / active-trip riders in SQL, not just the UI);
+     `get_open_trips` returns only trips the calling rider could claim
+     right now (on duty, no active work, COD headroom, not past expiry);
+     `get_eligible_rider_ids_for_cod` also allows signed-in admins and
+     admins get SELECT/UPDATE on `auto_dispatch_outbox` under RLS so the
+     admin Run-now fallback can flush queued rider pushes itself
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
