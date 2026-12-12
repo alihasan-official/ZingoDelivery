@@ -70,6 +70,9 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
     availability (enforced when claiming pool orders), `cod_deposit_requests`,
     `rider_issue_reports`, admin notification alerts for both, and the
     rider-safe `get_rider_earnings_summary()` earnings/wallet RPC
+13. `supabase/migrations/013_no_minimum_order.sql` — removes the minimum
+    order limit: all zones' `min_order_amount` zeroed and `place_cod_order`
+    now only requires a subtotal above ৳0
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a

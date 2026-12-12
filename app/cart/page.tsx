@@ -229,8 +229,7 @@ export default function CartPage() {
           <div className="alert alert-info mt-4 text-[11px]">
             <Wallet size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>
-              Pay cash when your order arrives. Zone minimums and delivery fees
-              apply.
+              Pay cash when your order arrives. Delivery fees apply.
             </span>
           </div>
 
