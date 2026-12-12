@@ -73,6 +73,12 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
 13. `supabase/migrations/013_no_minimum_order.sql` — removes the minimum
     order limit: all zones' `min_order_amount` zeroed and `place_cod_order`
     now only requires a subtotal above ৳0
+14. `supabase/migrations/014_rider_pickup_tracking.sql` — per-stop pickup
+     completion (`rider_pickup_completions`, `set_pickup_stop_completed()`,
+     stop keys/completion in `get_rider_my_orders()`) and yesterday totals in
+     both rider earnings summaries
+15. `supabase/migrations/015_push_subscriptions.sql` — Web Push subscriptions
+     (`push_subscriptions`) for background rider order alerts
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -94,6 +100,19 @@ availability, earnings, deposit requests, and issue reports appear. Without
 012 riders stay available by default, earnings show as unavailable, and
 deposit/issue submissions fail with a try-again message — dispatch, GPS, and
 COD reconciliation are unchanged.
+
+Run migrations `014` and `015` **before** deploying the matching web build.
+Without 014, per-stop ticking stays hidden and whole-order pickup still works
+as before; yesterday earnings read as ৳0. Without 015, the rider "Order
+alerts" card cannot save subscriptions. Push sending also needs VAPID keys in
+the deployment environment: `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (public, inlined
+at build time), `VAPID_PRIVATE_KEY` (server-only secret), and optional
+`VAPID_SUBJECT` (defaults to `mailto:riders@zingodelivery.local`). Generate a
+pair with `npx web-push generate-vapid-keys`. The local `.env.local` holds
+development keys — generate fresh keys for production. Push is sent from the
+admin order actions (ready-for-pickup and rider assignment) using the admin
+session, and every send is best-effort: a missing key or dead subscription
+never blocks the admin action.
 
 Run migration `008` **before** deploying the matching web build. The migration
 adds `public.rider_locations` to the `supabase_realtime` publication when that

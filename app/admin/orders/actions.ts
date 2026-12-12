@@ -14,6 +14,7 @@ import {
   FULFILLMENT_LABEL,
   NEXT_FULFILLMENT_STATUS,
 } from "@/lib/orders/fulfillment";
+import { sendPushToAvailableRiders, sendPushToUsers } from "@/lib/push/send";
 import { friendlyDbError } from "@/lib/supabase/errors";
 import type { OrderStatus } from "@/types/database";
 
@@ -28,6 +29,40 @@ function revalidateOrder(orderId: string) {
   revalidatePath("/admin");
   revalidatePath("/admin/cod");
   revalidatePath("/rider");
+}
+
+type AdminSupabase = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
+
+/**
+ * Best-effort push: assigned rider hears "ready for pickup"; an unassigned
+ * ready order pings every on-duty rider about the new pool order.
+ */
+async function notifyOrderReady(
+  supabase: AdminSupabase,
+  orderId: string,
+): Promise<void> {
+  const { data: order } = await supabase
+    .from("orders")
+    .select("order_number, rider_id")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (!order) {
+    return;
+  }
+
+  const payload = {
+    title: "Order ready for pickup",
+    body: `Order ${order.order_number} is packed and waiting. Open Zingo to ${order.rider_id ? "see pickup stops" : "claim it from the pool"}.`,
+    url: order.rider_id ? `/rider/orders/${orderId}` : "/rider",
+    tag: `order-${orderId}`,
+  };
+
+  if (order.rider_id) {
+    await sendPushToUsers(supabase, [order.rider_id], payload);
+  } else {
+    await sendPushToAvailableRiders(supabase, payload);
+  }
 }
 
 async function transitionOrder(
@@ -130,7 +165,17 @@ export async function markReadyForPickup(
     };
   }
 
-  return transitionOrder(orderId, ["confirmed", "preparing"], "ready_for_pickup");
+  const result = await transitionOrder(
+    orderId,
+    ["confirmed", "preparing"],
+    "ready_for_pickup",
+  );
+
+  if (!result.error) {
+    await notifyOrderReady(supabase, orderId);
+  }
+
+  return result;
 }
 
 export async function advanceTask(
@@ -183,11 +228,16 @@ export async function advanceTask(
     const allPacked = remaining.every((row) => row.status === "packed");
 
     if (allPacked) {
-      await supabase
+      const { data: readyRows } = await supabase
         .from("orders")
         .update({ status: "ready_for_pickup" })
         .eq("id", task.order_id)
-        .in("status", ["confirmed", "preparing"]);
+        .in("status", ["confirmed", "preparing"])
+        .select("id");
+
+      if ((readyRows ?? []).length > 0) {
+        await notifyOrderReady(supabase, task.order_id);
+      }
     }
   }
 
@@ -257,7 +307,7 @@ export async function assignRider(
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id, status")
+    .select("id, status, order_number")
     .eq("id", orderId)
     .maybeSingle();
 
@@ -303,6 +353,15 @@ export async function assignRider(
 
   if (error) {
     return { error: friendlyDbError(error), success: null };
+  }
+
+  if (riderId) {
+    await sendPushToUsers(supabase, [riderId], {
+      title: "New delivery assigned",
+      body: `Order ${order.order_number} was assigned to you and is ready for pickup.`,
+      url: `/rider/orders/${orderId}`,
+      tag: `order-${orderId}`,
+    });
   }
 
   revalidateOrder(orderId);
