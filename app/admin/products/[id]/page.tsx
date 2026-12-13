@@ -55,11 +55,18 @@ export default async function EditProductPage({
       .order("name", { ascending: true }),
   ]);
 
+  if (productResult.error) {
+    throw new Error("Product could not be loaded. Refresh to retry.");
+  }
+
   const product = productResult.data;
 
   if (!product) {
     notFound();
   }
+
+  const secondaryLoadError =
+    categoriesResult.error ?? sourcesResult.error ?? suppliersResult.error;
 
   const sources = sourcesResult.data ?? [];
   const availableStock = Math.max(
@@ -87,6 +94,17 @@ export default async function EditProductPage({
           </Link>
         }
       />
+
+      {secondaryLoadError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+        >
+          Some product data (categories, stock sources or suppliers) could
+          not be loaded. Figures below may be incomplete — refresh before
+          saving.
+        </p>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <ProductStatusPill status={effectiveStatus} />

@@ -8,8 +8,10 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
 import AddToCart from "@/components/storefront/AddToCart";
+import FavoriteButton from "@/components/storefront/FavoriteButton";
 import ProductBuyBar from "@/components/storefront/ProductBuyBar";
 import ProductCard from "@/components/storefront/ProductCard";
 import SiteFooter from "@/components/storefront/SiteFooter";
@@ -18,16 +20,17 @@ import { formatBdt, formatNumber } from "@/lib/utils/format";
 
 type Params = Promise<{ slug: string }>;
 
-async function loadProduct(slug: string) {
+// cache() dedupes the metadata + page lookups into one query per request.
+const loadProduct = cache(async (slug: string) => {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("public_products_view")
     .select("*")
     .eq("slug", slug)
     .maybeSingle();
 
-  return data;
-}
+  return { product: data, error };
+});
 
 export async function generateMetadata({
   params,
@@ -35,7 +38,11 @@ export async function generateMetadata({
   params: Params;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await loadProduct(slug);
+  const { product, error } = await loadProduct(slug);
+
+  if (error) {
+    return { title: "Product · ZingoDelivery" };
+  }
 
   if (!product) {
     return { title: "Product not found · ZingoDelivery" };
@@ -70,17 +77,44 @@ const TRUST_POINTS = [
 export default async function ProductPage({ params }: { params: Params }) {
   const { slug } = await params;
   const supabase = await createClient();
-  const { data: product } = await supabase
-    .from("public_products_view")
-    .select("*")
-    .eq("slug", slug)
-    .maybeSingle();
+  const { product, error: productError } = await loadProduct(slug);
+
+  if (productError && !product) {
+    return (
+      <main className="mx-auto w-full max-w-md px-4 py-16 text-center">
+        <h1 className="text-2xl font-black tracking-tight text-content">
+          Product could not be loaded
+        </h1>
+        <p role="alert" className="mt-2 text-sm text-muted">
+          This product may still exist — the catalog hit a problem. Refresh
+          to try again.
+        </p>
+        <Link href="/" className="btn btn-md btn-primary mt-6 inline-flex">
+          Back to shop
+        </Link>
+      </main>
+    );
+  }
 
   if (!product) {
     notFound();
   }
 
-  const { data: relatedRows } = product.category_id
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  let isFavorite = false;
+  if (user) {
+    const { data: favoriteRow } = await supabase
+      .from("product_favorites")
+      .select("product_id")
+      .eq("user_id", user.id)
+      .eq("product_id", product.id)
+      .maybeSingle();
+    isFavorite = Boolean(favoriteRow);
+  }
+
+  const { data: relatedRows, error: relatedError } = product.category_id
     ? await supabase
         .from("public_products_view")
         .select("*")
@@ -88,7 +122,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         .neq("id", product.id)
         .order("created_at", { ascending: false })
         .limit(4)
-    : { data: [] };
+    : { data: [], error: null };
 
   const related = relatedRows ?? [];
   const available = Math.max(0, product.available_stock);
@@ -195,8 +229,16 @@ export default async function ProductPage({ params }: { params: Params }) {
               </span>
             </div>
 
-            <div className="mt-6">
-              <AddToCart product={cartProduct} />
+            <div className="mt-6 flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <AddToCart product={cartProduct} />
+              </div>
+              <FavoriteButton
+                productId={product.id}
+                productName={product.name}
+                initialFavorite={isFavorite}
+                isLoggedIn={Boolean(user)}
+              />
             </div>
 
             {product.description && (
@@ -243,6 +285,12 @@ export default async function ProductPage({ params }: { params: Params }) {
               ))}
             </div>
           </section>
+        )}
+
+        {relatedError && (
+          <p role="alert" className="alert alert-warning mt-8">
+            Related products could not be loaded right now.
+          </p>
         )}
       </div>
 
