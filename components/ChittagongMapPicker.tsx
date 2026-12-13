@@ -97,6 +97,8 @@ export default function ChittagongMapPicker({
   const valueRef = useRef(value);
   const hubRef = useRef(hub);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+  const lastSearchedRef = useRef("");
   const isMountedRef = useRef(true);
 
   const [query, setQuery] = useState("");
@@ -296,6 +298,47 @@ export default function ChittagongMapPicker({
     }
   }, [hub]);
 
+  // Debounced auto-search as the user types (450ms), skipping queries
+  // already searched or set programmatically by choosing a result.
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2 || trimmed === lastSearchedRef.current) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void runSearch();
+    }, 450);
+    return () => window.clearTimeout(timer);
+    // runSearch reads current state via closure on each query change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  // Close the results dropdown on outside click or Escape.
+  useEffect(() => {
+    if (!resultsOpen) {
+      return;
+    }
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(event.target as Node)
+      ) {
+        setResultsOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setResultsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [resultsOpen]);
+
   async function runSearch() {
     const trimmed = query.trim();
 
@@ -305,6 +348,8 @@ export default function ChittagongMapPicker({
       setResultsOpen(false);
       return;
     }
+
+    lastSearchedRef.current = trimmed;
 
     searchAbortRef.current?.abort();
     const controller = new AbortController();
@@ -370,6 +415,7 @@ export default function ChittagongMapPicker({
     }
 
     commitPoint(point, true);
+    lastSearchedRef.current = result.display_name;
     setQuery(result.display_name);
     setResults([]);
     setResultsOpen(false);
@@ -460,7 +506,7 @@ export default function ChittagongMapPicker({
   };
 
   return (
-    <div className="relative">
+    <div className="relative" ref={searchBoxRef}>
       <div className="card-flat max-w-full min-w-0">
         <div className="relative rounded-t-2xl border-b border-line p-2">
           <div className="flex w-full min-w-0 items-center gap-2">
@@ -494,6 +540,7 @@ export default function ChittagongMapPicker({
                 <button
                   type="button"
                   onClick={() => {
+                    lastSearchedRef.current = "";
                     setQuery("");
                     setResults([]);
                     setResultsOpen(false);

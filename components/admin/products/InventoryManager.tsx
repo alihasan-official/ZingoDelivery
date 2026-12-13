@@ -101,6 +101,22 @@ function QuantityFields({
   stockQty: number;
   reservedQty: number;
 }) {
+  // Reserved qty is system-managed (live orders reserve stock in the
+  // order RPCs; the save action also refuses to shrink it). Render it
+  // read-only with a hidden input so the form still submits the current
+  // value, instead of inviting admins to edit it by hand.
+  const reservedField = (
+    <div>
+      <label className={adminLabel}>Reserved qty (auto)</label>
+      <input type="hidden" name="reserved_qty" value={reservedQty} readOnly />
+      <p className="rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-sm font-semibold text-muted">
+        {reservedQty}
+      </p>
+      <p className="mt-1 text-[11px] text-muted">
+        Held by live orders. Updates automatically — not editable here.
+      </p>
+    </div>
+  );
   return (
     <>
       <div>
@@ -129,19 +145,7 @@ function QuantityFields({
           className={adminInput}
         />
       </div>
-      <div>
-        <label className={adminLabel}>Reserved qty</label>
-        <input
-          name="reserved_qty"
-          type="number"
-          required
-          min={0}
-          max={1_000_000}
-          step={1}
-          defaultValue={reservedQty}
-          className={adminInput}
-        />
-      </div>
+      {reservedField}
     </>
   );
 }
