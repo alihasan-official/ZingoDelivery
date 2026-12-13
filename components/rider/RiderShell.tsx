@@ -13,6 +13,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import BrandLogo from "@/components/brand/BrandLogo";
 import RiderOnlineClock from "@/components/rider/RiderOnlineClock";
 
 type NavItem = {
@@ -165,17 +166,14 @@ export default function RiderShell({
 
       <header className="safe-top sticky top-0 z-50 bg-gradient-to-br from-brand-950 via-brand-900 to-brand-800 text-white shadow-[0_14px_36px_-22px_rgba(6,78,59,0.9)]">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3">
-          <Link href="/rider" className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/20">
-              <Bike size={22} aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[10px] font-black uppercase tracking-[0.24em] text-brand-200">
-                Zingo
-              </span>
-              <span className="block text-base font-black leading-tight tracking-tight">
-                Rider
-              </span>
+          <Link
+            href="/rider"
+            className="flex min-w-0 items-center gap-2.5"
+            aria-label="Zingo Rider home"
+          >
+            <BrandLogo imgClassName="h-9 sm:h-10" />
+            <span className="hidden shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-brand-100 ring-1 ring-inset ring-white/20 min-[400px]:inline">
+              Rider
             </span>
           </Link>
 
