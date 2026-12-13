@@ -152,6 +152,11 @@ BEGIN
     RAISE EXCEPTION 'Invalid delivery longitude' USING ERRCODE = '22023';
   END IF;
 
+  IF p_delivery_lat IS NULL OR p_delivery_lng IS NULL THEN
+    RAISE EXCEPTION 'A delivery pin is required to place an order. Tap the map to set a location.'
+      USING ERRCODE = '22023';
+  END IF;
+
   v_distance_method := CASE
     WHEN lower(COALESCE(p_distance_method, 'osrm')) IN ('osrm', 'haversine')
       THEN lower(p_distance_method)
@@ -184,6 +189,11 @@ BEGIN
     ELSE
       v_distance := round(v_straight_km * 1.35, 2);
       v_distance_method := 'haversine';
+    END IF;
+    -- Chittagong service-area bound: reject pins implausibly far from hub.
+    IF v_straight_km > 90 THEN
+      RAISE EXCEPTION 'Delivery address is outside the service area. Please select a Chittagong location.'
+        USING ERRCODE = '22023';
     END IF;
   END IF;
 

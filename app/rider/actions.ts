@@ -134,20 +134,22 @@ type RiderSupabase = Awaited<
  * Trip membership for an order visible to this rider. Returns true when
  * the order belongs to a trip (legacy single-order pickup/delivery/claim
  * actions must not bypass the sequenced trip stop list), false when it
- * is a plain single order, and null when the lookup itself failed (the
- * RPCs re-check server-side, so callers proceed).
+ * is a plain single order. Throws if the lookup itself failed.
  */
 async function orderBelongsToTrip(
   supabase: RiderSupabase,
   orderId: string,
-): Promise<boolean | null> {
+): Promise<boolean> {
   const { data, error } = await supabase
     .from("orders")
     .select("trip_id")
     .eq("id", orderId)
     .maybeSingle();
-  if (error || !data) {
-    return null;
+  if (error) {
+    throw new Error(`Could not verify trip membership: ${error.message}`);
+  }
+  if (!data) {
+    throw new Error("Order not found");
   }
   return data.trip_id !== null;
 }

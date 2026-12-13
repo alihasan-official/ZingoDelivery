@@ -58,6 +58,12 @@ BEGIN
     RAISE EXCEPTION 'Order not found' USING ERRCODE = 'P0002';
   END IF;
 
+  -- Prevent settlement of trip orders via legacy single-order path.
+  -- Trip orders must be completed via complete_trip_stop which sequences stops.
+  IF v_order.trip_id IS NOT NULL THEN
+    RAISE EXCEPTION 'This order belongs to a trip. Use complete_trip_stop.' USING ERRCODE = '22023';
+  END IF;
+
   -- Idempotent replay: order already delivered.
   IF v_order.status = 'delivered' THEN
     v_already := true;
@@ -124,9 +130,8 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.settle_order_cod(uuid, numeric)
-  FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.settle_order_cod(uuid, numeric)
-  TO authenticated;
+  FROM PUBLIC, anon, authenticated;
+-- Only complete_rider_delivery and complete_trip_stop (SECURITY DEFINER) may call settle_order_cod.
 
 CREATE OR REPLACE FUNCTION public.complete_rider_delivery(
   p_order_id uuid,
@@ -166,6 +171,11 @@ BEGIN
   IF v_order.rider_id IS DISTINCT FROM v_uid THEN
     RAISE EXCEPTION 'You are not assigned to this order'
       USING ERRCODE = '42501';
+  END IF;
+
+  -- Trip orders must be completed via complete_trip_stop (sequenced stops).
+  IF v_order.trip_id IS NOT NULL THEN
+    RAISE EXCEPTION 'This order belongs to a trip. Use complete_trip_stop.' USING ERRCODE = '22023';
   END IF;
 
   IF v_order.status <> 'out_for_delivery' THEN
