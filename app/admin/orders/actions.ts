@@ -216,14 +216,22 @@ export async function advanceTask(
     return { error: "This task is already packed.", success: null };
   }
 
-  const { error: updateError } = await supabase
+  const { data: updatedRows, error: updateError } = await supabase
     .from("fulfillment_tasks")
     .update({ status: next })
     .eq("id", taskId)
-    .eq("status", task.status);
+    .eq("status", task.status)
+    .select("id");
 
   if (updateError) {
     return { error: friendlyDbError(updateError), success: null };
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    return {
+      error: "This task has already moved. Refresh to see the latest status.",
+      success: null,
+    };
   }
 
   const { data: remaining, error: remainingError } = await supabase
@@ -369,15 +377,24 @@ export async function assignRider(
     }
   }
 
-  const { error } = await supabase
+  const { data: updatedRows, error } = await supabase
     .from("orders")
     .update({ rider_id: riderId })
     .eq("id", orderId)
     .eq("status", "ready_for_pickup")
-    .is("trip_id", null);
+    .is("trip_id", null)
+    .select("id");
 
   if (error) {
     return { error: friendlyDbError(error), success: null };
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    return {
+      error:
+        "This order has changed since you opened it (status moved or it joined a trip). Refresh and try again.",
+      success: null,
+    };
   }
 
   if (riderId) {

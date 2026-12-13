@@ -15,6 +15,7 @@ import {
 } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { friendlyDbError } from "@/lib/supabase/errors";
 
 function tripErrorMessage(message: string | undefined): string {
   if (!message) {
@@ -109,10 +110,14 @@ export async function setAutomationEnabled(formData: FormData): Promise<void> {
   const { supabase, user } = await requireAdmin();
   const enabled = readString(formData, "enabled") === "true";
 
-  await supabase
+  const { error } = await supabase
     .from("automation_settings")
     .update({ enabled, updated_by: user.id, updated_at: new Date().toISOString() })
     .eq("id", 1);
+
+  if (error) {
+    throw new Error(friendlyDbError(error));
+  }
 
   revalidatePath("/admin/dispatch");
 }
@@ -120,7 +125,7 @@ export async function setAutomationEnabled(formData: FormData): Promise<void> {
 export async function updateAutomationSettings(formData: FormData): Promise<void> {
   const { supabase, user } = await requireAdmin();
 
-  await supabase
+  const { error } = await supabase
     .from("automation_settings")
     .update({
       wait_minutes: clampInt(readInteger(formData, "wait_minutes"), 5, 0, 120),
@@ -135,6 +140,10 @@ export async function updateAutomationSettings(formData: FormData): Promise<void
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1);
+
+  if (error) {
+    throw new Error(friendlyDbError(error));
+  }
 
   revalidatePath("/admin/dispatch");
 }
@@ -285,7 +294,13 @@ export async function cancelTrip(formData: FormData): Promise<void> {
     return;
   }
 
-  await supabase.rpc("cancel_delivery_trip", { p_trip_id: tripId });
+  const { error } = await supabase.rpc("cancel_delivery_trip", {
+    p_trip_id: tripId,
+  });
+
+  if (error) {
+    throw new Error(tripErrorMessage(error.message));
+  }
 
   revalidatePath("/admin/dispatch");
   revalidatePath("/admin/orders");

@@ -196,10 +196,14 @@ export async function resolveIssueReport(formData: FormData): Promise<void> {
     return;
   }
 
-  await supabase
+  const { error } = await supabase
     .from("rider_issue_reports")
     .update({ status: "resolved" })
     .eq("id", reportId);
+
+  if (error) {
+    throw new Error(friendlyDbError(error));
+  }
 
   revalidatePath("/admin/riders");
   revalidatePath("/admin/orders");
