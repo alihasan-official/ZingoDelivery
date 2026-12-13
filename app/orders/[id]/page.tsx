@@ -239,7 +239,7 @@ export default async function OrderDetailPage({
     (productRows ?? []).map((product) => [product.id, product]),
   );
 
-  const reorderItems = items.flatMap((item) => {
+  const reorderLines = items.flatMap((item) => {
     const product = item.product_id
       ? productById.get(item.product_id)
       : undefined;
@@ -265,6 +265,22 @@ export default async function OrderDetailPage({
       },
     ];
   });
+
+  // Collapse duplicate product lines so a reorder never adds the same
+  // product twice (quantities are summed, capped at available stock).
+  const reorderById = new Map<string, (typeof reorderLines)[number]>();
+  for (const line of reorderLines) {
+    const existing = reorderById.get(line.id);
+    if (existing) {
+      existing.quantity = Math.min(
+        existing.quantity + line.quantity,
+        line.maxStock,
+      );
+    } else {
+      reorderById.set(line.id, { ...line });
+    }
+  }
+  const reorderItems = [...reorderById.values()];
 
   const deliveryFee =
     Number(order.zone_base_fee) + Number(order.distance_surcharge);

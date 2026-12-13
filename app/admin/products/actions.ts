@@ -149,13 +149,21 @@ export async function saveProduct(
   };
 
   if (id) {
-    const { error } = await supabase
+    const { data: updatedRows, error } = await supabase
       .from("products")
       .update(values)
-      .eq("id", id);
+      .eq("id", id)
+      .select("id");
 
     if (error) {
       return { error: friendlyDbError(error), success: null };
+    }
+
+    if (!updatedRows || updatedRows.length === 0) {
+      return {
+        error: "This product no longer exists. Refresh the product list.",
+        success: null,
+      };
     }
 
     await syncProductStatusFromStock(supabase, id);

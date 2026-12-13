@@ -54,7 +54,7 @@ export default async function OrdersPage() {
   const rows = orders ?? [];
   const orderIds = rows.map((order) => order.id);
 
-  const { data: itemRows } =
+  const { data: itemRows, error: itemsError } =
     orderIds.length > 0
       ? await supabase
           .from("order_items")
@@ -62,7 +62,7 @@ export default async function OrdersPage() {
             "id, order_id, product_name_snapshot, quantity, unit_price",
           )
           .in("order_id", orderIds)
-      : { data: [] };
+      : { data: [], error: null };
 
   const itemCountByOrder = new Map<string, number>();
   const itemsByOrder = new Map<string, SummaryItem[]>();
@@ -130,6 +130,13 @@ export default async function OrdersPage() {
         {error && (
           <p role="alert" className="alert alert-error mb-4">
             Orders could not be loaded. Refresh to retry.
+          </p>
+        )}
+
+        {itemsError && (
+          <p role="alert" className="alert alert-warning mb-4">
+            Order items could not be loaded. Totals and statuses below are
+            still accurate — refresh to see item details.
           </p>
         )}
 

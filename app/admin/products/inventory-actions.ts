@@ -84,9 +84,26 @@ export async function saveInventorySource(
     };
   }
 
-  if (reservedQty > stockQty) {
+  // Reserved stock belongs to live orders: an update may never shrink it
+  // below what is currently reserved, and a new source starts at zero.
+  let effectiveReservedQty = reservedQty;
+  if (id) {
+    const { data: current } = await supabase
+      .from("inventory_sources")
+      .select("reserved_qty")
+      .eq("id", id)
+      .maybeSingle();
+    if (current) {
+      effectiveReservedQty = Math.max(reservedQty, current.reserved_qty);
+    }
+  } else {
+    effectiveReservedQty = 0;
+  }
+
+  if (effectiveReservedQty > stockQty) {
     return {
-      error: "Reserved quantity cannot exceed stock quantity.",
+      error:
+        "Stock quantity cannot be below the quantity reserved by live orders.",
       success: null,
     };
   }
@@ -97,18 +114,26 @@ export async function saveInventorySource(
     supplier_id: sourceType === "supplier" ? supplierId : null,
     purchase_cost: purchaseCost,
     stock_qty: stockQty,
-    reserved_qty: reservedQty,
+    reserved_qty: effectiveReservedQty,
   };
 
   if (id) {
-    const { error } = await supabase
+    const { data: updatedRows, error } = await supabase
       .from("inventory_sources")
       .update(values)
       .eq("id", id)
-      .eq("product_id", productId);
+      .eq("product_id", productId)
+      .select("id");
 
     if (error) {
       return { error: friendlyDbError(error), success: null };
+    }
+
+    if (!updatedRows || updatedRows.length === 0) {
+      return {
+        error: "This inventory source no longer exists. Refresh to retry.",
+        success: null,
+      };
     }
 
     await syncProductStatusFromStock(supabase, productId);
@@ -147,11 +172,12 @@ export async function deleteInventorySource(
     return { error: "Invalid inventory source.", success: null };
   }
 
-  const { error } = await supabase
+  const { data: deletedRows, error } = await supabase
     .from("inventory_sources")
     .delete()
     .eq("id", id)
-    .eq("product_id", productId);
+    .eq("product_id", productId)
+    .select("id");
 
   if (error) {
     if (error.code === "23503") {
@@ -163,6 +189,13 @@ export async function deleteInventorySource(
     }
 
     return { error: friendlyDbError(error), success: null };
+  }
+
+  if (!deletedRows || deletedRows.length === 0) {
+    return {
+      error: "This inventory source no longer exists. Refresh to retry.",
+      success: null,
+    };
   }
 
   await syncProductStatusFromStock(supabase, productId);
