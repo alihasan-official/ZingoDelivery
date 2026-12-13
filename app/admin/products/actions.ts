@@ -62,6 +62,46 @@ async function buildUniqueSlug(
   return `${base}-${Date.now().toString(36)}`;
 }
 
+const PRODUCT_IMAGES_BUCKET = "product-images";
+
+/** Storage object path for a public product-images URL, or null. */
+function productImageStoragePath(url: string | null | undefined): string | null {
+  if (!url) {
+    return null;
+  }
+  try {
+    const parsed = new URL(url);
+    const marker = `/${PRODUCT_IMAGES_BUCKET}/`;
+    const index = parsed.pathname.indexOf(marker);
+    if (index === -1) {
+      return null;
+    }
+    const path = decodeURIComponent(
+      parsed.pathname.slice(index + marker.length),
+    );
+    return path.length > 0 ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Best-effort removal of a replaced/removed product image. Runs only
+ * after a successful save, so a cancelled edit never deletes the blob
+ * the saved product still references. Failures leave an orphan behind
+ * but never fail the save itself.
+ */
+async function removeProductImageIfOwned(
+  supabase: SupabaseClient<Database>,
+  url: string | null | undefined,
+): Promise<void> {
+  const path = productImageStoragePath(url);
+  if (!path) {
+    return;
+  }
+  await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove([path]);
+}
+
 export async function saveProduct(
   _prevState: FormState,
   formData: FormData,
@@ -149,6 +189,13 @@ export async function saveProduct(
   };
 
   if (id) {
+    const { data: current } = await supabase
+      .from("products")
+      .select("image_url")
+      .eq("id", id)
+      .maybeSingle();
+    const previousImageUrl = current?.image_url ?? null;
+
     const { data: updatedRows, error } = await supabase
       .from("products")
       .update(values)
@@ -167,6 +214,10 @@ export async function saveProduct(
     }
 
     await syncProductStatusFromStock(supabase, id);
+
+    if (previousImageUrl && previousImageUrl !== imageUrl) {
+      await removeProductImageIfOwned(supabase, previousImageUrl);
+    }
 
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${id}`);
