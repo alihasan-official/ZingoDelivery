@@ -57,6 +57,7 @@ export default function RiderMiniMapInner({
   route,
   routeFallback = false,
   follow = true,
+  tall = false,
 }: {
   rider: MapPoint;
   customer: MapPoint | null;
@@ -64,6 +65,8 @@ export default function RiderMiniMapInner({
   route: [number, number][] | null;
   routeFallback?: boolean;
   follow?: boolean;
+  /** Taller canvas for the full Active Delivery screen. */
+  tall?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -308,7 +311,7 @@ export default function RiderMiniMapInner({
     <div className="relative overflow-hidden rounded-xl border border-line">
       <div
         ref={containerRef}
-        className="h-48 w-full bg-surface-2 sm:h-52"
+        className={`w-full bg-surface-2 ${tall ? "h-72 sm:h-80" : "h-48 sm:h-52"}`}
         aria-label="Mini map showing your live position, pickup stops, road route, and the drop-off point"
       />
       <span className="pointer-events-none absolute left-2 top-2 z-[500] inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm backdrop-blur">

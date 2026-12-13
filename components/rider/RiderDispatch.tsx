@@ -1,30 +1,39 @@
 "use client";
 
 import {
+  ArrowRight,
   Banknote,
   BellRing,
   Bike,
   Clock3,
   MapPin,
   Navigation,
+  Package,
   Phone,
   RefreshCw,
   ShieldAlert,
   Truck,
+  Wallet,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 
 import { claimOrder, claimTrip, loadRiderDispatch } from "@/app/rider/actions";
 import AvailabilityToggle from "@/components/rider/AvailabilityToggle";
-import PickupStops from "@/components/rider/PickupStops";
-import RiderTripView from "@/components/rider/RiderTrip";
-import PushSubscribeButton from "@/components/rider/PushSubscribeButton";
+import NewRequestSheet from "@/components/rider/NewRequestSheet";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
-import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
+import RiderTripView from "@/components/rider/RiderTrip";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
+import { estimateMinutesForKm } from "@/lib/delivery/geo";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type {
   RiderActiveOrder,
@@ -34,12 +43,12 @@ import type {
   RiderTrip as RiderTripPayload,
 } from "@/types/database";
 
-type Tab = "pool" | "active" | "cash";
-
 type Toast = {
-  tone: "error" | "success";
+  tone: "error" | "success" | "info";
   message: string;
 };
+
+type PoolSort = "waiting" | "payout" | "distance" | "perKm";
 
 function minutesAgo(iso: string): number {
   const ms = Date.now() - new Date(iso).getTime();
@@ -83,7 +92,7 @@ function nextActionFor(order: RiderActiveOrder): string {
     case "ready_for_pickup":
       return "Confirm pickup at the hub";
     case "out_for_delivery":
-      return "Collect the cash and complete delivery";
+      return "Collect cash and complete delivery";
     default:
       return "Wait for the hub to mark it ready";
   }
@@ -130,16 +139,116 @@ function playNewOrderSound(): void {
   }
 }
 
-type PoolSort = "waiting" | "payout" | "distance" | "perKm";
+function StatCard({
+  label,
+  value,
+  hint,
+  tone = "neutral",
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: "neutral" | "brand" | "amber";
+}) {
+  const valueTone =
+    tone === "brand"
+      ? "text-emerald-700 dark:text-emerald-300"
+      : tone === "amber"
+        ? "text-amber-700 dark:text-amber-300"
+        : "text-content";
 
-function ClaimButton({
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-3 shadow-sm">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
+        {label}
+      </p>
+      <p className={`mt-1 text-lg font-black tracking-tight ${valueTone}`}>
+        {value}
+      </p>
+      {hint && <p className="text-[10px] leading-tight text-subtle">{hint}</p>}
+    </div>
+  );
+}
+
+function SectionHeading({
+  title,
+  count,
+  hint,
+}: {
+  title: string;
+  count?: number;
+  hint?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 className="text-lg font-black tracking-tight text-content">
+          {title}
+          {typeof count === "number" && (
+            <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-black text-muted ring-1 ring-inset ring-line">
+              {formatNumber(count)}
+            </span>
+          )}
+        </h2>
+        {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
+function ProgressSteps({ status }: { status: RiderActiveOrder["status"] }) {
+  const steps = [
+    { label: "Assigned", done: true },
+    {
+      label: "Picked up",
+      done: status === "out_for_delivery" || status === "delivered",
+    },
+    { label: "Delivered", done: status === "delivered" },
+  ];
+
+  return (
+    <ol className="mt-3 flex items-center gap-1.5" aria-label="Delivery progress">
+      {steps.map((step, index) => (
+        <li key={step.label} className="flex flex-1 items-center gap-1.5">
+          <span
+            className={`flex shrink-0 items-center gap-1 text-[10px] font-bold ${
+              step.done ? "text-emerald-700 dark:text-emerald-300" : "text-subtle"
+            }`}
+          >
+            <span
+              className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] text-white ${
+                step.done ? "bg-emerald-600" : "bg-line text-subtle"
+              }`}
+              aria-hidden="true"
+            >
+              {index + 1}
+            </span>
+            {step.label}
+          </span>
+          {index < steps.length - 1 && (
+            <span
+              className={`h-0.5 flex-1 rounded-full ${
+                steps[index + 1]?.done ? "bg-emerald-500" : "bg-line"
+              }`}
+              aria-hidden="true"
+            />
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function AcceptButton({
   orderId,
   onClaimed,
   onError,
+  compact = false,
 }: {
   orderId: string;
   onClaimed: (message: string, orderId: string) => void;
   onError: (message: string) => void;
+  compact?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
 
@@ -159,18 +268,22 @@ function ClaimButton({
               return;
             }
 
-            onClaimed(result.success ?? "Order claimed.", orderId);
+            onClaimed(result.success ?? "Order accepted.", orderId);
           } catch {
             onError(
-              "Could not reach the server while claiming. Check your connection and try again.",
+              "Could not reach the server while accepting. Check your connection and try again.",
             );
           }
         });
       }}
-      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-brand-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+      className={
+        compact
+          ? "inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-3 py-2 text-xs font-black text-white shadow-sm transition hover:bg-brand-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+          : "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-700 px-4 py-3 text-sm font-black text-white shadow-glow transition hover:bg-brand-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+      }
     >
-      <Bike size={18} aria-hidden="true" />
-      {pending ? "Claiming…" : "Accept Order"}
+      <Bike size={compact ? 15 : 18} aria-hidden="true" />
+      {pending ? "Accepting…" : "Accept"}
     </button>
   );
 }
@@ -200,18 +313,18 @@ function TripClaimButton({
               onError(result.error);
               return;
             }
-            onClaimed(result.success ?? "Trip claimed.");
+            onClaimed(result.success ?? "Trip accepted.");
           } catch {
             onError(
-              "Could not reach the server while claiming the trip. Check your connection and try again.",
+              "Could not reach the server while accepting the trip. Check your connection and try again.",
             );
           }
         });
       }}
-      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-brand-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-700 px-4 py-3 text-sm font-black text-white shadow-glow transition hover:bg-brand-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
     >
       <Bike size={18} aria-hidden="true" />
-      {pending ? "Claiming trip…" : "Accept Trip"}
+      {pending ? "Accepting trip…" : "Accept trip"}
     </button>
   );
 }
@@ -226,51 +339,81 @@ function OpenTripCard({
   onError: (message: string) => void;
 }) {
   return (
-    <article className="rounded-2xl border border-brand-300 bg-surface p-4 shadow-sm dark:border-brand-900">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-black tracking-tight text-content">
-            {trip.orders.map((order) => order.order_number).join(" + ")}
-            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
-              {trip.zone_name}
-            </span>
-            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-950/40 dark:text-brand-300 dark:ring-brand-900">
-              Trip · {formatNumber(trip.order_count)} orders ·{" "}
-              {formatNumber(trip.stop_count)} stops
-            </span>
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            {ageLabel(trip.created_at)} ·{" "}
-            {formatNumber(trip.estimated_distance_km)} km route
+    <article className="overflow-hidden rounded-3xl border border-brand-300 bg-surface shadow-soft dark:border-brand-900">
+      <div className="bg-gradient-to-br from-brand-800 to-brand-700 px-4 py-3 text-white">
+        <p className="flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-brand-200">
+          <Truck size={12} aria-hidden="true" />
+          Grouped trip
+        </p>
+        <p className="mt-0.5 text-sm font-black tracking-tight">
+          {trip.orders.map((order) => order.order_number).join(" + ")}
+        </p>
+        <p className="mt-0.5 text-[11px] text-brand-100">
+          {trip.zone_name} · {formatNumber(trip.order_count)} orders ·{" "}
+          {formatNumber(trip.stop_count)} stops
+        </p>
+      </div>
+
+      <div className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <span className="inline-flex items-center gap-1">
+            <Clock3 size={12} aria-hidden="true" />
+            {ageLabel(trip.created_at)}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <MapPin size={12} aria-hidden="true" />
+            {formatNumber(trip.estimated_distance_km)} km
             {trip.estimated_duration_min !== null &&
               ` · ~${formatNumber(trip.estimated_duration_min)} min`}
-          </p>
-          <ul className="mt-2 space-y-1 text-xs text-muted">
-            {trip.orders.map((order) => (
-              <li key={order.id} className="min-w-0 truncate">
-                <span className="font-bold text-content">{order.order_number}</span>{" "}
-                · {order.customer_name} — {order.delivery_address} ·{" "}
-                {formatNumber(order.pickup_stop_count)} pickup stop
-                {order.pickup_stop_count === 1 ? "" : "s"}
-              </li>
-            ))}
-          </ul>
+          </span>
         </div>
-        <div className="w-full rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-inset ring-emerald-200 sm:w-auto sm:min-w-36 sm:text-right dark:bg-emerald-950/40 dark:ring-emerald-900">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-            Trip payout
-          </p>
-          <p className="text-lg font-black text-emerald-900 dark:text-emerald-300">
-            {trip.total_payout > 0 ? formatBdt(trip.total_payout) : "Pending"}
-          </p>
-          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-muted sm:border-0 sm:pt-0 dark:border-emerald-900">
-            Collect COD{" "}
-            <span className="font-black text-content">{formatBdt(trip.total_cod)}</span>
-          </p>
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="rounded-2xl bg-emerald-50 px-3 py-2 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+              Trip payout
+            </p>
+            <p className="text-lg font-black text-emerald-900 dark:text-emerald-300">
+              {trip.total_payout > 0 ? formatBdt(trip.total_payout) : "Pending"}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-amber-50 px-3 py-2 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/40 dark:ring-amber-900">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-amber-700">
+              Collect COD
+            </p>
+            <p className="text-lg font-black text-amber-900 dark:text-amber-200">
+              {formatBdt(trip.total_cod)}
+            </p>
+          </div>
         </div>
-      </div>
-      <div className="mt-3">
-        <TripClaimButton tripId={trip.id} onClaimed={onClaimed} onError={onError} />
+
+        <ul className="mt-3 space-y-1.5">
+          {trip.orders.map((order) => (
+            <li
+              key={order.id}
+              className="flex items-start gap-2 rounded-xl bg-surface-2 px-2.5 py-2 text-[11px]"
+            >
+              <MapPin
+                size={12}
+                className="mt-0.5 shrink-0 text-brand-600"
+                aria-hidden="true"
+              />
+              <span className="min-w-0">
+                <span className="font-bold text-content">
+                  {order.order_number}
+                </span>{" "}
+                · {order.customer_name}
+                <span className="block truncate text-muted">
+                  {order.delivery_address}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-3">
+          <TripClaimButton tripId={trip.id} onClaimed={onClaimed} onError={onError} />
+        </div>
       </div>
     </article>
   );
@@ -278,277 +421,214 @@ function OpenTripCard({
 
 function PoolCard({
   order,
+  onOpen,
   onClaimed,
   onError,
 }: {
   order: RiderPoolOrder;
+  onOpen: () => void;
   onClaimed: (message: string, orderId: string) => void;
   onError: (message: string) => void;
 }) {
-  const age = ageLabel(order.created_at);
   const mins = minutesAgo(order.created_at);
   const urgent = mins >= 10;
   const perKmValue = perKmText(order);
   const firstStop = order.pickup_stops[0] ?? null;
+  const etaMinutes = estimateMinutesForKm(order.distance_km);
 
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-black tracking-tight text-content">
-              {order.order_number}
-            </span>
-            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
-              {order.zone_name}
-            </span>
-            <OrderStatusPill status={order.status} />
-            {urgent && (
-              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900">
-                Waiting {age}
+    <article className="rounded-3xl border border-line bg-surface p-4 shadow-soft">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="w-full text-left"
+        aria-label={`View request ${order.order_number}`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm font-black tracking-tight text-content">
+                {order.order_number}
               </span>
-            )}
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
+                {order.zone_name}
+              </span>
+              {urgent && (
+                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900">
+                  Waiting {ageLabel(order.created_at)}
+                </span>
+              )}
+            </p>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted">
+              <span className="inline-flex items-center gap-1">
+                <Clock3 size={11} aria-hidden="true" />
+                {ageLabel(order.created_at)}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <MapPin size={11} aria-hidden="true" />
+                {formatNumber(order.distance_km)} km
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Navigation size={11} aria-hidden="true" />
+                ~{formatNumber(etaMinutes)} min
+              </span>
+              <span>{formatNumber(order.item_count)} item(s)</span>
+            </p>
           </div>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-            <span className="inline-flex items-center gap-1">
-              <Clock3 size={12} aria-hidden="true" />
-              {age}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <MapPin size={12} aria-hidden="true" />
-              {formatNumber(order.distance_km)} km
-            </span>
-            <span>{formatNumber(order.item_count)} item(s)</span>
-          </p>
-        </div>
 
-        <div className="w-full rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-inset ring-emerald-200 sm:w-auto sm:min-w-36 sm:text-right dark:bg-emerald-950/40 dark:ring-emerald-900">
-          <div className="flex items-baseline justify-between gap-3 sm:block">
+          <div className="shrink-0 rounded-2xl bg-emerald-50 px-3 py-2 text-right ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900">
             <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
               You earn
             </p>
-            <p
-              className={`text-lg font-black ${
-                order.rider_cost > 0 ? "text-emerald-900" : "text-amber-700"
-              }`}
-            >
+            <p className="text-base font-black text-emerald-900 dark:text-emerald-300">
               {payoutText(order.rider_cost)}
             </p>
+            {perKmValue && (
+              <p className="text-[10px] font-bold text-emerald-700">{perKmValue}</p>
+            )}
           </div>
-          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-muted sm:border-0 sm:pt-0 dark:border-emerald-900">
-            Collect COD{" "}
-            <span className="font-black text-content">
-              {formatBdt(order.total_payable)}
+        </div>
+
+        <div className="mt-3 space-y-1.5 rounded-2xl bg-surface-2 px-3 py-2.5 text-[11px]">
+          <p className="flex items-start gap-1.5 text-muted">
+            <Package
+              size={12}
+              className="mt-0.5 shrink-0 text-brand-600"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 truncate">
+              <span className="font-bold text-content">
+                {formatNumber(order.pickup_stops.length)} pickup
+              </span>
+              {firstStop && ` · ${firstStop.label}`}
             </span>
           </p>
-          {perKmValue && (
-            <p className="mt-0.5 text-[11px] font-bold text-emerald-700">
-              {perKmValue} ·{" "}
-              <span className="font-semibold text-muted">earning rate</span>
-            </p>
-          )}
+          <p className="flex items-start gap-1.5 text-muted">
+            <MapPin
+              size={12}
+              className="mt-0.5 shrink-0 text-red-500"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 truncate">
+              <span className="font-bold text-content">{order.customer_name}</span>
+              {` · ${order.delivery_address}`}
+            </span>
+          </p>
         </div>
-      </div>
+      </button>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
-        <span className="inline-flex items-center gap-1 font-semibold text-content">
-          <MapPin size={12} aria-hidden="true" />
-          {formatNumber(order.pickup_stops.length)} pickup stop
-          {order.pickup_stops.length === 1 ? "" : "s"}
-        </span>
-        <span>{formatNumber(order.item_count)} item(s)</span>
-        {firstStop && (
-          <span className="min-w-0 truncate">
-            First: {firstStop.label}
-            {firstStop.area ? ` · ${firstStop.area}` : ""}
-          </span>
-        )}
-      </div>
-
-      <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
-          Drop-off
-        </p>
-        <p className="mt-1 text-sm font-semibold text-content">
-          {order.customer_name}
-        </p>
-        <p className="mt-0.5 line-clamp-2 text-xs text-muted">
-          {order.delivery_address}
-        </p>
-      </div>
-
-      <div className="mt-3">
-        <ClaimButton
+      <div className="mt-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-black text-content transition hover:bg-surface-2"
+        >
+          Details
+        </button>
+        <AcceptButton
           orderId={order.id}
           onClaimed={onClaimed}
           onError={onError}
+          compact
         />
       </div>
     </article>
   );
 }
-function ActiveOrderCard({
-  order,
-  onChanged,
-}: {
-  order: RiderActiveOrder;
-  onChanged: (message: string) => void;
-}) {
+
+function ActiveDeliveryCard({ order }: { order: RiderActiveOrder }) {
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <article className="rounded-3xl border border-line bg-surface p-4 shadow-soft">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-black tracking-tight text-content">
-              {order.order_number}
-            </span>
-            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
-              {order.zone_name}
-            </span>
-            <OrderStatusPill status={order.status} />
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            {formatNumber(order.distance_km)} km · {ageLabel(order.created_at)}
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-600">
+            Active delivery
           </p>
-          <p className="mt-1 text-[11px] font-bold text-brand-700">
-            Next: {nextActionFor(order)}
+          <p className="mt-0.5 text-base font-black tracking-tight text-content">
+            {order.order_number}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted">
+            {order.zone_name} · {formatNumber(order.distance_km)} km ·{" "}
+            {ageLabel(order.created_at)}
           </p>
         </div>
-        <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-right dark:border-emerald-900 dark:bg-emerald-950/40">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-            You earn
-          </p>
-          <p
-            className={`text-base font-black ${
-              order.rider_cost > 0 ? "text-emerald-900" : "text-amber-700"
-            }`}
-          >
+        <div className="shrink-0 text-right">
+          <OrderStatusPill status={order.status} />
+          <p className="mt-1 text-lg font-black text-emerald-700 dark:text-emerald-300">
             {payoutText(order.rider_cost)}
           </p>
-          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] text-muted dark:border-emerald-900">
-            COD{" "}
-            <span className="font-bold text-content">
-              {formatBdt(order.total_payable)}
-            </span>
-          </p>
-          {perKmText(order) && (
-            <p className="mt-0.5 text-[11px] font-bold text-emerald-700">
-              {perKmText(order)}
-            </p>
-          )}
+          <p className="text-[10px] text-muted">COD {formatBdt(order.total_payable)}</p>
         </div>
       </div>
 
-      <div className="mt-3">
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">
-          Pickup checklist
-        </p>
-        <PickupStops
-          stops={order.pickup_stops}
-          orderId={order.id}
-          onStopChanged={(completed) =>
-            onChanged(completed ? "Stop marked as collected." : "Stop unticked.")
-          }
-        />
-      </div>
+      <ProgressSteps status={order.status} />
 
-      <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">
-          Customer
-        </p>
-        <p className="mt-1 text-sm font-semibold text-content">
-          {order.customer_name}
-        </p>
-        <p className="mt-0.5 line-clamp-2 text-xs text-muted">
+      <p className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-brand-700 dark:text-brand-300">
+        <Navigation size={12} aria-hidden="true" />
+        Next: {nextActionFor(order)}
+      </p>
+
+      <div className="mt-3 rounded-2xl bg-surface-2 px-3 py-2.5">
+        <p className="text-sm font-bold text-content">{order.customer_name}</p>
+        <p className="mt-0.5 line-clamp-2 text-[11px] text-muted">
           {order.delivery_address}
         </p>
         {order.delivery_note && (
-          <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-medium text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
+          <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
             Note: {order.delivery_note}
           </p>
         )}
-        <div className="mt-2 flex flex-wrap gap-2">
-          <a
-            href={`tel:${order.customer_phone}`}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-content hover:bg-surface-2"
-          >
-            <Phone size={14} aria-hidden="true" />
-            Call customer
-          </a>
-          <a
-            href={mapHref(order.delivery_lat, order.delivery_lng, order.delivery_address)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-content hover:bg-surface-2"
-          >
-            <Navigation size={14} aria-hidden="true" />
-            Open map
-          </a>
-        </div>
       </div>
 
-      {order.status === "ready_for_pickup" && (
-        <div className="mt-3 rounded-2xl border border-brand-200 bg-brand-50 p-3 dark:border-brand-900 dark:bg-brand-950/50">
-          <p className="mb-2 text-xs font-semibold text-brand-900">
-            Picked up all items? Start the trip so the customer sees you are on
-            the way.
-          </p>
-          <PickupForm orderId={order.id} onSuccess={() => onChanged("Pickup confirmed. Head to the customer.")} />
-        </div>
-      )}
-
-      {order.status === "out_for_delivery" && (
-        <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
-          <p className="mb-2 text-xs font-semibold text-emerald-900">
-            Delivered? Confirm and collect the exact cash amount.
-          </p>
-          <DeliveryForm
-            orderId={order.id}
-            total={order.total_payable}
-            onSuccess={() =>
-              onChanged("Delivery completed. Cash added to your COD ledger.")
-            }
-          />
-        </div>
-      )}
-
-      {(order.status === "confirmed" || order.status === "preparing") && (
-        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
-          <p className="flex items-center gap-1.5 font-semibold">
-            <Clock3 size={13} aria-hidden="true" />
-            Admin is still preparing this order.
-          </p>
-          <p className="mt-0.5">
-            Review pickup stops now. The pickup button will appear when the
-            order is marked ready.
-          </p>
-        </div>
-      )}
+      <div className="mt-3 flex items-center gap-2">
+        <Link
+          href={`/rider/orders/${order.id}`}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-3 py-2 text-xs font-black text-white shadow-sm transition hover:bg-brand-800"
+        >
+          Continue delivery
+          <ArrowRight size={14} aria-hidden="true" />
+        </Link>
+        <a
+          href={`tel:${order.customer_phone}`}
+          aria-label={`Call ${order.customer_name}`}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface text-content transition hover:bg-surface-2"
+        >
+          <Phone size={16} aria-hidden="true" />
+        </a>
+        <a
+          href={mapHref(order.delivery_lat, order.delivery_lng, order.delivery_address)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Open drop-off in maps"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface text-content transition hover:bg-surface-2"
+        >
+          <Navigation size={16} aria-hidden="true" />
+        </a>
+      </div>
     </article>
   );
 }
+
 export default function RiderDispatch({
   initialPool,
   initialMine,
   initialOpenTrips = [],
   initialActiveTrip = null,
+  initialTab = "pool",
   riderName,
   initialError,
   isAvailable = true,
-  pushPublicKey = "",
 }: {
   initialPool: RiderPoolOrder[];
   initialMine: RiderMyOrdersPayload;
   initialOpenTrips?: RiderOpenTrip[];
   initialActiveTrip?: RiderTripPayload | null;
+  initialTab?: "pool" | "active";
   riderName: string | null;
   initialError: string | null;
   isAvailable?: boolean;
-  pushPublicKey?: string;
 }) {
   const router = useRouter();
-  const activeSectionRef = useRef<HTMLElement | null>(null);
-  const [tab, setTab] = useState<Tab>("pool");
   const [pool, setPool] = useState(initialPool);
   const [mine, setMine] = useState(initialMine);
   const [openTrips, setOpenTrips] = useState(initialOpenTrips);
@@ -562,12 +642,19 @@ export default function RiderDispatch({
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [poolAlert, setPoolAlert] = useState(0);
   const [sortBy, setSortBy] = useState<PoolSort>("waiting");
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const knownPoolIds = useRef<Set<string>>(new Set(initialPool.map((o) => o.id)));
   const knownTripIds = useRef<Set<string>>(
     new Set(initialOpenTrips.map((trip) => trip.id)),
   );
   const initialized = useRef(false);
   const refreshInFlightRef = useRef(false);
+  const hasActiveWorkRef = useRef(
+    Boolean(initialActiveTrip) || initialMine.active.length > 0,
+  );
+  const selectedRef = useRef<string | null>(null);
+
+  selectedRef.current = selectedOrderId;
 
   const refresh = useCallback(async (silent: boolean) => {
     // Single-flight: a slow request must never be overlapped by the next
@@ -585,31 +672,48 @@ export default function RiderDispatch({
       const nextIds = new Set(result.pool.map((order) => order.id));
       const nextTripIds = new Set(result.openTrips.map((trip) => trip.id));
 
-      if (initialized.current) {
-        const newOrders = result.pool.filter(
-          (order) => !knownPoolIds.current.has(order.id),
-        );
-        const newTrips = result.openTrips.filter(
-          (trip) => !knownTripIds.current.has(trip.id),
-        );
-        const newCount = newOrders.length + newTrips.length;
-        if (newCount > 0) {
-          setPoolAlert((current) => current + newCount);
-          playNewOrderSound();
-          if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-            navigator.vibrate([200, 100, 200]);
-          }
+      const newOrders = initialized.current
+        ? result.pool.filter((order) => !knownPoolIds.current.has(order.id))
+        : [];
+      const newTrips = initialized.current
+        ? result.openTrips.filter((trip) => !knownTripIds.current.has(trip.id))
+        : [];
+      const newCount = newOrders.length + newTrips.length;
+
+      if (newCount > 0) {
+        setPoolAlert((current) => current + newCount);
+        playNewOrderSound();
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          navigator.vibrate([200, 100, 200]);
         }
       }
 
       knownPoolIds.current = nextIds;
       knownTripIds.current = nextTripIds;
       initialized.current = true;
+      hasActiveWorkRef.current =
+        Boolean(result.activeTrip) || result.mine.active.length > 0;
+
       setPool(result.pool);
       setMine(result.mine);
       setOpenTrips(result.openTrips);
       setActiveTrip(result.activeTrip);
       setLastUpdated(new Date());
+
+      // Present a genuinely new request immediately when the rider is free.
+      if (
+        newOrders.length > 0 &&
+        !hasActiveWorkRef.current &&
+        !selectedRef.current &&
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible"
+      ) {
+        const newest = newOrders[newOrders.length - 1];
+        if (newest) {
+          setSelectedOrderId(newest.id);
+        }
+      }
+
       if (result.error) {
         setToast({ tone: "error", message: result.error });
       } else {
@@ -628,9 +732,6 @@ export default function RiderDispatch({
     }
   }, []);
 
-  // Single GPS publisher: RiderLiveGps (mounted below, leader tab only)
-  // owns the watch + heartbeat. This handler only surfaces the one case
-  // the map cannot fix — a browser with no geolocation at all.
   const pushRiderLocation = useCallback((_orderId: string) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setLocationNotice(
@@ -688,27 +789,33 @@ export default function RiderDispatch({
       return;
     }
 
-    const id = window.setTimeout(() => setToast(null), 4000);
+    const id = window.setTimeout(() => setToast(null), 4500);
     return () => window.clearTimeout(id);
   }, [toast]);
 
   useEffect(() => {
-    if (tab === "pool") {
-      setPoolAlert(0);
+    if (initialTab !== "active") {
+      return;
     }
-  }, [tab]);
+
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => {
+      document.getElementById("active")?.scrollIntoView({
+        behavior: reduce ? "auto" : "smooth",
+        block: "start",
+      });
+    }, 160);
+
+    return () => window.clearTimeout(timer);
+  }, [initialTab]);
 
   const activeCount = mine.active.length;
-  // Orders bundled into an open trip are claimable only as that trip, never
-  // as singles (migration 025 + the server-side filter in loadRiderDispatch).
   const openTripOrderIds = new Set(
     openTrips.flatMap((trip) => trip.orders.map((order) => order.id)),
   );
   const visiblePoolOrders = pool.filter(
     (order) => !openTripOrderIds.has(order.id),
   );
-  // A rider already carrying orders or a trip cannot claim another trip;
-  // hide claimable trips until they are free (the RPC filters the same way).
   const hasActiveWork = Boolean(activeTrip) || mine.active.length > 0;
   const claimableTrips = hasActiveWork ? [] : openTrips;
   const poolCount = visiblePoolOrders.length + claimableTrips.length;
@@ -717,6 +824,16 @@ export default function RiderDispatch({
   const cashLimit = mine.cash.limit || 5000;
   const cashRatio = Math.min(1, Math.max(0, pendingCash / cashLimit));
   const earningsDelta = mine.earnings.today - mine.earnings.yesterday;
+
+  const selectedOrder = selectedOrderId
+    ? pool.find((order) => order.id === selectedOrderId) ?? null
+    : null;
+
+  useEffect(() => {
+    if (selectedOrderId && !selectedOrder) {
+      setSelectedOrderId(null);
+    }
+  }, [selectedOrderId, selectedOrder]);
 
   const sortedPool = useMemo(() => {
     const copy = [...visiblePoolOrders];
@@ -741,18 +858,12 @@ export default function RiderDispatch({
 
   const onClaimed = (message: string, orderId: string) => {
     setClaimError(null);
+    setSelectedOrderId(null);
     setToast({ tone: "success", message });
-    setTab("active");
     router.refresh();
     void refresh(true);
     pushRiderLocation(orderId);
-
-    window.setTimeout(() => {
-      activeSectionRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 120);
+    window.setTimeout(() => router.push(`/rider/orders/${orderId}`), 180);
   };
 
   const onClaimError = (message: string) => {
@@ -769,10 +880,17 @@ export default function RiderDispatch({
   const onTripClaimed = (message: string) => {
     setClaimError(null);
     setToast({ tone: "success", message });
-    setTab("active");
     router.refresh();
     void refresh(true);
     pushRiderLocation("");
+
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(() => {
+      document.getElementById("active")?.scrollIntoView({
+        behavior: reduce ? "auto" : "smooth",
+        block: "start",
+      });
+    }, 180);
   };
 
   const tripOrderIds = new Set(
@@ -783,27 +901,36 @@ export default function RiderDispatch({
   );
 
   return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <main className="mx-auto w-full max-w-3xl px-4 pt-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
-            Rider dispatch
+            Rider dashboard
           </p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-content sm:text-3xl">
-            {riderName ? `Hi, ${riderName}` : "Your deliveries"}
+            {riderName ? `Hi, ${riderName}` : "Ready to ride?"}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Claim orders, follow pickup stops, collect COD, deposit cash.
+            {isAvailable
+              ? "You’re on duty. New requests arrive below."
+              : "Go online to receive new delivery requests."}
           </p>
         </div>
         <button
           type="button"
           onClick={() => void refresh(false)}
           disabled={refreshing}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-muted shadow-sm hover:bg-surface-2 disabled:opacity-60"
+          aria-label="Refresh deliveries"
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-bold text-muted shadow-sm transition hover:bg-surface-2 disabled:opacity-60"
         >
-          <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
-          {refreshing ? "Refreshing" : "Refresh"}
+          <RefreshCw
+            size={14}
+            className={refreshing ? "animate-spin" : ""}
+            aria-hidden="true"
+          />
+          <span className="hidden sm:inline">
+            {refreshing ? "Refreshing" : "Refresh"}
+          </span>
         </button>
       </div>
 
@@ -811,14 +938,11 @@ export default function RiderDispatch({
         <AvailabilityToggle available={isAvailable} />
       </div>
 
-      {pushPublicKey && (
-        <div className="mt-3">
-          <PushSubscribeButton publicKey={pushPublicKey} />
-        </div>
-      )}
-
       {initialError && (
-        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900" role="alert">
+        <p
+          className="mt-3 rounded-2xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+          role="alert"
+        >
           {initialError}
         </p>
       )}
@@ -826,15 +950,15 @@ export default function RiderDispatch({
       {claimError && (
         <div
           role="alert"
-          className="mt-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800 shadow-sm dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
+          className="mt-3 flex items-start gap-2 rounded-2xl border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800 shadow-sm dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
         >
           <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p className="min-w-0 flex-1 font-medium">{claimError}</p>
           <button
             type="button"
             onClick={() => setClaimError(null)}
-            aria-label="Dismiss claim error"
-            className="rounded-lg p-1 text-red-700 transition hover:bg-red-100 dark:bg-red-950/40 dark:text-red-200 dark:hover:bg-red-900/50"
+            aria-label="Dismiss error"
+            className="rounded-lg p-1 text-red-700 transition hover:bg-red-100 dark:text-red-200 dark:hover:bg-red-900/50"
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -842,14 +966,14 @@ export default function RiderDispatch({
       )}
 
       {locationNotice && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 shadow-sm dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
+        <div className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 shadow-sm dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <MapPin size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p className="min-w-0 flex-1 font-medium">{locationNotice}</p>
           <button
             type="button"
             onClick={() => setLocationNotice(null)}
             aria-label="Dismiss location notice"
-            className="rounded-lg p-1 text-amber-800 transition hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50"
+            className="rounded-lg p-1 text-amber-800 transition hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50"
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -858,10 +982,12 @@ export default function RiderDispatch({
 
       {toast && (
         <div
-          className={`mt-3 rounded-xl border px-3 py-2 text-sm ${
+          className={`mt-3 rounded-2xl border px-3 py-2.5 text-sm ${
             toast.tone === "error"
-              ? "border-red-200 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-200 dark:border-red-900"
-              : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-900"
+              ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+              : toast.tone === "info"
+                ? "border-brand-200 bg-brand-50 text-brand-800 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-200"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
           }`}
           role={toast.tone === "error" ? "alert" : "status"}
         >
@@ -869,320 +995,288 @@ export default function RiderDispatch({
         </div>
       )}
 
-      {poolAlert > 0 && tab !== "pool" && (
-        <button
-          type="button"
-          onClick={() => setTab("pool")}
-          className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-brand-300 bg-brand-50 px-3 py-2.5 text-left text-sm font-semibold text-brand-800 shadow-sm transition hover:bg-brand-100 dark:bg-brand-950/50 dark:text-brand-300 dark:border-brand-900 dark:hover:bg-brand-900/50"
+      {poolAlert > 0 && (
+        <a
+          href="#pool"
+          className="mt-3 flex w-full items-center gap-2.5 rounded-2xl border border-brand-300 bg-brand-50 px-3 py-2.5 text-sm font-semibold text-brand-800 shadow-sm transition hover:bg-brand-100 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-200"
         >
           <BellRing size={16} className="shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            {formatNumber(poolAlert)} new trip{poolAlert === 1 ? "" : "s"} /
-            deliver{poolAlert === 1 ? "y" : "ies"} in the pool. Tap to view.
+            {formatNumber(poolAlert)} new request
+            {poolAlert === 1 ? "" : "s"} in the pool. Tap to view.
           </span>
-          <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-black text-white">
-            {formatNumber(poolCount)}
-          </span>
-        </button>
+          <ArrowRight size={15} className="shrink-0" aria-hidden="true" />
+        </a>
       )}
 
-      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="rounded-2xl border border-line bg-surface p-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Pool</p>
-          <p className="mt-1 text-2xl font-black tracking-tight text-brand-700">{formatNumber(poolCount)}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-surface p-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Active</p>
-          <p className="mt-1 text-2xl font-black tracking-tight text-content">{formatNumber(activeCount)}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-surface p-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Cash in hand</p>
-          <p className="mt-1 text-2xl font-black tracking-tight text-amber-700">{formatBdt(pendingCash)}</p>
-        </div>
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        <StatCard
+          label="Today"
+          value={formatBdt(mine.earnings.today)}
+          hint={
+            earningsDelta > 0
+              ? `+${formatBdt(earningsDelta)} vs yesterday`
+              : earningsDelta < 0
+                ? `−${formatBdt(Math.abs(earningsDelta))} vs yesterday`
+                : "Same as yesterday"
+          }
+          tone="brand"
+        />
+        <StatCard
+          label="Deliveries"
+          value={formatNumber(mine.earnings.deliveries_today)}
+          hint="Completed today"
+        />
+        <StatCard
+          label="Active"
+          value={formatNumber(activeCount)}
+          hint={activeCount === 1 ? "Delivery in hand" : "Deliveries in hand"}
+        />
       </div>
 
-      {pendingCash > 0 && cashRatio >= 0.8 && (
-        <div
-          className={`mt-3 flex flex-wrap items-center gap-2 rounded-2xl border px-3.5 py-3 text-sm shadow-sm ${
-            pendingCash >= cashLimit
-              ? "border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
-              : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
-          }`}
-          role="alert"
+      <Link
+        href="/rider/earnings#deposit"
+        className="mt-3 block overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-800 to-emerald-700 p-4 text-white shadow-glow"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-brand-200">
+              <Banknote size={12} aria-hidden="true" />
+              Cash in hand
+            </p>
+            <p className="mt-1 text-2xl font-black tracking-tight">
+              {formatBdt(pendingCash)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-brand-100">
+              {pendingCash >= cashLimit
+                ? "Limit reached — deposit before accepting more."
+                : pendingCash > 0
+                  ? `Limit ${formatBdt(cashLimit)} · deposit with admin`
+                  : "All settled — nothing to deposit."}
+            </p>
+          </div>
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/20">
+            <Wallet size={19} aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/20">
+          <div
+            className={`h-full rounded-full ${
+              pendingCash >= cashLimit ? "bg-red-400" : "bg-amber-300"
+            }`}
+            style={{ width: `${Math.max(cashRatio * 100, pendingCash > 0 ? 4 : 0)}%` }}
+          />
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold text-brand-100">
+            {formatNumber(deliveredTodayCount)} delivered today
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-black">
+            {pendingCash > 0 ? "Deposit cash" : "View earnings"}
+            <ArrowRight size={12} aria-hidden="true" />
+          </span>
+        </div>
+      </Link>
+
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        <a
+          href="#pool"
+          className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface px-1 py-3 text-center shadow-sm transition hover:border-brand-300 hover:bg-surface-2"
         >
-          <ShieldAlert size={16} className="shrink-0" aria-hidden="true" />
-          <p className="min-w-0 flex-1 font-medium">
-            {pendingCash >= cashLimit
-              ? `Cash limit reached (${formatBdt(pendingCash)} of ${formatBdt(cashLimit)}). Deposit with admin before claiming new orders.`
-              : `Cash in hand is near your limit (${formatBdt(pendingCash)} of ${formatBdt(cashLimit)}). Deposit soon so you can keep claiming orders.`}
-          </p>
-          <Link
-            href="/rider/earnings"
-            className="inline-flex min-h-9 shrink-0 items-center rounded-xl bg-content px-3 py-1.5 text-xs font-bold text-canvas shadow-sm hover:bg-content/90"
-          >
-            I deposited — request verification
-          </Link>
+          <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300">
+            <Bike size={19} aria-hidden="true" />
+            {poolCount > 0 && (
+              <span className="absolute -right-1 -top-1 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-brand-700 px-1 text-[9px] font-black text-white">
+                {formatNumber(poolCount)}
+              </span>
+            )}
+          </span>
+          <span className="text-[10px] font-bold text-content">Requests</span>
+        </a>
+        <a
+          href="#active"
+          className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface px-1 py-3 text-center shadow-sm transition hover:border-brand-300 hover:bg-surface-2"
+        >
+          <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+            <Truck size={19} aria-hidden="true" />
+            {activeCount > 0 && (
+              <span className="absolute -right-1 -top-1 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-amber-600 px-1 text-[9px] font-black text-white">
+                {formatNumber(activeCount)}
+              </span>
+            )}
+          </span>
+          <span className="text-[10px] font-bold text-content">Active</span>
+        </a>
+        <Link
+          href="/rider/earnings"
+          className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface px-1 py-3 text-center shadow-sm transition hover:border-brand-300 hover:bg-surface-2"
+        >
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <Wallet size={19} aria-hidden="true" />
+          </span>
+          <span className="text-[10px] font-bold text-content">Earnings</span>
+        </Link>
+        <Link
+          href="/support"
+          className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface px-1 py-3 text-center shadow-sm transition hover:border-brand-300 hover:bg-surface-2"
+        >
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-surface-2 text-muted">
+            <ShieldAlert size={19} aria-hidden="true" />
+          </span>
+          <span className="text-[10px] font-bold text-content">Support</span>
+        </Link>
+      </div>
+
+      {(mine.active.length > 0 || activeTrip) && (
+        <div className="mt-4">
+          <RiderLiveGps orders={mine.active} compact activeTrip={activeTrip} />
         </div>
       )}
 
-      <div className="mt-4 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {([
-          { key: "pool" as const, label: `New Pool · ${poolCount}` },
-          { key: "active" as const, label: `My Active · ${activeCount}` },
-          { key: "cash" as const, label: `Delivered & Cash · ${deliveredTodayCount}` },
-        ]).map((item) => {
-          const active = tab === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setTab(item.key)}
-              className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition ${
-                active
-                  ? "border-content bg-content text-canvas"
-                  : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <section id="active" className="mt-6 scroll-mt-24 space-y-3">
+        <SectionHeading
+          title="Active delivery"
+          count={activeCount + (activeTrip ? 1 : 0)}
+          hint="Pickup, navigate and collect COD from the delivery screen."
+        />
 
-      <p className="mt-2 text-[11px] text-muted">
-        Auto-refreshes every 10 seconds{lastUpdated ? ` · Updated ${lastUpdated.toLocaleTimeString()}` : ""}.
-      </p>
+        {activeTrip && (
+          <RiderTripView
+            trip={activeTrip}
+            onChanged={onOrderChanged}
+            onError={(message) => setToast({ tone: "error", message })}
+          />
+        )}
 
-      <div className="mt-3">
-        <RiderLiveGps orders={mine.active} compact activeTrip={activeTrip} />
-      </div>
+        {visibleActiveOrders.map((order) => (
+          <ActiveDeliveryCard key={order.id} order={order} />
+        ))}
 
-      {tab !== "cash" && (
-        <p className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] leading-relaxed text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-900">
-          <Banknote size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <span>
-            <strong>You earn</strong> the payout shown on each order.{" "}
-            <strong>Collect COD</strong> is cash you collect for the customer and
-            return to admin — it is not your payout.
-          </span>
-        </p>
-      )}
+        {visibleActiveOrders.length === 0 && !activeTrip && (
+          <div className="rounded-3xl border border-dashed border-line bg-surface px-5 py-8 text-center">
+            <Truck size={28} className="mx-auto text-subtle" aria-hidden="true" />
+            <p className="mt-2 text-sm font-bold text-content">
+              No active deliveries
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Accept a request from the pool and it will appear here with its
+              pickup checklist.
+            </p>
+          </div>
+        )}
+      </section>
 
-      {tab === "pool" && (
-        <section className="mt-4 space-y-3">
-          {isAvailable && claimableTrips.length > 0 && (
-            <>
-              <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
-                Grouped trips · one run, one stop list
-              </p>
-              {claimableTrips.map((trip) => (
-                <OpenTripCard
-                  key={trip.id}
-                  trip={trip}
-                  onClaimed={onTripClaimed}
-                  onError={onClaimError}
-                />
-              ))}
-            </>
-          )}
-          {isAvailable && visiblePoolOrders.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
-                Sort pool
-              </span>
-              {([
-                { key: "waiting" as const, label: "Longest waiting" },
-                { key: "payout" as const, label: "Best payout" },
-                { key: "distance" as const, label: "Nearest" },
-                { key: "perKm" as const, label: "Best ৳/km" },
-              ]).map((option) => (
-                <button
-                  key={option.key}
-                  type="button"
-                  onClick={() => setSortBy(option.key)}
-                  aria-pressed={sortBy === option.key}
-                  className={`rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition ${
-                    sortBy === option.key
-                      ? "border-content bg-content text-canvas"
-                      : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {!isAvailable ? (
-            <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-              <Bike size={30} className="mx-auto text-subtle" aria-hidden="true" />
-              <p className="mt-3 text-base font-bold text-content">You are off duty</p>
-              <p className="mt-1 text-sm text-muted">
-                Turn on availability above to see and claim new pool orders.
-                Your active deliveries are unaffected.
-              </p>
-            </div>
-          ) : visiblePoolOrders.length === 0 && claimableTrips.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-              <Bike size={30} className="mx-auto text-subtle" aria-hidden="true" />
-              <p className="mt-3 text-base font-bold text-content">No orders in the pool</p>
-              <p className="mt-1 text-sm text-muted">
-                New confirmed orders appear here automatically every 10 seconds.
-                Keep this tab open while you are available.
-              </p>
-            </div>
-          ) : visiblePoolOrders.length === 0 ? null : (
-            sortedPool.map((order) => (
+      <section id="pool" className="mt-6 scroll-mt-24 space-y-3">
+        <SectionHeading
+          title="New requests"
+          count={poolCount}
+          hint="Auto-refreshes every 10 seconds"
+        />
+
+        {!isAvailable ? (
+          <div className="rounded-3xl border border-dashed border-line bg-surface px-5 py-8 text-center">
+            <Bike size={28} className="mx-auto text-subtle" aria-hidden="true" />
+            <p className="mt-2 text-sm font-bold text-content">You’re off duty</p>
+            <p className="mt-1 text-xs text-muted">
+              Turn on availability above to see and accept new requests. Active
+              deliveries are unaffected.
+            </p>
+          </div>
+        ) : poolCount === 0 ? (
+          <div className="rounded-3xl border border-dashed border-line bg-surface px-5 py-8 text-center">
+            <BellRing size={28} className="mx-auto text-subtle" aria-hidden="true" />
+            <p className="mt-2 text-sm font-bold text-content">
+              No requests right now
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Keep this tab open while you’re online. New confirmed orders appear
+              here automatically.
+            </p>
+          </div>
+        ) : (
+          <>
+            {claimableTrips.length > 0 && (
+              <>
+                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-muted">
+                  Grouped trips · one run, one stop list
+                </p>
+                {claimableTrips.map((trip) => (
+                  <OpenTripCard
+                    key={trip.id}
+                    trip={trip}
+                    onClaimed={onTripClaimed}
+                    onError={onClaimError}
+                  />
+                ))}
+              </>
+            )}
+
+            {visiblePoolOrders.length > 1 && (
+              <div className="hide-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+                {(
+                  [
+                    { key: "waiting" as const, label: "Longest waiting" },
+                    { key: "payout" as const, label: "Best payout" },
+                    { key: "distance" as const, label: "Nearest" },
+                    { key: "perKm" as const, label: "Best ৳/km" },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.key}
+                    type="button"
+                    onClick={() => setSortBy(option.key)}
+                    aria-pressed={sortBy === option.key}
+                    className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${
+                      sortBy === option.key
+                        ? "border-brand-700 bg-brand-700 text-white"
+                        : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {sortedPool.map((order) => (
               <PoolCard
                 key={order.id}
                 order={order}
+                onOpen={() => setSelectedOrderId(order.id)}
                 onClaimed={onClaimed}
                 onError={onClaimError}
               />
-            ))
-          )}
-        </section>
+            ))}
+          </>
+        )}
+
+        <p className="pt-1 text-center text-[11px] text-subtle">
+          {lastUpdated
+            ? `Updated ${lastUpdated.toLocaleTimeString()} · `
+            : ""}
+          You earn the payout shown; COD is collected for the customer and
+          deposited with admin.
+        </p>
+      </section>
+
+      {selectedOrder && (
+        <NewRequestSheet
+          key={selectedOrder.id}
+          order={selectedOrder}
+          onClaimed={onClaimed}
+          onClose={() => setSelectedOrderId(null)}
+          onExpired={() => {
+            setSelectedOrderId(null);
+            setToast({
+              tone: "info",
+              message:
+                "That request timed out on your screen. It stays available in the pool.",
+            });
+          }}
+        />
       )}
-
-      {tab === "active" && (
-        <section ref={activeSectionRef} className="mt-4 scroll-mt-16 space-y-3">
-          {activeTrip && (
-            <RiderTripView
-              trip={activeTrip}
-              onChanged={onOrderChanged}
-              onError={(message) =>
-                setToast({ tone: "error", message })
-              }
-            />
-          )}
-          {visibleActiveOrders.length === 0 && !activeTrip ? (
-            <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-              <Truck size={30} className="mx-auto text-subtle" aria-hidden="true" />
-              <p className="mt-3 text-base font-bold text-content">No active deliveries</p>
-              <p className="mt-1 text-sm text-muted">
-                Accept an order from New Pool. When admin marks it ready, confirm
-                pickup here.
-              </p>
-            </div>
-          ) : (
-            visibleActiveOrders.map((order) => (
-              <ActiveOrderCard
-                key={order.id}
-                order={order}
-                onChanged={onOrderChanged}
-              />
-            ))
-          )}
-        </section>
-      )}
-
-      {tab === "cash" && (
-        <section className="mt-4 space-y-3">
-          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Delivery earnings</p>
-                <p className="mt-1 text-3xl font-black tracking-tight text-emerald-700">{formatBdt(mine.earnings.today)}</p>
-                <p className="mt-1 text-xs text-muted">
-                  Today · {formatNumber(mine.earnings.deliveries_today)} deliver{mine.earnings.deliveries_today === 1 ? "y" : "ies"}
-                </p>
-                <p className="mt-0.5 text-[11px] text-muted">
-                  Yesterday {formatBdt(mine.earnings.yesterday)} ·{" "}
-                  {earningsDelta > 0
-                    ? `+${formatBdt(earningsDelta)} vs yesterday`
-                    : earningsDelta < 0
-                      ? `−${formatBdt(Math.abs(earningsDelta))} vs yesterday`
-                      : "same as yesterday"}
-                </p>
-              </div>
-              <div className="shrink-0 rounded-xl bg-emerald-50 px-3 py-2 text-right text-xs font-bold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-600">This week</span>
-                {formatBdt(mine.earnings.week)}
-              </div>
-            </div>
-            <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs">
-              <div className="rounded-xl bg-surface-2 px-2.5 py-2">
-                <dt className="font-semibold text-muted">This week</dt>
-                <dd className="mt-0.5 font-black text-content">{formatBdt(mine.earnings.week)}</dd>
-                <dd className="text-[11px] text-muted">{formatNumber(mine.earnings.deliveries_week)} deliveries</dd>
-              </div>
-              <div className="rounded-xl bg-surface-2 px-2.5 py-2">
-                <dt className="font-semibold text-muted">This month</dt>
-                <dd className="mt-0.5 font-black text-content">{formatBdt(mine.earnings.month)}</dd>
-                <dd className="text-[11px] text-muted">{formatNumber(mine.earnings.deliveries_month)} deliveries</dd>
-              </div>
-            </dl>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted">
-              Based on the rider pay saved on each delivered order. Cash in hand is separate and must be deposited.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Cash in hand (undeposited)</p>
-                <p className="mt-1 text-3xl font-black tracking-tight text-amber-700">{formatBdt(pendingCash)}</p>
-                <p className="mt-1 text-xs text-muted">{formatNumber(mine.cash.pending_count)} pending deposit(s) · limit {formatBdt(cashLimit)}</p>
-              </div>
-              <div className={`rounded-xl px-3 py-2 text-xs font-bold ${pendingCash >= cashLimit ? "bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900" : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900"}`}>
-                {pendingCash >= cashLimit ? "Limit reached" : "Within limit"}
-              </div>
-            </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2">
-              <div className={`h-full rounded-full ${pendingCash >= cashLimit ? "bg-red-500" : "bg-amber-500"}`} style={{ width: `${cashRatio * 100}%` }} />
-            </div>
-            {pendingCash >= cashLimit && (
-              <p className="mt-2 flex items-start gap-1.5 text-xs text-red-700">
-                <ShieldAlert size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
-                Deposit cash with admin before claiming new orders.
-              </p>
-            )}
-            {pendingCash > 0 && (
-              <Link
-                href="/rider/earnings"
-                className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-brand-700"
-              >
-                <Banknote size={15} aria-hidden="true" />
-                I deposited cash — request verification
-              </Link>
-            )}
-          </div>
-
-          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Delivered today</h2>
-            {mine.delivered_today.length === 0 ? (
-              <p className="mt-3 text-sm text-muted">
-                No deliveries completed today yet. Your payout appears here after
-                your first completed order.
-              </p>
-            ) : (
-              <ul className="mt-3 divide-y divide-line">
-                {mine.delivered_today.map((order) => (
-                  <li key={order.id} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-content">{order.order_number}</p>
-                      <p className="truncate text-xs text-muted">{order.customer_name} · {order.zone_name}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-black text-emerald-700">+{formatBdt(order.rider_cost)}</p>
-                      <p className="text-[11px] font-semibold text-muted">
-                        COD {formatBdt(order.total_payable)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
-            <p className="flex items-center gap-1.5 font-bold">
-              <Banknote size={14} aria-hidden="true" />
-              COD rule
-            </p>
-            <p className="mt-1">Collect exact cash on delivery. Keep cash under ৳5,000. Deposit with admin from the COD desk.</p>
-          </div>
-        </section>
-      )}
-    </div>
+    </main>
   );
 }

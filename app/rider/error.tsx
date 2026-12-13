@@ -4,7 +4,7 @@ import Link from "next/link";
 
 export default function RiderError({ reset }: { reset: () => void }) {
   return (
-    <main className="mx-auto flex min-h-[60dvh] w-full max-w-md flex-col items-center justify-center px-4 py-16 text-center">
+    <main className="mx-auto flex min-h-[55dvh] w-full max-w-md flex-col items-center justify-center px-4 py-16 text-center">
       <h1 className="text-2xl font-black tracking-tight text-content">
         Could not load your deliveries
       </h1>
@@ -16,13 +16,13 @@ export default function RiderError({ reset }: { reset: () => void }) {
         <button
           type="button"
           onClick={reset}
-          className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-700"
+          className="inline-flex min-h-11 items-center rounded-2xl bg-brand-700 px-5 py-2.5 text-sm font-bold text-white shadow-glow transition hover:bg-brand-800"
         >
           Try again
         </button>
         <Link
           href="/rider"
-          className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-5 text-sm font-bold text-content shadow-sm transition hover:bg-surface-2"
+          className="inline-flex min-h-11 items-center rounded-2xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-content shadow-sm transition hover:bg-surface-2"
         >
           Rider home
         </Link>

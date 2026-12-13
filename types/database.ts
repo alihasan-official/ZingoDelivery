@@ -1429,6 +1429,10 @@ export type Database = {
         Args: Record<string, never>;
         Returns: Json;
       };
+      get_rider_stats: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
       claim_order_by_rider: {
         Args: {
           p_order_id: string;

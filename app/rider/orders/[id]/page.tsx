@@ -1,11 +1,15 @@
 import {
   ArrowLeft,
+  Banknote,
+  Check,
   CheckCircle2,
+  Clock3,
   MapPin,
+  MessageCircle,
   Navigation,
   Package,
   Phone,
-  UserRound,
+  Truck,
   Wallet,
   XCircle,
 } from "lucide-react";
@@ -19,6 +23,7 @@ import ProofUpload from "@/components/rider/ProofUpload";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
+import { estimateMinutesForKm } from "@/lib/delivery/geo";
 import { requireRider } from "@/lib/auth/require-rider";
 import { isUuid } from "@/lib/forms/parse";
 import { formatBdt, formatDhakaDateTime, formatNumber } from "@/lib/utils/format";
@@ -62,6 +67,103 @@ function extractStops(payload: Json, orderId: string): RiderPickupStop[] {
     return out;
   }
   return [];
+}
+
+function initialsFor(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "C"
+  );
+}
+
+function statusHeadline(status: string, customerName: string): string {
+  switch (status) {
+    case "out_for_delivery":
+      return `On the way to ${customerName}`;
+    case "ready_for_pickup":
+      return "Collect your pickup stops";
+    case "confirmed":
+    case "preparing":
+      return "Order being prepared";
+    case "delivered":
+      return "Delivered";
+    case "cancelled":
+      return "Delivery cancelled";
+    default:
+      return "Active delivery";
+  }
+}
+
+function statusHint(status: string): string {
+  switch (status) {
+    case "out_for_delivery":
+      return "Keep GPS on and hand over the parcel to collect COD.";
+    case "ready_for_pickup":
+      return "Tick every stop as collected, then start the trip below.";
+    case "confirmed":
+    case "preparing":
+      return "Head to your pickup stops. The pickup button unlocks when the hub marks it ready.";
+    case "delivered":
+      return "Cash is logged in your COD ledger.";
+    default:
+      return "";
+  }
+}
+
+function DeliveryProgress({ status }: { status: string }) {
+  const pickedUp = status === "out_for_delivery" || status === "delivered";
+  const delivered = status === "delivered";
+  const steps = [
+    { label: "Assigned", done: true, current: status === "confirmed" || status === "preparing" },
+    { label: "Picked up", done: pickedUp, current: status === "ready_for_pickup" },
+    { label: "Delivered", done: delivered, current: status === "out_for_delivery" },
+  ];
+
+  return (
+    <ol className="flex items-start" aria-label="Delivery progress">
+      {steps.map((step, index) => (
+        <li
+          key={step.label}
+          className={`flex items-center ${index < steps.length - 1 ? "flex-1" : ""}`}
+        >
+          <span className="flex flex-col items-center gap-1">
+            <span
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-black ${
+                step.done
+                  ? "bg-emerald-500 text-white"
+                  : step.current
+                    ? "bg-white text-brand-800 ring-2 ring-emerald-300"
+                    : "bg-white/20 text-white ring-1 ring-inset ring-white/40"
+              }`}
+              aria-hidden="true"
+            >
+              {step.done ? <Check size={13} /> : index + 1}
+            </span>
+            <span
+              className={`whitespace-nowrap text-[10px] font-bold ${
+                step.done || step.current ? "text-white" : "text-brand-200"
+              }`}
+            >
+              {step.label}
+            </span>
+          </span>
+          {index < steps.length - 1 && (
+            <span
+              className={`mx-1.5 mb-5 h-0.5 flex-1 rounded-full ${
+                steps[index + 1]?.done ? "bg-emerald-400" : "bg-white/25"
+              }`}
+              aria-hidden="true"
+            />
+          )}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export default async function RiderOrderPage({
@@ -120,6 +222,8 @@ export default async function RiderOrderPage({
     myOrdersResult.error?.message ??
     null;
   const total = Number(order.total_payable);
+  const payout = Number(order.rider_cost);
+  const distanceKm = Number(order.distance_km);
   const delivered = order.status === "delivered";
   const cancelled = order.status === "cancelled";
   // Trip orders are worked from the sequenced trip stop list on the rider
@@ -154,8 +258,8 @@ export default async function RiderOrderPage({
         status: order.status,
         created_at: order.created_at,
         total_payable: total,
-        rider_cost: Number(order.rider_cost),
-        distance_km: Number(order.distance_km),
+        rider_cost: payout,
+        distance_km: distanceKm,
         delivery_address: order.delivery_address,
         delivery_note: order.delivery_note,
         customer_name: order.customer_name,
@@ -173,94 +277,199 @@ export default async function RiderOrderPage({
       }
     : null;
 
+  const etaMinutes = estimateMinutesForKm(distanceKm);
+  const itemCount = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const headline = statusHeadline(order.status, order.customer_name);
+  const hint = statusHint(order.status);
+
   return (
-    <main className={`mx-auto w-full max-w-2xl px-4 py-6 ${canPickup || canDeliver ? "pb-44" : "pb-16"}`}>
+    <main
+      className={`mx-auto w-full max-w-3xl px-4 pt-4 ${
+        canPickup || canDeliver ? "pb-52" : "pb-10"
+      }`}
+    >
       <Link
-        href="/rider"
-        className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-brand-700"
+        href="/rider?tab=active"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-muted shadow-sm transition hover:text-brand-700"
       >
-        <ArrowLeft size={13} aria-hidden="true" />
-        All deliveries
+        <ArrowLeft size={14} aria-hidden="true" />
+        Active deliveries
       </Link>
 
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-black tracking-tight text-content">
-              {order.order_number}
+      <section className="mt-3 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-950 via-brand-900 to-brand-700 p-4 text-white shadow-glow sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-brand-200">
+              <Truck size={12} aria-hidden="true" />
+              {order.order_number} · {zone?.name ?? "Zone"}
+            </p>
+            <h1 className="mt-1 text-xl font-black tracking-tight sm:text-2xl">
+              {headline}
             </h1>
-            <OrderStatusPill status={order.status} />
+            {hint && (
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-brand-100">
+                {hint}
+              </p>
+            )}
+            <p className="mt-1 text-[11px] text-brand-200">
+              Assigned {formatDhakaDateTime(order.created_at)}
+              {order.delivered_at &&
+                ` · Delivered ${formatDhakaDateTime(order.delivered_at)}`}
+            </p>
           </div>
-          <p className="mt-1 text-xs text-muted">
-            Assigned {formatDhakaDateTime(order.created_at)}
-            {order.delivered_at && ` · Delivered ${formatDhakaDateTime(order.delivered_at)}`}
-          </p>
+
+          <div className="shrink-0 rounded-2xl bg-white/10 px-3.5 py-2.5 text-right ring-1 ring-inset ring-white/20">
+            <p className="flex items-center justify-end gap-1 text-[10px] font-bold uppercase tracking-wide text-brand-200">
+              <Banknote size={11} aria-hidden="true" />
+              Collect COD
+            </p>
+            <p className="text-xl font-black">{formatBdt(total)}</p>
+            <p className="text-[11px] text-brand-100">
+              You earn{" "}
+              <span className="font-black text-white">
+                {payout > 0 ? formatBdt(payout) : "Pending"}
+              </span>
+            </p>
+          </div>
         </div>
 
-        <div className="shrink-0 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right dark:border-emerald-900 dark:bg-emerald-950/40">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Cash to collect</p>
-          <p className="text-xl font-black text-emerald-900">{formatBdt(total)}</p>
-          <p className="mt-1 border-t border-emerald-200 pt-1 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900">
-            Your payout{" "}
-            <span className="font-black">
-              {formatBdt(Number(order.rider_cost))}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+          <OrderStatusPill status={order.status} />
+          {distanceKm > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-inset ring-white/15">
+              <MapPin size={11} aria-hidden="true" />
+              {formatNumber(distanceKm)} km
             </span>
-          </p>
+          )}
+          {gpsEligible && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-inset ring-white/15">
+              <Clock3 size={11} aria-hidden="true" />
+              Est. ~{formatNumber(etaMinutes)} min
+            </span>
+          )}
+          {itemCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-inset ring-white/15">
+              <Package size={11} aria-hidden="true" />
+              {formatNumber(itemCount)} item{itemCount === 1 ? "" : "s"}
+            </span>
+          )}
         </div>
-      </div>
+
+        {(gpsEligible || delivered) && (
+          <div className="mt-4 border-t border-white/15 pt-3.5">
+            <DeliveryProgress status={order.status} />
+          </div>
+        )}
+      </section>
 
       {detailError && (
-        <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900" role="alert">
+        <p
+          className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+          role="alert"
+        >
           Some order details could not be loaded. Refresh before collecting
           cash or starting the trip.
         </p>
       )}
 
-      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Drop-off</h2>
-        <div className="mt-3 space-y-2 text-sm text-muted">
-          <p className="flex items-start gap-2"><UserRound size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span className="font-semibold text-content">{order.customer_name}</span></p>
-          <p className="flex items-start gap-2"><Phone size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><a href={`tel:${order.customer_phone}`} className="font-semibold text-brand-700 hover:text-brand-800">{order.customer_phone}</a></p>
-          <p className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" /><span>{order.delivery_address}</span></p>
-          {order.delivery_note && (
-            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900">
-              <Package size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>Note: {order.delivery_note}</span>
-            </p>
-          )}
-          {zone && <p className="text-xs text-muted">{zone.name}</p>}
-          {Number(order.distance_km) > 0 && <p className="text-xs text-muted">{formatNumber(Number(order.distance_km))} km from the zone hub ({order.distance_method})</p>}
-        </div>
-        <a href={mapsHref} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700">
-          <Navigation size={13} aria-hidden="true" />Open in Google Maps
-        </a>
-      </section>
-
       {liveOrder && (
-        <div className="mt-4">
-          <p className="mb-2 text-sm font-bold uppercase tracking-wide text-muted">Live route map</p>
+        <section className="mt-4" aria-label="Live route map">
           <RiderLiveGps orders={[liveOrder]} />
-        </div>
+        </section>
       )}
 
+      <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-soft">
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-black text-white shadow-glow"
+          >
+            {initialsFor(order.customer_name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-muted">
+              Customer · Drop-off
+            </p>
+            <p className="mt-0.5 truncate text-base font-black tracking-tight text-content">
+              {order.customer_name}
+            </p>
+            <p className="text-xs text-muted">{order.customer_phone}</p>
+            <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
+              <MapPin
+                size={13}
+                className="mt-0.5 shrink-0 text-red-500"
+                aria-hidden="true"
+              />
+              <span>{order.delivery_address}</span>
+            </p>
+            {order.delivery_note && (
+              <p className="mt-2 flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                <Package size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>Note: {order.delivery_note}</span>
+              </p>
+            )}
+            {distanceKm > 0 && (
+              <p className="mt-1.5 text-[11px] text-subtle">
+                {formatNumber(distanceKm)} km from the zone hub ({order.distance_method})
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <a
+            href={`tel:${order.customer_phone}`}
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-brand-700 px-2 text-xs font-black text-white shadow-sm transition hover:bg-brand-800"
+          >
+            <Phone size={15} aria-hidden="true" />
+            Call
+          </a>
+          <a
+            href={`sms:${order.customer_phone}`}
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-2 text-xs font-black text-content transition hover:bg-surface-2"
+          >
+            <MessageCircle size={15} aria-hidden="true" />
+            Message
+          </a>
+          <a
+            href={mapsHref}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-2 text-xs font-black text-content transition hover:bg-surface-2"
+          >
+            <Navigation size={15} aria-hidden="true" />
+            Navigate
+          </a>
+        </div>
+      </section>
+
       {inTrip && !delivered && !cancelled && (
-        <section className="mt-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/50">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-brand-900"><Package size={16} aria-hidden="true" />Part of your delivery trip</p>
-          <p className="mt-1 text-xs leading-relaxed text-brand-800">
+        <section className="mt-4 rounded-3xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/50">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-brand-900 dark:text-brand-200">
+            <Truck size={16} aria-hidden="true" />
+            Part of your delivery trip
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-brand-800 dark:text-brand-300">
             Collect and deliver this order from the trip stop list, in order —
             pickup stops, navigation and COD are all handled there.
           </p>
-          <Link href="/rider" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700">
+          <Link
+            href="/rider?tab=active"
+            className="mt-3 inline-flex min-h-10 items-center rounded-2xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800"
+          >
             Open my trip stop list
           </Link>
         </section>
       )}
 
       {pickupStops.length > 0 && !inTrip && !delivered && !cancelled && (
-        <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Pickup checklist</h2>
+        <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-soft">
+          <h2 className="text-sm font-black tracking-tight text-content">
+            Pickup checklist
+          </h2>
           <p className="mt-0.5 text-xs text-muted">
-            Tick each stop as you collect its items. Pickup can be confirmed once every stop is collected.
+            Tick each stop as you collect its items. Pickup can be confirmed
+            once every stop is collected.
           </p>
           <div className="mt-3">
             <PickupStops stops={pickupStops} orderId={order.id} />
@@ -269,29 +478,45 @@ export default async function RiderOrderPage({
       )}
 
       {canPickup && (
-        <section className="mt-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/50">
-          <p className="text-sm font-bold text-brand-900">Collect the packed order from every pickup stop</p>
-          <p className="mt-0.5 text-xs text-brand-800">Confirm pickup only after all items are with you. This moves the order to “out for delivery”.</p>
-          <p className="mt-2 text-xs font-semibold text-brand-800">Use the button pinned at the bottom once every stop above is ticked as collected.</p>
+        <section className="mt-4 rounded-3xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/50">
+          <p className="text-sm font-bold text-brand-900 dark:text-brand-200">
+            Collect the packed order from every pickup stop
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-brand-800 dark:text-brand-300">
+            Confirm pickup only after all items are with you. This moves the
+            order to “out for delivery”.
+          </p>
+          <p className="mt-2 text-xs font-semibold text-brand-800 dark:text-brand-300">
+            Use the button pinned at the bottom once every stop above is ticked
+            as collected.
+          </p>
         </section>
       )}
 
       {canDeliver && (
-        <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Complete delivery</h2>
+        <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-soft">
+          <h2 className="text-sm font-black tracking-tight text-content">
+            Proof before handover
+          </h2>
           <div className="mt-3">
             <ProofUpload orderId={order.id} initialProofUrl={proofUrl} />
           </div>
-          <p className="mt-2 text-xs font-semibold text-muted">When the parcel is handed over, use the button pinned at the bottom to collect the cash and complete the delivery.</p>
+          <p className="mt-2 text-xs font-semibold text-muted">
+            When the parcel is handed over, use the button pinned at the bottom
+            to collect the cash and complete the delivery.
+          </p>
         </section>
       )}
 
       {(canPickup || canDeliver) && <IssueReportForm orderId={order.id} />}
 
       {delivered && (
-        <section className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-emerald-900"><CheckCircle2 size={16} aria-hidden="true" />Delivered and cash logged</p>
-          <p className="mt-0.5 text-xs text-emerald-800">
+        <section className="mt-4 rounded-3xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-emerald-900 dark:text-emerald-200">
+            <CheckCircle2 size={16} aria-hidden="true" />
+            Delivered and cash logged
+          </p>
+          <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300">
             {cod
               ? `${formatBdt(Number(cod.collected_amount))} collected. ${formatBdt(Math.max(0, Number(cod.collected_amount) - Number(cod.deposited_amount)))} still to deposit with the admin team.`
               : "Cash collection is recorded in your COD ledger."}
@@ -301,41 +526,74 @@ export default async function RiderOrderPage({
             <img
               src={proofUrl}
               alt="Proof of delivery"
-              className="mt-2 h-40 w-full rounded-xl object-cover"
+              className="mt-2 h-40 w-full rounded-2xl object-cover"
             />
           )}
         </section>
       )}
 
       {cancelled && (
-        <section className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/40">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-red-900"><XCircle size={16} aria-hidden="true" />This delivery was cancelled</p>
-          <p className="mt-0.5 text-xs text-red-800">Do not collect cash. Return any packed stock to the hub.</p>
+        <section className="mt-4 rounded-3xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/40">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-red-900 dark:text-red-200">
+            <XCircle size={16} aria-hidden="true" />
+            This delivery was cancelled
+          </p>
+          <p className="mt-0.5 text-xs text-red-800 dark:text-red-300">
+            Do not collect cash. Return any packed stock to the hub.
+          </p>
         </section>
       )}
 
-      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-        <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-muted"><Package size={14} aria-hidden="true" />Parcel contents</h2>
-        <ul className="mt-3 divide-y divide-line">
-          {items.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-              <span className="min-w-0 truncate text-content">{item.quantity} × {item.product_name_snapshot}</span>
-              <span className="shrink-0 font-semibold text-content">{formatBdt(Number(item.unit_price) * Number(item.quantity))}</span>
-            </li>
-          ))}
-        </ul>
+      <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-soft">
+        <h2 className="flex items-center gap-1.5 text-sm font-black tracking-tight text-content">
+          <Package size={15} aria-hidden="true" className="text-brand-600" />
+          Parcel contents
+        </h2>
+        {items.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No item details available.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-line">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className="flex items-center justify-between gap-3 py-2 text-sm"
+              >
+                <span className="min-w-0 truncate text-content">
+                  {item.quantity} × {item.product_name_snapshot}
+                </span>
+                <span className="shrink-0 font-semibold text-content">
+                  {formatBdt(Number(item.unit_price) * Number(item.quantity))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         <dl className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm">
-          <div className="flex items-center justify-between"><dt className="text-muted">Subtotal</dt><dd className="font-semibold text-content">{formatBdt(Number(order.subtotal))}</dd></div>
-          <div className="flex items-center justify-between"><dt className="text-muted">Delivery fee</dt><dd className="font-semibold text-content">{formatBdt(Number(order.zone_base_fee) + Number(order.distance_surcharge))}</dd></div>
+          <div className="flex items-center justify-between">
+            <dt className="text-muted">Subtotal</dt>
+            <dd className="font-semibold text-content">
+              {formatBdt(Number(order.subtotal))}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between">
+            <dt className="text-muted">Delivery fee</dt>
+            <dd className="font-semibold text-content">
+              {formatBdt(Number(order.zone_base_fee) + Number(order.distance_surcharge))}
+            </dd>
+          </div>
           <div className="flex items-center justify-between border-t border-line pt-2">
-            <dt className="flex items-center gap-1 font-bold text-content"><Wallet size={14} aria-hidden="true" />Collect in cash</dt>
+            <dt className="flex items-center gap-1 font-bold text-content">
+              <Wallet size={14} aria-hidden="true" />
+              Collect in cash
+            </dt>
             <dd className="text-lg font-black text-content">{formatBdt(total)}</dd>
           </div>
         </dl>
       </section>
-    {(canPickup || canDeliver) && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_36px_rgba(6,40,26,0.16)] backdrop-blur">
-          <div className="mx-auto w-full max-w-2xl px-4">
+
+      {(canPickup || canDeliver) && (
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[1.75rem] border-t border-line bg-surface/95 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_40px_rgba(6,40,26,0.18)] backdrop-blur">
+          <div className="mx-auto w-full max-w-3xl px-4">
             {canPickup && (
               <>
                 <p className="mb-2 text-center text-[11px] font-semibold text-muted">
@@ -347,7 +605,8 @@ export default async function RiderOrderPage({
             {canDeliver && (
               <>
                 <p className="mb-2 text-center text-[11px] font-semibold text-muted">
-                  Parcel handed over? Complete the delivery and collect {formatBdt(total)}.
+                  Parcel handed over? Complete the delivery and collect{" "}
+                  {formatBdt(total)}.
                 </p>
                 <DeliveryForm orderId={order.id} total={total} />
               </>

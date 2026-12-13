@@ -219,7 +219,7 @@ export default function RiderTrip({
   ).length;
 
   return (
-    <article className="rounded-2xl border border-brand-300 bg-surface p-4 shadow-sm dark:border-brand-900">
+    <article className="rounded-3xl border border-brand-300 bg-surface p-4 shadow-soft dark:border-brand-900">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-sm font-black tracking-tight text-content">

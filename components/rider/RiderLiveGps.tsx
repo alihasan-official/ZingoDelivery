@@ -747,7 +747,7 @@ export default function RiderLiveGps({
 
   if (compact && !expanded && gpsState === "on" && !pushError) {
     return (
-      <div className="mb-3 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 shadow-sm dark:border-emerald-900 dark:bg-emerald-950/40">
+      <div className="mb-3 flex items-center gap-2 rounded-3xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 shadow-sm dark:border-emerald-900 dark:bg-emerald-950/40">
         <Satellite size={15} className="shrink-0 text-emerald-700" aria-hidden="true" />
         <p className="min-w-0 flex-1 truncate text-[11px] font-bold text-emerald-900">
           <span className="zingo-live-pulse mr-1.5 text-emerald-500" aria-hidden="true" />
@@ -768,7 +768,7 @@ export default function RiderLiveGps({
   }
 
   return (
-    <div className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 shadow-sm sm:p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
+    <div className="mb-3 rounded-3xl border border-line bg-surface p-3.5 shadow-soft sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
@@ -787,7 +787,7 @@ export default function RiderLiveGps({
             )}
           </span>
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-emerald-800">
+            <p className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
               {gpsState === "on" && (
                 <span
                   className="zingo-live-pulse text-emerald-500"
@@ -796,7 +796,7 @@ export default function RiderLiveGps({
               )}
               {stateCopy[gpsState]}
             </p>
-            <p className="mt-0.5 text-[11px] text-emerald-900/80">
+            <p className="mt-0.5 text-[11px] text-muted">
               {fix
                 ? `${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}${
                     fix.accuracy !== null
@@ -812,14 +812,14 @@ export default function RiderLiveGps({
         </div>
 
         <span className="flex items-center gap-1.5">
-          <span className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900">
             {eligibleOrders.length} tracked
           </span>
           {compact && (
             <button
               type="button"
               onClick={() => setExpanded(false)}
-              className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300 transition hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+              className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200 transition hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900 dark:hover:bg-emerald-900/50"
             >
               Hide
             </button>
@@ -847,7 +847,7 @@ export default function RiderLiveGps({
         </p>
       )}
 
-      <p className="mt-2 text-[11px] font-medium text-emerald-900/70">
+      <p className="mt-2 text-[11px] font-medium text-subtle">
         Keep Zingo open in the foreground — Android may pause browser GPS in
         the background. Returning here resumes live sharing automatically.
       </p>
@@ -860,6 +860,7 @@ export default function RiderLiveGps({
             stops={orderedStops}
             route={route?.geometry ?? null}
             routeFallback={route?.source === "fallback"}
+            tall={!compact}
           />
 
           {route && (
@@ -885,7 +886,7 @@ export default function RiderLiveGps({
           )}
 
           {legRows.length > 0 && (
-            <ol className="mt-2 space-y-1.5 rounded-xl border border-line bg-surface px-3 py-2.5">
+            <ol className="mt-2 space-y-1.5 rounded-2xl border border-line bg-surface-2/60 px-3 py-2.5">
               {legRows.map((row, index) => (
                 <li
                   key={row.key}
@@ -947,7 +948,7 @@ export default function RiderLiveGps({
       )}
 
       {orderedStops.length === 0 && (
-        <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-emerald-900/80">
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-muted">
           <Bike size={13} aria-hidden="true" />
           GPS is streaming to the customer map for your active deliveries.
         </p>

@@ -37,6 +37,24 @@ export function serviceMinutesForKind(kind: "pickup" | "delivery"): number {
   return kind === "pickup" ? PICKUP_SERVICE_MIN : DELIVERY_SERVICE_MIN;
 }
 
+/**
+ * Rider-facing estimate for a single leg. Uses the same fallback speed as the
+ * SQL sequencer so dispatch, trip and rider screens cannot drift apart.
+ */
+export function estimateMinutesForKm(
+  km: number,
+  serviceMin = DELIVERY_SERVICE_MIN,
+): number {
+  if (!Number.isFinite(km) || km <= 0) {
+    return serviceMin;
+  }
+
+  return Math.max(
+    serviceMin,
+    Math.ceil((km / FALLBACK_SPEED_KMH) * 60) + serviceMin,
+  );
+}
+
 export function haversineRoadKm(
   lat1: number,
   lng1: number,
