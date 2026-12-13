@@ -1,10 +1,13 @@
 export type SortKey = "newest" | "price_asc" | "price_desc";
 
+export type CatalogView = "popular" | "all";
+
 export type CatalogQuery = {
   q: string;
   category: string;
   sort: SortKey;
   page: number;
+  view: CatalogView;
 };
 
 export function parseSort(value: string | undefined): SortKey {
@@ -16,6 +19,7 @@ export function normalizeCatalogQuery(input: {
   category?: string;
   sort?: string;
   page?: string;
+  view?: string;
 }): CatalogQuery {
   const page = Number.parseInt(input.page ?? "1", 10);
   return {
@@ -23,6 +27,7 @@ export function normalizeCatalogQuery(input: {
     category: input.category ?? "",
     sort: parseSort(input.sort),
     page: Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1,
+    view: input.view === "all" ? "all" : "popular",
   };
 }
 
@@ -55,6 +60,9 @@ export function buildCatalogHref(
   }
   if (next.page > 1) {
     params.set("page", String(next.page));
+  }
+  if (next.view === "all") {
+    params.set("view", "all");
   }
 
   const query = params.toString();

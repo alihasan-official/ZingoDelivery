@@ -114,6 +114,7 @@ export default function DeliveryAreaSelector({
   }, [open]);
 
   const selected = zones.find((zone) => zone.id === selectedId) ?? null;
+  const isOpen = zones.some((zone) => zone.is_open);
 
   function choose(id: string) {
     setSelectedId(id);
@@ -249,26 +250,41 @@ export default function DeliveryAreaSelector({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="delivery-area-sheet"
-        className="hit-area group flex min-h-11 items-center gap-2 rounded-2xl px-2 py-1.5 text-left transition hover:bg-surface-2"
+        className="group flex min-h-[78px] w-full items-center gap-3 rounded-3xl bg-[#eaf4ef] px-4 py-3 text-left transition hover:bg-[#e1f0e8] active:scale-[0.995] dark:bg-brand-950/50 dark:hover:bg-brand-950/70"
       >
-        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-950/60 dark:text-brand-300 dark:ring-brand-900">
-          <MapPin size={17} aria-hidden="true" />
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/75 text-brand-700 ring-1 ring-inset ring-brand-200/60 dark:bg-brand-900/60 dark:text-brand-300 dark:ring-brand-800">
+          <MapPin size={20} aria-hidden="true" />
         </span>
-        <span className="min-w-0">
-          <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-subtle">
-            Deliver to
-          </span>
-          <span className="flex items-center gap-1 text-sm font-black leading-tight text-content">
-            <span className="max-w-[6.5rem] truncate min-[400px]:max-w-[10rem] sm:max-w-[14rem]">
-              {selected ? selected.name : "Select delivery area"}
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-800/80 dark:text-brand-200/80">
+              Deliver to
             </span>
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className="shrink-0 text-subtle transition group-hover:text-muted"
-            />
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] ${
+                isOpen
+                  ? "bg-brand-100/80 text-brand-800 dark:bg-brand-900/60 dark:text-brand-200"
+                  : "bg-amber-100/80 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isOpen ? "bg-brand-600" : "bg-amber-500"
+                }`}
+              />
+              {isOpen ? "Open" : "Paused"}
+            </span>
+          </span>
+          <span className="mt-0.5 block truncate text-lg font-extrabold leading-tight text-content min-[400px]:text-xl">
+            {selected ? selected.name : "Select your Chittagong area"}
           </span>
         </span>
+        <ChevronDown
+          size={20}
+          aria-hidden="true"
+          className="shrink-0 text-brand-700 transition group-hover:translate-y-0.5 dark:text-brand-300"
+        />
       </button>
 
       {sheet ? createPortal(sheet, document.body) : null}

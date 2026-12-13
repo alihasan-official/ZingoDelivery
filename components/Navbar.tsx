@@ -12,11 +12,14 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types/database";
 
-import BrandLogo, { BrandPill } from "@/components/brand/BrandLogo";
+import { BrandWordmark } from "@/components/brand/BrandLogo";
 
 import CartBadge from "./CartBadge";
 import LogoutButton from "./LogoutButton";
 import ThemeToggle from "./ThemeToggle";
+
+const iconButtonClass =
+  "hit-area inline-flex h-10 w-10 items-center justify-center rounded-full text-content transition hover:bg-surface-2 active:scale-95";
 
 function NavLink({
   href,
@@ -73,25 +76,16 @@ export default async function Navbar() {
 
   return (
     <header className="glass-nav safe-top sticky top-0 z-50">
-      <div className="container-page flex h-16 items-center justify-between">
+      <div className="container-page flex h-16 items-center justify-between gap-2">
         <Link
           href="/"
-          className="group flex shrink-0 items-center gap-2 sm:gap-2.5"
+          className="group flex shrink-0 items-center"
           aria-label="ZingoDelivery home"
         >
-          <BrandPill className="transition duration-300 group-hover:scale-[1.03]">
-            {/* Icon-only mark on narrow phones so the full lockup never
-                crowds out the nav controls (one logo, no overflow). */}
-            <span className="min-[420px]:hidden">
-              <BrandLogo iconOnly imgClassName="h-8 w-8" />
-            </span>
-            <span className="hidden min-[420px]:inline-flex">
-              <BrandLogo imgClassName="h-9 sm:h-[42px]" />
-            </span>
-          </BrandPill>
+          <BrandWordmark className="transition duration-300 group-hover:scale-[1.02]" />
         </Link>
 
-        <nav className="ml-auto flex items-center gap-1.5">
+        <nav className="ml-auto flex items-center gap-0.5 sm:gap-1">
           <div className="hidden items-center gap-0.5 md:flex">
             <NavLink href="/" label="Shop" icon={Store} />
             <NavLink href="/orders" label="My orders" icon={ReceiptText} />
@@ -109,9 +103,9 @@ export default async function Navbar() {
             href="/orders"
             aria-label="My orders and tracking"
             title="My orders"
-            className="hit-area inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 transition hover:bg-brand-100 hover:text-brand-800 md:hidden dark:bg-brand-950/50 dark:text-brand-300 dark:ring-brand-900 dark:hover:bg-brand-950"
+            className={`${iconButtonClass} md:hidden`}
           >
-            <ReceiptText size={16} aria-hidden="true" />
+            <ReceiptText size={19} aria-hidden="true" />
           </Link>
 
           {user && (
@@ -123,13 +117,13 @@ export default async function Navbar() {
                   : "Notifications"
               }
               title="Notifications"
-              className="hit-area relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300"
+              className={`${iconButtonClass} relative`}
             >
-              <Bell size={16} aria-hidden="true" />
+              <Bell size={19} aria-hidden="true" />
               {unreadCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute -right-0.5 -top-0.5 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white"
+                  className="absolute right-1.5 top-1.5 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white"
                 >
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
@@ -137,7 +131,6 @@ export default async function Navbar() {
             </Link>
           )}
 
-          <CartBadge />
           <ThemeToggle />
 
           {user ? (
@@ -146,31 +139,34 @@ export default async function Navbar() {
                 href="/profile"
                 aria-label="Profile"
                 title="Profile"
-                className="hit-area inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300"
+                className={iconButtonClass}
               >
-                <UserRound size={16} aria-hidden="true" />
+                <UserRound size={19} aria-hidden="true" />
               </Link>
               <span className="hidden sm:inline-flex">
                 <LogoutButton />
               </span>
             </>
           ) : (
-            <>
-              <Link
-                href="/login"
-                aria-label="Log in"
-                title="Log in"
-                className="hit-area inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300 sm:hidden"
-              >
-                <UserRound size={16} aria-hidden="true" />
-              </Link>
-              <Link
-                href="/login"
-                className="btn btn-sm btn-primary ml-0.5 hidden px-4 sm:inline-flex"
-              >
-                Log in
-              </Link>
-            </>
+            <Link
+              href="/login"
+              aria-label="Log in"
+              title="Log in"
+              className={`${iconButtonClass} sm:hidden`}
+            >
+              <UserRound size={19} aria-hidden="true" />
+            </Link>
+          )}
+
+          <CartBadge />
+
+          {!user && (
+            <Link
+              href="/login"
+              className="btn btn-sm btn-primary ml-0.5 hidden px-4 sm:inline-flex"
+            >
+              Log in
+            </Link>
           )}
         </nav>
       </div>

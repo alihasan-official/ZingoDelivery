@@ -5,6 +5,7 @@ import {
   Carrot,
   Citrus,
   Coffee,
+  Cookie,
   CookingPot,
   Croissant,
   CupSoda,
@@ -13,16 +14,15 @@ import {
   Egg,
   Fish,
   Grape,
+  House,
   LayoutGrid,
   Milk,
   Pill,
   Pizza,
-  Popcorn,
   Sandwich,
   Snowflake,
   Soup,
   Sparkles,
-  SprayCan,
   Vegan,
   Wheat,
   type LucideIcon,
@@ -30,28 +30,60 @@ import {
 
 /**
  * Map a database category (slug/name) to a recognisable icon. Categories
- * have no icon/image column, so this is purely presentational: keyword
- * match on slug+name, with a generic grid fallback for anything unknown.
+ * have no icon/image column, so this is purely presentational: an exact
+ * slug match first (the seeded storefront categories), then keyword
+ * matches on slug+name, with a generic grid fallback for anything unknown.
  */
+const SLUG_ICONS: Record<string, LucideIcon> = {
+  groceries: Wheat,
+  "fresh-produce": Carrot,
+  "meat-fish": Fish,
+  "dairy-bakery": Milk,
+  household: House,
+  snacks: Cookie,
+  drinks: CupSoda,
+  beverages: CupSoda,
+  bakery: Croissant,
+  pharmacy: Pill,
+  "personal-care": Sparkles,
+  baby: Baby,
+  pets: Dog,
+  frozen: Snowflake,
+};
+
 const RULES: { keywords: string[]; icon: LucideIcon }[] = [
-  { keywords: ["fruit", "grape", "apple", "banana", "mango"], icon: Apple },
-  { keywords: ["vegetable", "veggie", "sabzi"], icon: Carrot },
-  { keywords: ["citrus", "lemon", "orange", "juice"], icon: Citrus },
-  { keywords: ["grape"], icon: Grape },
-  { keywords: ["milk", "dairy", "yogurt", "curd", "cheese", "butter"], icon: Milk },
-  { keywords: ["egg"], icon: Egg },
+  { keywords: ["vegetable", "veggie", "sabzi", "produce"], icon: Carrot },
   { keywords: ["meat", "chicken", "beef", "mutton"], icon: Drumstick },
   { keywords: ["fish", "seafood"], icon: Fish },
-  { keywords: ["bread", "bakery", "biscuit", "cake"], icon: Croissant },
-  { keywords: ["snack", "chips", "nacho"], icon: Popcorn },
+  { keywords: ["dairy", "milk", "yogurt", "curd", "cheese", "butter"], icon: Milk },
+  { keywords: ["egg"], icon: Egg },
+  { keywords: ["bakery", "bread", "biscuit", "cake"], icon: Croissant },
+  { keywords: ["snack", "chips", "nacho"], icon: Cookie },
+  { keywords: ["drink", "beverage", "soda", "soft"], icon: CupSoda },
+  {
+    keywords: [
+      "grocery",
+      "groceries",
+      "staple",
+      "grain",
+      "rice",
+      "wheat",
+      "flour",
+      "atta",
+      "dal",
+      "lentil",
+    ],
+    icon: Wheat,
+  },
+  { keywords: ["household", "clean", "detergent", "wash"], icon: House },
+  { keywords: ["fruit", "grape", "apple", "banana", "mango"], icon: Apple },
+  { keywords: ["citrus", "lemon", "orange", "juice"], icon: Citrus },
+  { keywords: ["grape"], icon: Grape },
   { keywords: ["candy", "chocolate", "sweet", "mithai"], icon: Candy },
-  { keywords: ["beverage", "drink", "soda", "soft"], icon: CupSoda },
   { keywords: ["coffee", "tea"], icon: Coffee },
-  { keywords: ["rice", "grain", "wheat", "flour", "atta", "dal", "lentil"], icon: Wheat },
   { keywords: ["oil", "ghee"], icon: Soup },
   { keywords: ["spice", "masala", "seasoning"], icon: CookingPot },
-  { keywords: ["pharmacy", "medicine", "health", "wellness", "vitamin"], icon: Pill },
-  { keywords: ["household", "clean", "detergent", "wash"], icon: SprayCan },
+  { keywords: ["medicine", "health", "wellness", "vitamin"], icon: Pill },
   { keywords: ["personal", "care", "beauty", "skin", "hair", "bath", "soap"], icon: Sparkles },
   { keywords: ["baby", "kids", "child"], icon: Baby },
   { keywords: ["pet", "dog", "cat"], icon: Dog },
@@ -63,6 +95,11 @@ const RULES: { keywords: string[]; icon: LucideIcon }[] = [
 ];
 
 export function categoryIcon(slug: string, name: string): LucideIcon {
+  const exact = SLUG_ICONS[slug.toLowerCase()];
+  if (exact) {
+    return exact;
+  }
+
   const haystack = `${slug} ${name}`.toLowerCase();
   for (const rule of RULES) {
     if (rule.keywords.some((keyword) => haystack.includes(keyword))) {

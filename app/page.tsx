@@ -39,13 +39,11 @@ async function fetchCategoryCounts(
 }
 
 /**
- * Homepage is deliberately just: sticky top bar (delivery area + live
- * search) → category tiles → the product catalog. No recommendation
- * rails/reviews shelves — shoppers asked for only the products in each
- * category, and dropping the rail queries (best sellers, essentials,
- * shuffle pool, category rows, buy-again/favorites, reviews, plus the
- * auth lookup) leaves three fast parallel reads on this route.
- * Tapping a category filters the catalog in place via `?category=`.
+ * Homepage is deliberately just: sticky top block (delivery area + live
+ * search) → category tiles → a short "Popular products" preview, with
+ * "See all" switching to the full catalog (`?view=all`) including sort
+ * and pagination. Tapping a category filters the catalog in place via
+ * `?category=`.
  */
 export default async function StorefrontHome({
   searchParams,
@@ -55,6 +53,7 @@ export default async function StorefrontHome({
     category?: string;
     sort?: string;
     page?: string;
+    view?: string;
   }>;
 }) {
   const query = normalizeCatalogQuery(await searchParams);
@@ -114,9 +113,9 @@ export default async function StorefrontHome({
         query={query}
       />
 
-      <div className="container-page">
+      <div id="catalog" className="container-page scroll-mt-28">
         <Suspense
-          key={`${query.q}|${query.category}|${query.sort}|${query.page}`}
+          key={`${query.q}|${query.category}|${query.sort}|${query.page}|${query.view}`}
           fallback={<CatalogSkeleton />}
         >
           <Catalog categories={categories} query={query} />

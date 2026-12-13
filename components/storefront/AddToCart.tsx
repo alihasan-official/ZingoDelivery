@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Plus, ShoppingBag } from "lucide-react";
+import { Ban, Loader2, Plus, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 
 import QuantityStepper from "@/components/cart/QuantityStepper";
@@ -9,15 +9,30 @@ import { useCart, type CartProduct } from "@/context/CartContext";
 export default function AddToCart({
   product,
   compact = false,
+  square = false,
 }: {
   product: CartProduct;
   compact?: boolean;
+  /** Reference-style 44×44 square "+" button used on product cards. */
+  square?: boolean;
 }) {
   const { addItem, quantityOf, isReady } = useCart();
   const quantity = quantityOf(product.id);
   const outOfStock = product.maxStock <= 0;
 
   if (outOfStock) {
+    if (square) {
+      return (
+        <span
+          aria-label="Out of stock"
+          title="Out of stock"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-subtle"
+        >
+          <Ban size={17} aria-hidden="true" />
+        </span>
+      );
+    }
+
     return (
       <span
         className={`inline-flex items-center justify-center rounded-full bg-surface-2 px-3 font-semibold text-subtle ${
@@ -30,6 +45,17 @@ export default function AddToCart({
   }
 
   if (!isReady) {
+    if (square) {
+      return (
+        <span
+          aria-label="Loading cart"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-subtle"
+        >
+          <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+        </span>
+      );
+    }
+
     return (
       <span
         aria-label="Loading cart"
@@ -44,6 +70,10 @@ export default function AddToCart({
   }
 
   if (quantity > 0) {
+    if (square) {
+      return <QuantityStepper product={product} size="sm" />;
+    }
+
     return (
       <div className="flex w-full items-center gap-2">
         <QuantityStepper product={product} size={compact ? "sm" : "md"} />
@@ -56,6 +86,19 @@ export default function AddToCart({
           </Link>
         )}
       </div>
+    );
+  }
+
+  if (square) {
+    return (
+      <button
+        type="button"
+        onClick={() => addItem(product, 1)}
+        aria-label={`Add ${product.name} to cart`}
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white shadow-glow transition hover:bg-brand-800 active:scale-95"
+      >
+        <Plus size={20} aria-hidden="true" />
+      </button>
     );
   }
 

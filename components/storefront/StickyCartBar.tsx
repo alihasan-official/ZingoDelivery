@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ShoppingBag } from "lucide-react";
+import { ArrowRight, ShoppingCart } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -51,32 +51,29 @@ export default function StickyCartBar() {
   }
 
   return (
-    <div className="safe-bottom fixed inset-x-3 bottom-0 z-40 sm:inset-x-auto sm:left-1/2 sm:w-[30rem] sm:-translate-x-1/2">
+    <div className="safe-bottom fixed inset-x-3 bottom-0 z-40 sm:inset-x-6">
       <button
         type="button"
         onClick={openCart}
         aria-label={`Open cart, ${itemCount} items, ${formatBdt(subtotal)}`}
-        className="flex w-full touch-manipulation items-center gap-3 rounded-3xl bg-gradient-to-br from-brand-700 via-brand-800 to-brand-900 p-3.5 text-white shadow-lift ring-1 ring-white/15 transition hover:brightness-105 active:scale-[0.99]"
+        className="mx-auto flex w-full max-w-3xl touch-manipulation items-center gap-3 rounded-2xl bg-gradient-to-r from-brand-700 to-brand-800 p-3 pr-4 text-white shadow-lift ring-1 ring-white/15 transition hover:brightness-105 active:scale-[0.99] sm:rounded-3xl"
       >
-        <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
-          <ShoppingBag size={19} aria-hidden="true" />
-          <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white px-1 text-[10px] font-black tabular-nums leading-none text-brand-700 shadow-sm">
-            {itemCount}
-          </span>
+        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15">
+          <ShoppingCart size={21} aria-hidden="true" />
         </span>
 
         <span className="min-w-0 flex-1 text-left">
-          <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-white/90">
-            {itemCount} item{itemCount === 1 ? "" : "s"} in cart
+          <span className="block text-sm font-extrabold leading-tight sm:text-base">
+            Your shopping cart
           </span>
-          <span className="block text-lg font-black tabular-nums leading-tight">
+          <span className="mt-0.5 block truncate text-[11px] font-semibold text-white/85">
+            {itemCount} item{itemCount === 1 ? "" : "s"} ·{" "}
             {formatBdt(subtotal)}
           </span>
         </span>
 
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-4 py-2.5 text-sm font-black text-brand-700 shadow-sm">
-          View cart
-          <ArrowRight size={15} aria-hidden="true" />
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15">
+          <ArrowRight size={18} aria-hidden="true" />
         </span>
       </button>
     </div>

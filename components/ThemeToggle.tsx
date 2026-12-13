@@ -44,7 +44,7 @@ export default function ThemeToggle({
       aria-label="Toggle dark mode"
       aria-pressed={isDark}
       title="Toggle dark mode"
-      className={`hit-area group relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-700 dark:hover:text-brand-300 ${className}`}
+      className={`hit-area group relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-content transition hover:bg-surface-2 active:scale-95 ${className}`}
     >
       <Sun
         size={16}

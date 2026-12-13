@@ -10,10 +10,11 @@ placeholder prices, ETAs, ratings, or opening hours are rendered.
 Guiding principles:
 
 1. **Product first.** The home screen is a shoppable feed, not a landing
-   page: search, delivery area, category tiles, then the products in
-   that category. No recommendation rails, shelves, or reviews strip —
-   shoppers asked for only the products, and every rail query was
-   removed from the route (see §2.3).
+   page: delivery area, search, category tiles, then a short
+   "Popular products" preview with "See all" opening the full catalog.
+   No recommendation rails, shelves, or reviews strip — shoppers asked
+   for only the products, and every rail query was removed from the
+   route (see §2.3).
 2. **Truthful chrome.** Status badges only state facts the platform can
    prove (zones open, COD, per-zone free-delivery thresholds).
 3. **Thumb-first mobile.** Primary actions (search, area, cart) live in
@@ -104,7 +105,7 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 | --- | --- | --- |
 | Page gutter | 16px mobile → 24px sm → 32px lg (`container-page`, max-w 72rem) | All storefront sections |
 | Section rhythm | Tiles `pt-4`, catalog heading `pt-6`; 16px sticky-bar height | Feed cadence |
-| Card grid gap | 10px mobile, 14px sm+ | 2-col → 6-col grid |
+| Card grid gap | 10px mobile, 14px sm+ | 2-col → 5-col grid |
 | Radius — pill | 9999px | Buttons, chips, steppers, badges |
 | Radius — card | 24px (`rounded-3xl`) | Product cards, shelves |
 | Radius — tile/input | 16px (`rounded-2xl`) | Category tiles, fields, image wells |
@@ -131,28 +132,31 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 
 ```
 ┌─────────────────────────────────────────┐
-│ [Logo]            [orders][🔔][bag 3 ৳1,240][theme][👤] │  Navbar, sticky, 64px
+│ [icon] ZingoDelivery   [orders][🔔][theme][👤][cart] │  Navbar (compact mobile), 64px
 ├─────────────────────────────────────────┤
-│ 📍 Deliver to              ● We're open │  HomeTopBar, sticky (area + status)
 │ ┌─────────────────────────────────────┐ │
-│ │ 🔍 Search rice, oil, eggs…    [Go]  │ │  Predictive search (dropdown overlays)
+│ │ 📍 Deliver to          ● Open       │ │  Full-width "Deliver to" card
+│ │ Select your Chittagong area       ⌄ │ │  (pale green, 78px min height)
+│ └─────────────────────────────────────┘ │
+│ ┌─────────────────────────────────────┐ │
+│ │ 🔍 Search products and groceries…   │ │  Filled search pill (dropdown overlays)
 │ └─────────────────────────────────────┘ │
 ├─────────────────────────────────────────┤
-│ [Groceries][Snacks][Pharmacy] →         │  CategoryGrid tiles, snap-scroll
+│ Shop by category             View all → │  4-col pastel tile grid
+│ [icon][icon][icon][icon]                │  Icon + bold label (counts sr-only)
+│ [icon][icon][icon][icon]                │  Tapping filters the catalog
 ├─────────────────────────────────────────┤
-│ Products · 132 items       [sort pills] │  (only the catalog — no rails,
-│                                         │   no "All products" tile/heading;
-│                                         │   each card shows its category)
-│ ┌────────┐ ┌────────┐                   │  Catalog grid: 2 columns
-│ │ [img]❤ │ │ [img]❤ │                   │  Card: square image, heart,
-│ │ name…  │ │        │ │                   │  2-line title, unit badge,
-│ │ 1 pack │ │        │ │                   │  ৳ price, Add → stepper
-│ │ ৳95 [+]│ │        │ │                   │
+│ Popular products             See all →  │  First 6 live products
+│ ┌────────┐ ┌────────┐                   │  2-column card grid
+│ │ [img]❤ │ │ [img]❤ │                   │  Inset 3:2 image well,
+│ │ name…  │ │        │ │                   │  2-line title, unit,
+│ │ ৳95  [+]│ │ ৳85 [+]│                   │  price + square "+" button
 │ └────────┘ └────────┘                   │
 ├─────────────────────────────────────────┤
 │ ── Footer ──                            │
 │ ┌─────────────────────────────────────┐ │
-│ │ 🛍 3          3 items · ৳1,240 [→]  │ │  StickyCartBar (thumb zone)
+│ │ 🛒 Your shopping cart            →  │ │  Full-width green StickyCartBar
+│ │    3 items · ৳1,240                 │ │  (thumb zone, safe-area padding)
 │ └─────────────────────────────────────┘ │
 └─────────────────────────────────────────┘
 ```
@@ -160,22 +164,25 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 ### 2.2 Desktop (1280px+)
 
 - Navbar widens to the 72rem container; labeled nav links appear (lg).
-- `HomeTopBar` becomes one row: area selector · search (max-w-xl) ·
-  status pill + COD + free-delivery + BDT badges.
-- Category tiles wrap into a multi-column grid (no scroll).
-- The catalog grid expands 2 → 3 (sm) → 5 (lg) → **6 columns (xl)**.
+- `HomeTopBar` becomes one row: full-width delivery card beside the
+  search field (no separate status/COD badges — status lives in the card).
+- Category tiles form a 4-column grid on phones that widens to 8
+  columns at `lg` (no scroll).
+- The product grid expands 2 → 3 (sm) → 4 (lg) → **5 columns (xl)**.
 - Cart opens as a **right side drawer** (max-w-md, full height);
   on mobile the same drawer is a full-width sheet anchored right
   with `safe-bottom` padding (`CartDrawer`).
 
 ### 2.3 Flow states
 
-- **Home (always):** top bar → category tiles → catalog. There are no
-  recommendation rails or reviews on the homepage; tapping a tile (or
-  searching / sorting) filters the same catalog in place via
-  `?category=` / `?q=`, resetting to page 1. With no delivery zone
-  picked yet, the Deliver-to sheet auto-expands on load (dismissal
-  remembered for the session; picking a zone is remembered permanently).
+- **Home (default):** top block → category tiles → "Popular products"
+  preview (first 6 products) with a "See all" link to `?view=all#catalog`.
+  Tapping a tile (or searching / sorting) filters the same catalog in
+  place via `?category=` / `?q=`, resetting to page 1. `?view=all` shows
+  the full paginated catalog with sort controls and the heading "All
+  products". With no delivery zone picked yet, the Deliver-to sheet
+  auto-expands on load (dismissal remembered for the session; picking a
+  zone is remembered permanently).
 - **Empty/error:** dashed empty-state card with a single recovery
   action (Clear filters / Go to last page); catalog-wide failures
   show an inline `role="alert"` banner, never a blank section.
@@ -188,10 +195,10 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 
 | State | Image | Title/meta | Price | Action |
 | --- | --- | --- | --- | --- |
-| Default | Square, lazy, hover zoom (fine pointers) | Category eyebrow, 2-line clamp, unit badge | ৳ black 900 | `[+ Add]` full-width 44px |
+| Default | Inset 3:2 pale well, contained image, hover zoom (fine pointers), category-icon fallback | 2-line title, small unit label | ৳ black 900 | Square 44px green `[+]` |
 | Low stock | Amber `Only N left` badge | unchanged | unchanged | Add (capped at stock) |
-| Out of stock | Grayscale 60% + bottom “Out of stock” strip | unchanged | muted | Disabled “Out of stock” pill |
-| In cart | unchanged | unchanged | line total in drawer | `[−] n [+]` stepper (44px) |
+| Out of stock | Grayscale 60% + bottom “Out of stock” strip | unchanged | muted | Disabled square button |
+| In cart | unchanged | unchanged | line total in drawer | Compact `[−] n [+]` stepper (wraps under price on narrow cards) |
 | Cart loading | unchanged | unchanged | unchanged | Spinner pill, sr-only label |
 | Favorite on/off | — | — | — | Heart fills; guests redirect to login with `?next=` return |
 | Image missing/broken | `ProductImage` placeholder icon | — | — | — |
@@ -204,7 +211,7 @@ the price row without layout change.
 
 | State | Behavior |
 | --- | --- |
-| Idle | Pill input, Search icon, Go/Submit at ≥44px height hit area |
+| Idle | Filled pill input, Search icon, icon-only submit at sm+ (mobile submits via the keyboard search key) |
 | Typing (≥2 chars) | 250ms debounce → browser-client query on `public_products_view` (name ilike, published) + `categories` (name ilike); PostgREST metachars sanitized |
 | Suggestions open | Categories first (grid icon), then products (thumb, name, ৳); listbox/combobox ARIA, ↑/↓ + Enter, Esc closes, outside-tap closes, stale responses dropped by request id |
 | Highlighted | surface-2 row fill; mouse hover and keyboard share one index |
@@ -217,7 +224,7 @@ the price row without layout change.
 | State | Behavior |
 | --- | --- |
 | Empty cart | Not rendered |
-| Items present | Fixed bottom bar (thumb reach): bag tile + count badge, “N items in cart”, tabular ৳ subtotal, white **View cart** pill |
+| Items present | Full-width green rounded bar (thumb reach) with cart icon, “Your shopping cart”, item count + tabular ৳ subtotal, and a right arrow |
 | Drawer open | Hidden (drawer owns the summary) |
 | On `/cart` or `/checkout` | Hidden (page already shows totals) |
 | Tap | Opens `CartDrawer` — never navigates straight to checkout |
@@ -242,8 +249,8 @@ the price row without layout change.
 
 | Component | States |
 | --- | --- |
-| Category tile | Default (white, soft shadow) · Active (solid brand-700, white text, glow) · Count always shown (exact head-counts) |
-| Area selector button | Unselected (“Select delivery area”) · Selected zone name · truncated with ellipsis at narrow widths |
+| Category tile | 4-col pastel grid (8 at lg), icon + bold label · Active (brand ring, brand icon) · Counts exposed to screen readers only |
+| Area selector button | Full-width pale-green card: “Deliver to”, selected zone name (or “Select your Chittagong area”), open/paused dot, chevron |
 | Area sheet | Rendered via `createPortal` to `document.body` (the sticky top bar's `backdrop-blur` would otherwise trap the fixed overlay inside the bar and clip the list — the reported Android “can't scroll / shows zones 4–8” bug). Panel is a flex column capped at 85vh, `dvh` override where supported (`.sheet-max-h`), header pinned, zone list in its own `overflow-y-auto overscroll-contain touch-pan-y` region with safe-area bottom padding. Open zones selectable (radio check, min-order + free-over meta); paused zones listed, disabled at 55% opacity with “Paused” badge; Esc/overlay close, body scroll-lock, focus moves to close on open and back to the trigger on close. Desktop: centered `inset-0 m-auto h-fit` (no transforms, so the entrance animation can't break centering). Overlay z-100, above navbar/topbar/drawer |
 
 ### 3.6 Status pill (operational status)
@@ -284,7 +291,8 @@ optimistic actions always revert visibly on failure.
 | Deals / Trending / Quick picks / Buy again / Favorites / Under ৳200 shelves | **Removed from the homepage** (shoppers: “just only the products in category”). `BuyAgainRail`, `ProductRail`, `ReviewsStrip` deleted with their queries; the catalog itself still honors `?q=` / `?category=` / sort / pagination, so “under ৳200” shoppers can sort price low→high instead of a fake-deals shelf |
 | Express / ETA badge | No storefront ETA promise exists; per-order ETAs live in tracking. Status pill shows open/paused only |
 | Free Delivery chip | Per-zone `free_delivery_min`: selector sheet meta + drawer progress bar |
-| Live cart total in header | `CartBadge` shows count badge + tabular ৳ subtotal (≥420px) |
+| Popular products preview | Default home shows the first 6 live products (newest) under “Popular products”; “See all” switches to `?view=all` (full sortable, paginated catalog) |
+| Live cart total in header | `CartBadge` shows a count badge + tabular ৳ subtotal (total from `lg`) |
 
 ## 6. Accessibility checklist
 

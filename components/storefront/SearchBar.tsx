@@ -201,10 +201,10 @@ export default function SearchBar({ query }: { query: CatalogQuery }) {
         role="search"
         aria-busy={isPending}
         onSubmit={handleSubmit}
-        className="flex w-full items-center gap-1.5 rounded-full border border-line bg-surface p-1.5 pl-4 shadow-soft transition focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-500/10"
+        className="flex w-full items-center gap-2 rounded-2xl border border-transparent bg-[#f3f5f3] py-1 pl-4 pr-1.5 shadow-sm transition focus-within:border-brand-300 focus-within:bg-surface focus-within:ring-4 focus-within:ring-brand-500/10 dark:bg-surface-2 dark:focus-within:bg-surface"
       >
         <Search
-          size={18}
+          size={20}
           className="shrink-0 text-subtle"
           aria-hidden="true"
         />
@@ -222,7 +222,7 @@ export default function SearchBar({ query }: { query: CatalogQuery }) {
           }}
           onKeyDown={handleKeyDown}
           maxLength={80}
-          placeholder="Search rice, oil, eggs…"
+          placeholder="Search products and groceries…"
           aria-label="Search products"
           aria-expanded={dropdownOpen}
           aria-controls="search-suggestions"
@@ -240,6 +240,9 @@ export default function SearchBar({ query }: { query: CatalogQuery }) {
         {query.sort !== "newest" && (
           <input type="hidden" name="sort" value={query.sort} />
         )}
+        {query.view === "all" && (
+          <input type="hidden" name="view" value="all" />
+        )}
 
         {value && (
           <button
@@ -255,15 +258,14 @@ export default function SearchBar({ query }: { query: CatalogQuery }) {
         <button
           type="submit"
           disabled={isPending}
-          className="btn btn-md btn-primary shrink-0 px-5"
+          aria-label="Search"
+          className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white shadow-glow transition hover:bg-brand-800 disabled:opacity-60 sm:inline-flex"
         >
           {isPending ? (
             <Loader2 size={16} className="animate-spin" aria-hidden="true" />
           ) : (
-            <Search size={16} className="hidden sm:block" aria-hidden="true" />
+            <ArrowRight size={16} aria-hidden="true" />
           )}
-          <span className="hidden sm:inline">Search</span>
-          <span className="sm:hidden">Go</span>
         </button>
       </form>
 

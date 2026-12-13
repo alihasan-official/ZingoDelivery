@@ -76,6 +76,39 @@ export default function BrandLogo({
   );
 }
 
+/**
+ * Compact storefront header lockup: the green app-icon tile plus a dark
+ * green "ZingoDelivery" wordmark, matching the reference design. The
+ * wordmark is hidden on the narrowest phones so the controls never crowd
+ * it out (the parent link still carries the accessible brand name).
+ */
+export function BrandWordmark({ className = "" }: { className?: string }) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <span className={`inline-flex items-center gap-2 sm:gap-2.5 ${className}`}>
+      {failed ? (
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-800 text-base font-black text-white">
+          Z
+        </span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={ICON_SRC}
+          alt=""
+          width={40}
+          height={40}
+          onError={() => setFailed(true)}
+          className="h-10 w-10 shrink-0 rounded-xl object-contain"
+        />
+      )}
+      <span className="hidden font-display text-[19px] font-extrabold tracking-[-0.03em] text-brand-900 dark:text-brand-100 min-[430px]:inline">
+        ZingoDelivery
+      </span>
+    </span>
+  );
+}
+
 /** Deep forest-green rounded container the white logo artwork pops against. */
 export function BrandPill({
   children,

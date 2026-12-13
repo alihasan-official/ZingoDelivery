@@ -8,6 +8,7 @@ import {
 import Link from "next/link";
 
 import ProductCard from "@/components/storefront/ProductCard";
+import SectionHeader from "@/components/storefront/SectionHeader";
 import { createClient } from "@/lib/supabase/server";
 import {
   buildCatalogHref,
@@ -39,6 +40,7 @@ const SORT_OPTIONS: {
 ];
 
 const PAGE_SIZE = 24;
+const PREVIEW_SIZE = 6;
 
 export default async function Catalog({
   categories,
@@ -55,6 +57,19 @@ export default async function Catalog({
   // filtered in memory, silently dropping anything beyond the cap).
   const needle = query.q.trim();
   const safeNeedle = needle.replace(/[%_,()]/g, "").trim();
+  const activeCategory = categories.find(
+    (item) => item.slug === query.category,
+  );
+  // The default home view is a short "Popular products" preview; filters,
+  // sorting, page 2+, or an explicit ?view=all switch to the full catalog.
+  const isPopularSection =
+    !query.q && !activeCategory && query.view !== "all";
+  const isPreview =
+    isPopularSection && query.sort === "newest" && query.page === 1;
+  const pageSize = isPreview ? PREVIEW_SIZE : PAGE_SIZE;
+  const rangeStart = isPreview ? 0 : (query.page - 1) * PAGE_SIZE;
+  const rangeEnd = rangeStart + pageSize - 1;
+
   let productsQuery = supabase
     .from("public_products_view")
     .select("*", { count: "exact" });
@@ -77,10 +92,7 @@ export default async function Catalog({
     data,
     count: filteredTotal,
     error,
-  } = await productsQuery.range(
-    (query.page - 1) * PAGE_SIZE,
-    query.page * PAGE_SIZE - 1,
-  );
+  } = await productsQuery.range(rangeStart, rangeEnd);
   const products: PublicProductViewRow[] = data ?? [];
   let resultTotal = filteredTotal ?? products.length;
   let totalPages = Math.max(1, Math.ceil(resultTotal / PAGE_SIZE));
@@ -128,59 +140,65 @@ export default async function Catalog({
     favoriteIds = new Set((favoriteRows ?? []).map((row) => row.product_id));
   }
 
-  const activeCategory = categories.find(
-    (item) => item.slug === query.category,
-  );
   const hasFilters = Boolean(query.q || query.category);
+  const sectionTitle = query.q
+    ? "Search results"
+    : activeCategory
+      ? activeCategory.name
+      : query.view === "all"
+        ? "All products"
+        : "Popular products";
+  const seeAllHref =
+    isPopularSection && resultTotal > 0
+      ? `${buildCatalogHref(query, { view: "all", page: 1 })}#catalog`
+      : undefined;
 
   return (
     <>
       <div className="pt-6 sm:pt-7">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="title-1 mt-1.5 text-content">
-              {query.q
-                ? "Search results"
-                : activeCategory
-                  ? activeCategory.name
-                  : "Products"}
-            </h2>
-            <p className="mt-1 text-xs text-subtle">
+        <SectionHeader
+          title={sectionTitle}
+          actionHref={seeAllHref}
+          actionLabel="See all"
+        />
+
+        {!isPreview && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-subtle">
               {formatNumber(resultTotal)} item
               {resultTotal === 1 ? "" : "s"}
               {query.q ? ` matching “${query.q}”` : ""}
               {!query.q && activeCategory ? " in this category" : ""}
             </p>
+
+            <div
+              role="group"
+              aria-label="Sort products"
+              className="inline-flex items-center gap-0.5 rounded-full border border-line bg-surface p-1 shadow-sm"
+            >
+              {SORT_OPTIONS.map(({ key, label, shortLabel, icon: Icon }) => {
+                const active = query.sort === key;
+
+                return (
+                  <Link
+                    key={key}
+                    href={buildCatalogHref(query, { sort: key })}
+                    aria-label={label}
+                    aria-current={active ? "true" : undefined}
+                    className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? "bg-content text-surface shadow-sm"
+                        : "text-muted hover:bg-surface-2 hover:text-content"
+                    }`}
+                  >
+                    <Icon size={13} aria-hidden="true" />
+                    <span className="hidden sm:inline">{shortLabel}</span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
-
-          <div
-            role="group"
-            aria-label="Sort products"
-            className="inline-flex items-center gap-0.5 rounded-full border border-line bg-surface p-1 shadow-sm"
-          >
-            {SORT_OPTIONS.map(({ key, label, shortLabel, icon: Icon }) => {
-              const active = query.sort === key;
-
-              return (
-                <Link
-                  key={key}
-                  href={buildCatalogHref(query, { sort: key })}
-                  aria-label={label}
-                  aria-current={active ? "true" : undefined}
-                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                    active
-                      ? "bg-content text-surface shadow-sm"
-                      : "text-muted hover:bg-surface-2 hover:text-content"
-                  }`}
-                >
-                  <Icon size={13} aria-hidden="true" />
-                  <span className="hidden sm:inline">{shortLabel}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-
+        )}
         {catalogError && (
           <p role="alert" className="alert alert-error mb-4">
             The catalog could not be loaded right now. Refresh the page to try
@@ -233,7 +251,7 @@ export default async function Catalog({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-5 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-4 xl:grid-cols-5">
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -245,7 +263,7 @@ export default async function Catalog({
           </div>
         )}
 
-        {totalPages > 1 && (
+        {totalPages > 1 && !isPreview && (
           <nav
             aria-label="Catalog pages"
             className="mt-8 flex items-center justify-between gap-3"
