@@ -1174,18 +1174,32 @@ export async function savePushSubscription(
     return { error: "Invalid notification subscription.", success: null };
   }
 
-  const { error } = await supabase.from("push_subscriptions").upsert(
-    {
-      user_id: user.id,
-      endpoint,
-      p256dh,
-      auth_secret: authSecret,
-      user_agent: userAgentRaw ? userAgentRaw.slice(0, 500) : null,
-      is_active: true,
-      last_seen_at: new Date().toISOString(),
-    },
-    { onConflict: "endpoint" },
-  );
+  const userAgent = userAgentRaw ? userAgentRaw.slice(0, 500) : null;
+  // RPC (migration 039) reassigns a shared-phone endpoint from a previous
+  // account; the upsert fallback keeps pre-039 databases working.
+  const { error: rpcError } = await supabase.rpc("save_push_subscription", {
+    p_endpoint: endpoint,
+    p_p256dh: p256dh,
+    p_auth_secret: authSecret,
+    p_user_agent: userAgent,
+  });
+
+  let error = rpcError;
+  if (rpcError) {
+    const fallback = await supabase.from("push_subscriptions").upsert(
+      {
+        user_id: user.id,
+        endpoint,
+        p256dh,
+        auth_secret: authSecret,
+        user_agent: userAgent,
+        is_active: true,
+        last_seen_at: new Date().toISOString(),
+      },
+      { onConflict: "endpoint" },
+    );
+    error = fallback.error;
+  }
 
   if (error) {
     return {

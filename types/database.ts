@@ -740,6 +740,8 @@ export type AutoDispatchOutboxRow = {
   zone_name: string;
   created_at: string;
   sent_at: string | null;
+  attempt_count: number;
+  next_attempt_at: string;
 };
 
 export type AutoDispatchCandidate = {
@@ -1332,6 +1334,15 @@ export type Database = {
         Args: {
           p_order_id: string;
           p_note: string;
+        };
+        Returns: Json;
+      };
+      save_push_subscription: {
+        Args: {
+          p_endpoint: string;
+          p_p256dh: string;
+          p_auth_secret: string;
+          p_user_agent: string | null;
         };
         Returns: Json;
       };

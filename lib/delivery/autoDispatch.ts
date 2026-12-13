@@ -133,16 +133,45 @@ export async function drainAutoDispatchOutbox(
   counts: OutboxDrainCounts,
 ): Promise<void> {
   try {
-    const { data, error } = await client
+    type DrainRow = {
+      id: string;
+      kind: string;
+      trip_id: string | null;
+      order_id: string | null;
+      cod_snapshot: number | null;
+      order_numbers: string;
+      zone_name: string;
+      attempt_count?: number | null;
+      next_attempt_at?: string | null;
+    };
+    const baseSelect =
+      "id, kind, trip_id, order_id, cod_snapshot, order_numbers, zone_name";
+    let rows: DrainRow[] | null = null;
+    let backoffAvailable = true;
+    const primary = await client
       .from("auto_dispatch_outbox")
-      .select("id, kind, trip_id, order_id, cod_snapshot, order_numbers, zone_name")
+      .select(`${baseSelect}, attempt_count, next_attempt_at`)
       .is("sent_at", null)
+      .lte("next_attempt_at", new Date().toISOString())
       .order("created_at", { ascending: true })
       .limit(50);
-    if (error || !data) {
-      return;
+    if (!primary.error && primary.data) {
+      rows = primary.data as unknown as DrainRow[];
+    } else {
+      // Pre-039 schema: fall back to the pre-backoff drain behavior.
+      backoffAvailable = false;
+      const fallback = await client
+        .from("auto_dispatch_outbox")
+        .select(baseSelect)
+        .is("sent_at", null)
+        .order("created_at", { ascending: true })
+        .limit(50);
+      if (fallback.error || !fallback.data) {
+        return;
+      }
+      rows = fallback.data as unknown as DrainRow[];
     }
-    for (const row of data) {
+    for (const row of rows ?? []) {
       // Claim the row before sending: only the drain that stamps it may
       // push for it, so two engines running at once cannot double-push.
       const claimedAt = new Date().toISOString();
@@ -157,9 +186,22 @@ export async function drainAutoDispatchOutbox(
       }
 
       const release = async (): Promise<void> => {
+        const patch: {
+          sent_at: string | null;
+          attempt_count?: number;
+          next_attempt_at?: string;
+        } = { sent_at: null };
+        if (backoffAvailable) {
+          const attempts = (row.attempt_count ?? 0) + 1;
+          const delayMinutes = Math.min(60, 2 ** Math.min(attempts, 6));
+          patch.attempt_count = attempts;
+          patch.next_attempt_at = new Date(
+            Date.now() + delayMinutes * 60_000,
+          ).toISOString();
+        }
         await client
           .from("auto_dispatch_outbox")
-          .update({ sent_at: null })
+          .update(patch)
           .eq("id", row.id)
           .eq("sent_at", claimedAt);
       };
