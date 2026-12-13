@@ -23,6 +23,8 @@ export default function DeliveryMap({
   onAddressSelect,
   onLocatingChange,
   mapOpen,
+  large = false,
+  searchFocusSignal = 0,
 }: {
   hub: MapPoint;
   value: MapPoint | null;
@@ -30,6 +32,8 @@ export default function DeliveryMap({
   onAddressSelect?: (label: string) => void;
   onLocatingChange?: (locating: boolean) => void;
   mapOpen?: boolean;
+  large?: boolean;
+  searchFocusSignal?: number;
 }) {
   return (
     <ChittagongMapPicker
@@ -39,6 +43,8 @@ export default function DeliveryMap({
       onAddressSelect={onAddressSelect}
       onLocatingChange={onLocatingChange}
       mapOpen={mapOpen}
+      large={large}
+      searchFocusSignal={searchFocusSignal}
     />
   );
 }

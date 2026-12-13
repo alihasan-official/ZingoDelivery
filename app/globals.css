@@ -260,6 +260,19 @@
     @apply mb-1.5 block text-[11px] font-bold uppercase tracking-[0.14em] text-muted;
   }
 
+  /* Underlined checkout fields: label above, value over a hairline rule. */
+  .checkout-line-label {
+    @apply mb-1.5 block text-[11px] font-bold uppercase tracking-[0.14em] text-subtle;
+  }
+
+  .checkout-line-input {
+    @apply w-full rounded-none border-0 border-b border-line bg-transparent px-0 pb-2 pt-1 text-base font-bold text-content outline-none transition placeholder:font-semibold placeholder:text-subtle hover:border-brand-300 focus:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/20;
+  }
+
+  .checkout-line-trigger {
+    @apply flex min-h-11 w-full items-center gap-2 rounded-none border-0 border-b border-line bg-transparent px-0 pb-2 pt-1 text-left text-base font-bold text-content outline-none transition hover:border-brand-300 focus:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/20;
+  }
+
   .hint {
     @apply mt-1.5 text-xs text-subtle;
   }
@@ -534,6 +547,17 @@
 @media (min-width: 640px) {
   .zingo-map-canvas {
     height: 250px;
+  }
+}
+
+/* Roomier map used inside the exact-location sheet. */
+.zingo-map-canvas-lg {
+  height: clamp(280px, 40dvh, 360px);
+}
+
+@media (min-width: 640px) {
+  .zingo-map-canvas-lg {
+    height: 380px;
   }
 }
 

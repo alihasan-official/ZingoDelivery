@@ -5,13 +5,13 @@ import {
   Loader2,
   LocateFixed,
   MapPin,
+  Maximize2,
   Search,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
-  CHITTAGONG_AREAS,
   CHITTAGONG_CENTER,
   CHITTAGONG_SEARCH_VIEWBOX,
   addChittagongBaseLayer,
@@ -79,6 +79,8 @@ export default function ChittagongMapPicker({
   onAddressSelect,
   onLocatingChange,
   mapOpen = true,
+  large = false,
+  searchFocusSignal = 0,
 }: {
   hub: MapPoint;
   value: MapPoint | null;
@@ -86,6 +88,8 @@ export default function ChittagongMapPicker({
   onAddressSelect?: (label: string) => void;
   onLocatingChange?: (locating: boolean) => void;
   mapOpen?: boolean;
+  large?: boolean;
+  searchFocusSignal?: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -98,6 +102,7 @@ export default function ChittagongMapPicker({
   const hubRef = useRef(hub);
   const searchAbortRef = useRef<AbortController | null>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const lastSearchedRef = useRef("");
   const isMountedRef = useRef(true);
 
@@ -126,6 +131,12 @@ export default function ChittagongMapPicker({
       onLocatingRef.current?.(false);
     };
   }, []);
+
+  useEffect(() => {
+    if (searchFocusSignal > 0) {
+      searchInputRef.current?.focus();
+    }
+  }, [searchFocusSignal]);
 
   const setLocatingState = useCallback((next: boolean) => {
     if (!isMountedRef.current) {
@@ -424,14 +435,6 @@ export default function ChittagongMapPicker({
     onAddressRef.current?.(result.display_name.slice(0, 480));
   }
 
-  function chooseArea(point: MapPoint) {
-    commitPoint(point, true);
-    setGeoError(null);
-    setSearchError(null);
-    setResults([]);
-    setResultsOpen(false);
-  }
-
   function useCurrentLocation() {
     setGeoError(null);
     setSearchError(null);
@@ -500,173 +503,150 @@ export default function ChittagongMapPicker({
     );
   }
 
-  const clearPin = () => {
-    onChangeRef.current(null);
-    setGeoError(null);
-  };
+  const mapLinkPoint = value ?? hub;
 
   return (
     <div className="relative" ref={searchBoxRef}>
-      <div className="card-flat max-w-full min-w-0">
-        <div className="relative rounded-t-2xl border-b border-line p-2">
-          <div className="flex w-full min-w-0 items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Search
-                size={15}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
-                aria-hidden="true"
-              />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault();
-                    void runSearch();
-                  }
-                }}
-                placeholder="Search area, road or landmark in Chittagong"
-                className="min-w-0 flex-1 field-compact pl-9 pr-8"
-                aria-label="Search for a location in Chittagong"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="search"
-              />
-              {query.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    lastSearchedRef.current = "";
-                    setQuery("");
-                    setResults([]);
-                    setResultsOpen(false);
-                    setSearchError(null);
-                  }}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-subtle transition hover:bg-surface-2 hover:text-content"
-                  aria-label="Clear search"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
+      <div className="relative">
+        <div className="flex min-h-[52px] items-center gap-2 rounded-full bg-surface-2 px-4 ring-1 ring-inset ring-line transition focus-within:ring-2 focus-within:ring-brand-600/30">
+          <Search
+            size={18}
+            className="shrink-0 text-muted"
+            aria-hidden="true"
+          />
+          <input
+            ref={searchInputRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void runSearch();
+              }
+            }}
+            placeholder="Search area, road or landmark…"
+            className="min-h-11 w-full min-w-0 flex-1 border-0 bg-transparent px-0 text-base text-content outline-none placeholder:text-muted focus:ring-0"
+            aria-label="Search for a location in Chittagong"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+          {searching && (
+            <Loader2
+              size={16}
+              className="shrink-0 animate-spin text-brand-600"
+              aria-hidden="true"
+            />
+          )}
+          {query.length > 0 && (
             <button
               type="button"
-              onClick={() => void runSearch()}
-              disabled={searching}
-              className="btn btn-sm btn-dark shrink-0 px-3"
+              onClick={() => {
+                lastSearchedRef.current = "";
+                setQuery("");
+                setResults([]);
+                setResultsOpen(false);
+                setSearchError(null);
+              }}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-surface hover:text-content"
+              aria-label="Clear search"
             >
-              {searching ? (
-                <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Search size={14} aria-hidden="true" />
-              )}
-              Search
+              <X size={15} aria-hidden="true" />
             </button>
-          </div>
-
-          {resultsOpen && results.length > 0 && (
-            <div className="absolute inset-x-2 top-full z-[1200] mt-1 overflow-hidden rounded-2xl border border-line bg-surface shadow-lift">
-              <ul className="max-h-56 divide-y divide-line overflow-auto">
-                {results.map((result, index) => (
-                  <li key={`${result.lat}-${result.lon}-${index}`}>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => chooseResult(result)}
-                      className="flex w-full items-start gap-2 px-3 py-2.5 text-left text-xs text-muted transition hover:bg-brand-50 dark:hover:bg-brand-950/50"
-                    >
-                      <MapPin
-                        size={14}
-                        className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400"
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0">
-                        <span className="line-clamp-2 font-semibold text-content">
-                          {result.display_name}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
           )}
-
-          {searchError && (
-            <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-              {searchError}
-            </p>
-          )}
-
-          <div className="hide-scrollbar flex w-full max-w-full min-w-0 overflow-x-auto gap-2 pb-1">
-            {CHITTAGONG_AREAS.map((area) => (
-              <button
-                key={area.name}
-                type="button"
-                onClick={() => chooseArea(area)}
-                className="chip min-h-9 shrink-0 touch-manipulation px-2.5 py-1.5 text-[11px]"
-              >
-                {area.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="relative max-w-full min-w-0">
+          <span
+            className="hidden h-6 w-px shrink-0 bg-line min-[360px]:block"
+            aria-hidden="true"
+          />
           <button
             type="button"
             onClick={useCurrentLocation}
             disabled={locating}
             aria-label="Use My GPS"
-            className="absolute left-3 top-3 z-[550] inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-brand-200 bg-brand-50/95 px-3 py-1.5 text-xs font-bold text-brand-700 shadow-lg backdrop-blur transition hover:bg-brand-100 disabled:opacity-60 dark:border-brand-900 dark:bg-brand-950/80 dark:text-brand-300 dark:hover:bg-brand-950"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold text-brand-700 transition hover:text-brand-800 disabled:opacity-60 dark:text-brand-300 dark:hover:text-brand-200"
           >
             {locating ? (
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
             ) : (
-              <LocateFixed size={14} aria-hidden="true" />
+              <LocateFixed size={17} aria-hidden="true" />
             )}
-            <span>{locating ? "Locating…" : "Use My GPS"}</span>
+            <span className="hidden min-[360px]:inline">
+              {locating ? "Locating…" : "My GPS"}
+            </span>
           </button>
+        </div>
 
-          <div
-            ref={containerRef}
-            className="zingo-map-canvas relative z-0 w-full max-w-full min-w-0 overflow-hidden rounded-xl bg-surface-2"
-          />
-
-          <div className="absolute bottom-3 left-3 z-[550] flex items-center gap-1.5">
-            {value && (
-              <button
-                type="button"
-                onClick={clearPin}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface/95 text-subtle shadow-md backdrop-blur transition hover:text-red-600 dark:hover:text-red-400"
-                aria-label="Clear pinned location"
-              >
-                <X size={13} />
-              </button>
-            )}
+        {resultsOpen && results.length > 0 && (
+          <div className="absolute inset-x-0 top-full z-[1200] mt-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-lift">
+            <ul className="max-h-56 divide-y divide-line overflow-auto">
+              {results.map((result, index) => (
+                <li key={`${result.lat}-${result.lon}-${index}`}>
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => chooseResult(result)}
+                    className="flex w-full items-start gap-2 px-3.5 py-3 text-left text-xs text-muted transition hover:bg-brand-50 dark:hover:bg-brand-950/50"
+                  >
+                    <MapPin
+                      size={14}
+                      className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400"
+                      aria-hidden="true"
+                    />
+                    <span className="line-clamp-2 font-semibold text-content">
+                      {result.display_name}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
+        )}
+      </div>
+
+      {searchError && (
+        <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+          {searchError}
+        </p>
+      )}
+
+      <div className="relative mt-3 overflow-hidden rounded-2xl border border-line bg-surface-2">
+        <div
+          ref={containerRef}
+          className={`zingo-map-canvas relative z-0 w-full max-w-full min-w-0 bg-surface-2 ${
+            large ? "zingo-map-canvas-lg" : ""
+          }`}
+        />
+
+        <div className="pointer-events-none absolute left-1/2 top-3 z-[550] -translate-x-1/2 whitespace-nowrap rounded-full bg-surface/95 px-3 py-1.5 text-[11px] font-bold text-content shadow-md backdrop-blur">
+          Tap the map or drag the pin
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-line px-3 py-1.5">
-          <p className="text-[11px] text-subtle">
-            {value
-              ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)} — drag the pin to adjust.`
-              : "No pin yet — search an area, use GPS, or tap the map."}
-          </p>
-          {geoError && (
-            <p
-              role="status"
-              className="text-[11px] font-medium text-amber-700 dark:text-amber-400"
-            >
-              {geoError}
-            </p>
-          )}
-        </div>
+        <a
+          href={`https://www.openstreetmap.org/?mlat=${mapLinkPoint.lat}&mlon=${mapLinkPoint.lng}#map=16/${mapLinkPoint.lat}/${mapLinkPoint.lng}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="absolute bottom-3 left-3 z-[550] inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-[11px] font-bold text-content shadow-md backdrop-blur transition hover:bg-surface"
+        >
+          <Maximize2 size={12} aria-hidden="true" />
+          View Larger Map
+        </a>
       </div>
+
+      {geoError && (
+        <p
+          role="status"
+          className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-400"
+        >
+          {geoError}
+        </p>
+      )}
+
+      <p className="sr-only" role="status">
+        {value
+          ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}.`
+          : "No pin set yet."}
+      </p>
     </div>
   );
 }
