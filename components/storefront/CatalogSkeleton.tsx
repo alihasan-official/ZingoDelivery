@@ -1,5 +1,3 @@
-const CHIP_WIDTHS = ["w-28", "w-20", "w-24", "w-16", "w-24", "w-20"];
-
 function ProductCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-3xl border border-line bg-surface shadow-soft">
@@ -16,30 +14,10 @@ function ProductCardSkeleton() {
   );
 }
 
-export default function CatalogSkeleton({
-  showRail = true,
-}: {
-  showRail?: boolean;
-}) {
+export default function CatalogSkeleton() {
   return (
     <div role="status" aria-label="Loading products">
       <span className="sr-only">Loading products…</span>
-
-      {showRail && (
-        <div
-          aria-hidden="true"
-          className="sticky top-[calc(4rem_+_env(safe-area-inset-top))] z-30 -mx-4 border-y border-line/70 bg-canvas/90 px-4 py-3.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
-        >
-          <div className="flex gap-2 overflow-hidden">
-            {CHIP_WIDTHS.map((width, index) => (
-              <div
-                key={`${width}-${index}`}
-                className={`skeleton h-11 shrink-0 rounded-full sm:h-10 ${width}`}
-              />
-            ))}
-          </div>
-        </div>
-      )}
 
       <div aria-hidden="true" className="pt-6 sm:pt-7">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -51,7 +29,7 @@ export default function CatalogSkeleton({
           <div className="skeleton h-12 w-40 rounded-full" />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-5 xl:grid-cols-6">
           {Array.from({ length: 8 }).map((_, index) => (
             <ProductCardSkeleton key={index} />
           ))}

@@ -2,6 +2,7 @@ import { Package, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import AddToCart from "@/components/storefront/AddToCart";
+import ProductImage from "@/components/storefront/ProductImage";
 import { formatBdt } from "@/lib/utils/format";
 import type { PublicProductViewRow } from "@/types/database";
 
@@ -12,6 +13,7 @@ export default function ProductRail({
   titleId,
   linkHref,
   linkLabel,
+  badgeLabel,
   products,
 }: {
   eyebrow: string;
@@ -20,6 +22,7 @@ export default function ProductRail({
   titleId: string;
   linkHref?: string;
   linkLabel?: string;
+  badgeLabel?: string;
   products: PublicProductViewRow[];
 }) {
   if (products.length === 0) {
@@ -57,35 +60,38 @@ export default function ProductRail({
 
       <ul className="hide-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:px-0">
         {products.map((product) => (
-          <RailItem key={product.id} product={product} />
+          <RailItem key={product.id} product={product} badgeLabel={badgeLabel} />
         ))}
       </ul>
     </section>
   );
 }
 
-function RailItem({ product }: { product: PublicProductViewRow }) {
+function RailItem({
+  product,
+  badgeLabel,
+}: {
+  product: PublicProductViewRow;
+  badgeLabel?: string;
+}) {
   const available = Math.max(0, product.available_stock);
 
   return (
-    <li className="w-[164px] shrink-0 snap-start">
+    <li className="w-[158px] shrink-0 snap-start sm:w-[172px]">
       <div className="card flex h-full flex-col p-2.5">
         <Link
           href={`/products/${product.slug}`}
           className="relative block aspect-square overflow-hidden rounded-xl bg-surface-2"
         >
-          {product.image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={product.image_url}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center text-subtle">
-              <Package size={26} aria-hidden="true" />
+          <ProductImage
+            src={product.image_url}
+            alt=""
+            iconSize={26}
+            className="h-full w-full object-cover"
+          />
+          {badgeLabel && available > 0 && (
+            <span className="badge absolute left-2 top-2 bg-brand-600/95 text-white shadow-sm">
+              {badgeLabel}
             </span>
           )}
           {available <= 0 && (
@@ -101,9 +107,9 @@ function RailItem({ product }: { product: PublicProductViewRow }) {
         >
           {product.name}
         </Link>
-        <p className="mt-0.5 truncate text-[11px] text-subtle">
+        <span className="mt-1 inline-flex max-w-full truncate rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-inset ring-line">
           {product.unit_label}
-        </p>
+        </span>
         <p className="mt-1 text-sm font-black tracking-tight text-content">
           {formatBdt(Number(product.selling_price))}
         </p>

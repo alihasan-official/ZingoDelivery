@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import CategoryRail from "@/components/storefront/CategoryRail";
 import ProductCard from "@/components/storefront/ProductCard";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -49,6 +48,8 @@ export default async function Catalog({
   query: CatalogQuery;
 }) {
   const supabase = await createClient();
+  // Start the auth lookup alongside the product query instead of after it.
+  const userPromise = supabase.auth.getUser();
 
   // Server-side filter/sort/pagination (previously fetched 300 rows and
   // filtered in memory, silently dropping anything beyond the cap).
@@ -81,12 +82,41 @@ export default async function Catalog({
     query.page * PAGE_SIZE - 1,
   );
   const products: PublicProductViewRow[] = data ?? [];
-  const resultTotal = filteredTotal ?? products.length;
-  const totalPages = Math.max(1, Math.ceil(resultTotal / PAGE_SIZE));
+  let resultTotal = filteredTotal ?? products.length;
+  let totalPages = Math.max(1, Math.ceil(resultTotal / PAGE_SIZE));
+  let pageOutOfRange =
+    query.page > totalPages && resultTotal > 0 && products.length === 0;
+  let catalogError = error;
+
+  // PostgREST rejects extreme page offsets with an error instead of an
+  // empty page. Distinguish "page beyond the last" from a real failure
+  // with a cheap head count so the shopper gets a way back.
+  if (error && query.page > 1) {
+    let countQuery = supabase
+      .from("public_products_view")
+      .select("*", { count: "exact", head: true });
+    if (query.category) {
+      countQuery = countQuery.eq("category_slug", query.category);
+    }
+    if (safeNeedle) {
+      countQuery = countQuery.or(
+        `name.ilike.%${safeNeedle}%,category_name.ilike.%${safeNeedle}%`,
+      );
+    }
+    const { count: fallbackTotal, error: countError } = await countQuery;
+    if (!countError && fallbackTotal !== null && fallbackTotal > 0) {
+      resultTotal = fallbackTotal;
+      totalPages = Math.max(1, Math.ceil(fallbackTotal / PAGE_SIZE));
+      if (query.page > totalPages) {
+        pageOutOfRange = true;
+        catalogError = null;
+      }
+    }
+  }
 
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await userPromise;
 
   // Favorites are additive: without migration 011 this simply returns empty.
   let favoriteIds = new Set<string>();
@@ -98,27 +128,6 @@ export default async function Catalog({
     favoriteIds = new Set((favoriteRows ?? []).map((row) => row.product_id));
   }
 
-  // Exact per-category counts via head queries (rail pills stay correct
-  // beyond one fetched page).
-  const countResults = await Promise.all([
-    supabase
-      .from("public_products_view")
-      .select("*", { count: "exact", head: true }),
-    ...categories.map((category) =>
-      supabase
-        .from("public_products_view")
-        .select("*", { count: "exact", head: true })
-        .eq("category_slug", category.slug),
-    ),
-  ]);
-  const countsError = countResults.find((result) => result.error)?.error ?? null;
-  const catalogError = error ?? countsError;
-  const counts: Record<string, number> = {};
-  categories.forEach((category, index) => {
-    counts[category.slug] = countResults[index + 1]?.count ?? 0;
-  });
-  const allProductsTotal = countResults[0]?.count ?? 0;
-
   const activeCategory = categories.find(
     (item) => item.slug === query.category,
   );
@@ -126,19 +135,9 @@ export default async function Catalog({
 
   return (
     <>
-      {categories.length > 0 && (
-        <CategoryRail
-          categories={categories}
-          query={query}
-          counts={counts}
-          totalCount={allProductsTotal}
-        />
-      )}
-
       <div className="pt-6 sm:pt-7">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="eyebrow">The aisle</p>
             <h2 className="title-1 mt-1.5 text-content">
               {query.q
                 ? "Search results"
@@ -189,7 +188,29 @@ export default async function Catalog({
           </p>
         )}
 
-        {catalogError ? null : products.length === 0 ? (
+        {catalogError ? null : pageOutOfRange ? (
+          <div className="card rounded-3xl border-dashed px-6 py-16 text-center">
+            <span className="icon-tile mx-auto h-14 w-14 rounded-2xl">
+              <ShoppingBasket size={24} aria-hidden="true" />
+            </span>
+            <p className="mt-4 text-base font-bold text-content">
+              Page {query.page} is beyond the last page
+            </p>
+            <p className="mx-auto mt-1 max-w-md text-sm text-muted">
+              There {resultTotal === 1 ? "is" : "are"}{" "}
+              {formatNumber(resultTotal)} matching item
+              {resultTotal === 1 ? "" : "s"} across {formatNumber(totalPages)}{" "}
+              page{totalPages === 1 ? "" : "s"}.
+            </p>
+            <Link
+              href={buildCatalogHref(query, { page: totalPages })}
+              className="btn btn-md btn-primary mt-5"
+            >
+              Go to last page
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+        ) : products.length === 0 ? (
           <div className="card rounded-3xl border-dashed px-6 py-16 text-center">
             <span className="icon-tile mx-auto h-14 w-14 rounded-2xl">
               <ShoppingBasket size={24} aria-hidden="true" />
@@ -212,7 +233,7 @@ export default async function Catalog({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-5 xl:grid-cols-6">
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -230,12 +251,16 @@ export default async function Catalog({
             className="mt-8 flex items-center justify-between gap-3"
           >
             <p className="text-xs text-subtle">
-              Page {query.page} of {totalPages}
+              Page {Math.min(query.page, totalPages)} of {totalPages}
             </p>
             <div className="flex gap-2">
               {query.page > 1 ? (
                 <Link
-                  href={buildCatalogHref(query, { page: query.page - 1 })}
+                  href={buildCatalogHref(query, {
+                    page: pageOutOfRange
+                      ? totalPages
+                      : Math.max(1, query.page - 1),
+                  })}
                   className="btn btn-md btn-secondary"
                 >
                   Previous
