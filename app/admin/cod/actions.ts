@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { isUuid, readDecimal, readString } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
+import { friendlyDbError } from "@/lib/supabase/errors";
 import type { Json } from "@/types/database";
 
 function readLedgerStatus(result: Json): string | null {
@@ -95,11 +96,22 @@ export async function reviewDepositRequest(formData: FormData): Promise<void> {
     return;
   }
 
-  await supabase
+  const { data: updatedRows, error } = await supabase
     .from("cod_deposit_requests")
     .update({ status: decision, reviewed_by: user.id })
     .eq("id", requestId)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .select("id");
+
+  if (error) {
+    throw new Error(friendlyDbError(error));
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    throw new Error(
+      "This deposit request has already been reviewed. Refresh the page.",
+    );
+  }
 
   revalidatePath("/admin/cod");
   revalidatePath("/rider/earnings");

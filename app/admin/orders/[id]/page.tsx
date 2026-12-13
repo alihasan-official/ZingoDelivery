@@ -118,11 +118,17 @@ export default async function AdminOrderDetailPage({
 
   const { supabase } = await requireAdmin();
 
-  const { data: order } = await supabase
+  const { data: order, error: orderError } = await supabase
     .from("orders")
     .select("*")
     .eq("id", id)
     .maybeSingle();
+
+  if (orderError) {
+    // A load failure is not a missing order: let the error boundary
+    // report it instead of showing a misleading 404.
+    throw new Error("Order could not be loaded. Refresh to retry.");
+  }
 
   if (!order) {
     notFound();
@@ -191,7 +197,13 @@ export default async function AdminOrderDetailPage({
   const itemById = new Map(items.map((item) => [item.id, item]));
 
   const loadError =
-    itemsResult.error ?? tasksResult.error ?? suppliersResult.error;
+    itemsResult.error ??
+    tasksResult.error ??
+    suppliersResult.error ??
+    ridersResult.error ??
+    zoneResult.error ??
+    riderResult.error ??
+    codResult.error;
 
   const goodsCost = tasks.reduce(
     (sum, task) =>
@@ -271,7 +283,20 @@ export default async function AdminOrderDetailPage({
             {rider.full_name?.trim() || rider.phone || "Rider assigned"}
           </StatusPill>
         )}
+        {rider && !rider.is_active && (
+          <StatusPill tone="red">Rider inactive</StatusPill>
+        )}
       </div>
+
+      {rider && !rider.is_active && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+        >
+          The assigned rider account is inactive and cannot collect or
+          deliver. Reassign this order to an active rider before dispatch.
+        </p>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
         <div className="space-y-4">

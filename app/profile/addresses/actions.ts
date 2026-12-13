@@ -97,7 +97,7 @@ async function clearOtherDefaults(
   supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
   userId: string,
   exceptId?: string,
-) {
+): Promise<string | null> {
   let query = supabase
     .from("user_addresses")
     .update({ is_default: false })
@@ -108,7 +108,8 @@ async function clearOtherDefaults(
     query = query.neq("id", exceptId);
   }
 
-  await query;
+  const { error } = await query;
+  return error ? friendlyDbError(error) : null;
 }
 
 export async function createAddress(
@@ -123,16 +124,36 @@ export async function createAddress(
   }
 
   if (parsed.data.is_default) {
-    await clearOtherDefaults(supabase, user.id);
+    const clearError = await clearOtherDefaults(supabase, user.id);
+    if (clearError) {
+      return { error: clearError, success: null };
+    }
   }
 
-  const { error } = await supabase.from("user_addresses").insert({
-    ...parsed.data,
-    user_id: user.id,
-  });
+  const { data: inserted, error } = await supabase
+    .from("user_addresses")
+    .insert({
+      ...parsed.data,
+      user_id: user.id,
+    })
+    .select("id")
+    .single();
 
   if (error) {
     return { error: friendlyDbError(error), success: null };
+  }
+
+  // Second clear after the insert closes the race where two saves run at
+  // once (the user_addresses_one_default unique index also guards this).
+  if (parsed.data.is_default) {
+    const clearError = await clearOtherDefaults(supabase, user.id, inserted.id);
+    if (clearError) {
+      return {
+        error:
+          "Address saved, but it could not be marked as the default. Try setting the default again.",
+        success: null,
+      };
+    }
   }
 
   revalidateAddresses();
@@ -157,17 +178,39 @@ export async function updateAddress(
   }
 
   if (parsed.data.is_default) {
-    await clearOtherDefaults(supabase, user.id, id);
+    const clearError = await clearOtherDefaults(supabase, user.id, id);
+    if (clearError) {
+      return { error: clearError, success: null };
+    }
   }
 
-  const { error } = await supabase
+  const { data: updatedRows, error } = await supabase
     .from("user_addresses")
     .update(parsed.data)
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .select("id");
 
   if (error) {
     return { error: friendlyDbError(error), success: null };
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    return {
+      error: "This address no longer exists. Refresh the page.",
+      success: null,
+    };
+  }
+
+  if (parsed.data.is_default) {
+    const clearError = await clearOtherDefaults(supabase, user.id, id);
+    if (clearError) {
+      return {
+        error:
+          "Address updated, but the default could not be fully applied. Refresh and try again.",
+        success: null,
+      };
+    }
   }
 
   revalidateAddresses();
@@ -182,11 +225,15 @@ export async function deleteAddress(formData: FormData): Promise<void> {
     return;
   }
 
-  await supabase
+  const { error } = await supabase
     .from("user_addresses")
     .delete()
     .eq("id", id)
     .eq("user_id", user.id);
+
+  if (error) {
+    throw new Error(friendlyDbError(error));
+  }
 
   revalidateAddresses();
 }
@@ -199,13 +246,25 @@ export async function setDefaultAddress(formData: FormData): Promise<void> {
     return;
   }
 
-  await clearOtherDefaults(supabase, user.id, id);
+  const clearError = await clearOtherDefaults(supabase, user.id, id);
+  if (clearError) {
+    throw new Error(clearError);
+  }
 
-  await supabase
+  const { data: updatedRows, error } = await supabase
     .from("user_addresses")
     .update({ is_default: true })
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .select("id");
+
+  if (error) {
+    throw new Error(friendlyDbError(error));
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    throw new Error("This address no longer exists. Refresh the page.");
+  }
 
   revalidateAddresses();
 }

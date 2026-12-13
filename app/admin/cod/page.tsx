@@ -197,6 +197,7 @@ export default async function AdminCodPage({
                     <input type="hidden" name="decision" value="approved" />
                     <button
                       type="submit"
+                      title="Confirm the rider handed over this cash. This verifies the claim only — record the deposit on the ledger entry below."
                       className="inline-flex min-h-9 items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
                     >
                       Verified

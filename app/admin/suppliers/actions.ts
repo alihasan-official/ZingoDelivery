@@ -106,13 +106,18 @@ export async function toggleSupplier(formData: FormData): Promise<void> {
     throw new Error("Missing supplier id.");
   }
 
-  const { error } = await supabase
+  const { data: updatedRows, error } = await supabase
     .from("suppliers")
     .update({ is_active: nextActive })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
 
   if (error) {
     throw new Error(friendlyDbError(error));
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    throw new Error("This supplier no longer exists. Refresh the page.");
   }
 
   revalidatePath("/admin/suppliers");

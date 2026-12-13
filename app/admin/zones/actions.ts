@@ -107,13 +107,18 @@ export async function toggleZone(formData: FormData): Promise<void> {
     throw new Error("Invalid zone.");
   }
 
-  const { error } = await supabase
+  const { data: updatedRows, error } = await supabase
     .from("zones")
     .update({ is_open: nextOpen })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
 
   if (error) {
     throw new Error(friendlyDbError(error));
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    throw new Error("This zone no longer exists. Refresh the page.");
   }
 
   revalidatePath("/admin/zones");

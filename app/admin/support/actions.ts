@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { isUuid, readString } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
+import { friendlyDbError } from "@/lib/supabase/errors";
 import type { SupportTicketStatus } from "@/types/database";
 
 const STATUSES: SupportTicketStatus[] = ["open", "in_progress", "resolved", "closed"];
@@ -53,12 +54,12 @@ export async function adminReply(
       ? "in_progress"
       : ticket.status;
 
-  await supabase
+  const { error: statusError } = await supabase
     .from("support_tickets")
     .update({ status: nextStatus })
     .eq("id", ticketId);
 
-  await supabase.from("notifications").insert({
+  const { error: notifyError } = await supabase.from("notifications").insert({
     user_id: ticket.customer_id,
     type: "support_reply",
     title: "Support replied",
@@ -70,6 +71,14 @@ export async function adminReply(
   revalidatePath("/admin/support");
   revalidatePath("/support");
   revalidatePath(`/support/${ticketId}`);
+
+  if (statusError || notifyError) {
+    return {
+      error: null,
+      success:
+        "Reply sent, but the ticket status or customer alert could not be updated. Refresh to check.",
+    };
+  }
 
   return { error: null, success: "Reply sent." };
 }
@@ -83,10 +92,19 @@ export async function setTicketStatus(formData: FormData): Promise<void> {
     return;
   }
 
-  await supabase
+  const { data: updatedRows, error } = await supabase
     .from("support_tickets")
     .update({ status: statusRaw as SupportTicketStatus })
-    .eq("id", ticketId);
+    .eq("id", ticketId)
+    .select("id");
+
+  if (error) {
+    throw new Error(friendlyDbError(error));
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    throw new Error("This ticket no longer exists. Refresh the page.");
+  }
 
   revalidatePath(`/admin/support/${ticketId}`);
   revalidatePath("/admin/support");
