@@ -16,12 +16,15 @@ export type DeliveryAreaZone = {
 };
 
 const STORAGE_KEY = "zingo-delivery-area-v1";
+const DISMISSED_KEY = "zingo-delivery-area-dismissed-v1";
 
 /**
  * "Deliver to" selector over the live zones table. The choice is kept
  * in localStorage for display only — checkout still confirms the exact
  * zone/address (with pin) before placing the order, so the existing
  * order logic is untouched. Closed zones are listed but not selectable.
+ * On the homepage the sheet auto-expands when no zone has been picked
+ * yet (session dismissal remembered if closed without picking).
  *
  * The sheet is rendered through a portal on document.body: HomeTopBar
  * uses backdrop-blur, and a backdrop-filter ancestor becomes the
@@ -43,21 +46,52 @@ export default function DeliveryAreaSelector({
   const [mounted, setMounted] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const autoCheckedRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // Auto-expand on the homepage: with no delivery zone picked yet, the
+  // sheet opens by itself so the shopper selects their zone up front
+  // (free-delivery progress in the cart keys off this choice).
+  // Dismissing without picking is remembered for the session only, so
+  // it does not re-open on every in-app navigation; a fresh session
+  // (or clearing site data) asks again until a zone is chosen.
   useEffect(() => {
+    if (autoCheckedRef.current) {
+      return;
+    }
+    autoCheckedRef.current = true;
+    let stored: string | null = null;
     try {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored && zones.some((zone) => zone.id === stored && zone.is_open)) {
-        setSelectedId(stored);
-      }
+      stored = window.localStorage.getItem(STORAGE_KEY);
     } catch {
-      // storage unavailable (private mode) — selector stays display-only
+      stored = null;
+    }
+    if (stored && zones.some((zone) => zone.id === stored && zone.is_open)) {
+      setSelectedId(stored);
+      return;
+    }
+    let dismissed = false;
+    try {
+      dismissed = window.sessionStorage.getItem(DISMISSED_KEY) === "1";
+    } catch {
+      dismissed = false;
+    }
+    if (!dismissed && zones.length > 0) {
+      setOpen(true);
     }
   }, [zones]);
+
+  function dismiss() {
+    try {
+      window.sessionStorage.setItem(DISMISSED_KEY, "1");
+    } catch {
+      // storage unavailable — sheet simply closes for this mount
+    }
+    setOpen(false);
+  }
 
   useEffect(() => {
     if (!open) {
@@ -66,7 +100,7 @@ export default function DeliveryAreaSelector({
     closeRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setOpen(false);
+        dismiss();
       }
     };
     const previousOverflow = document.body.style.overflow;
@@ -85,6 +119,7 @@ export default function DeliveryAreaSelector({
     setSelectedId(id);
     try {
       window.localStorage.setItem(STORAGE_KEY, id);
+      window.sessionStorage.removeItem(DISMISSED_KEY);
     } catch {
       // ignore — display-only preference
     }
@@ -97,10 +132,11 @@ export default function DeliveryAreaSelector({
         <button
           type="button"
           aria-label="Close delivery areas"
-          onClick={() => setOpen(false)}
+          onClick={dismiss}
           className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         />
         <div
+          id="delivery-area-sheet"
           role="dialog"
           aria-modal="true"
           aria-label="Select delivery area"
@@ -120,7 +156,7 @@ export default function DeliveryAreaSelector({
             <button
               ref={closeRef}
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={dismiss}
               aria-label="Close delivery areas"
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition hover:bg-surface-2 hover:text-content active:scale-95"
             >
@@ -211,6 +247,8 @@ export default function DeliveryAreaSelector({
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls="delivery-area-sheet"
         className="hit-area group flex min-h-11 items-center gap-2 rounded-2xl px-2 py-1.5 text-left transition hover:bg-surface-2"
       >
         <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-950/60 dark:text-brand-300 dark:ring-brand-900">

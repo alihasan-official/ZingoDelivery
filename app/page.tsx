@@ -22,23 +22,20 @@ type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 async function fetchCategoryCounts(
   supabase: SupabaseClient,
   categories: CategoryRow[],
-): Promise<{ counts: Record<string, number>; total: number }> {
-  const results = await Promise.all([
-    supabase
-      .from("public_products_view")
-      .select("*", { count: "exact", head: true }),
-    ...categories.map((category) =>
+): Promise<Record<string, number>> {
+  const results = await Promise.all(
+    categories.map((category) =>
       supabase
         .from("public_products_view")
         .select("*", { count: "exact", head: true })
         .eq("category_slug", category.slug),
     ),
-  ]);
+  );
   const counts: Record<string, number> = {};
   categories.forEach((category, index) => {
-    counts[category.slug] = results[index + 1]?.count ?? 0;
+    counts[category.slug] = results[index]?.count ?? 0;
   });
-  return { counts, total: results[0]?.count ?? 0 };
+  return counts;
 }
 
 /**
@@ -92,7 +89,7 @@ export default async function StorefrontHome({
   const shellFailed =
     Boolean(categoriesResult.error) || Boolean(zonesResult.error);
 
-  const countsResult = await fetchCategoryCounts(supabase, categories);
+  const categoryCounts = await fetchCategoryCounts(supabase, categories);
 
   return (
     <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-36 sm:pb-32">
@@ -113,8 +110,7 @@ export default async function StorefrontHome({
 
       <CategoryGrid
         categories={categories}
-        counts={countsResult.counts}
-        totalCount={countsResult.total}
+        counts={categoryCounts}
         query={query}
       />
 

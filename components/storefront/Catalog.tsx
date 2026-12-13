@@ -143,7 +143,7 @@ export default async function Catalog({
                 ? "Search results"
                 : activeCategory
                   ? activeCategory.name
-                  : "All products"}
+                  : "Products"}
             </h2>
             <p className="mt-1 text-xs text-subtle">
               {formatNumber(resultTotal)} item

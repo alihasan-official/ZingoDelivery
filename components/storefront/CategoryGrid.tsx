@@ -61,12 +61,10 @@ function CategoryTile({
 export default function CategoryGrid({
   categories,
   counts,
-  totalCount,
   query,
 }: {
   categories: CategoryRow[];
   counts: Record<string, number>;
-  totalCount: number;
   query: CatalogQuery;
 }) {
   if (categories.length === 0) {
@@ -76,13 +74,6 @@ export default function CategoryGrid({
   return (
     <section aria-label="Shop by category" className="container-page pt-4">
       <div className="hide-scrollbar -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:px-0 md:flex-wrap md:overflow-visible">
-        <CategoryTile
-          href={buildCatalogHref(query, { category: "" })}
-          label="All products"
-          count={totalCount}
-          active={!query.category}
-          icon={LayoutGrid}
-        />
         {categories.map((category) => (
           <CategoryTile
             key={category.id}

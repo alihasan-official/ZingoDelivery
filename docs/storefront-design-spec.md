@@ -138,9 +138,11 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 │ │ 🔍 Search rice, oil, eggs…    [Go]  │ │  Predictive search (dropdown overlays)
 │ └─────────────────────────────────────┘ │
 ├─────────────────────────────────────────┤
-│ [All][Groceries][Snacks][Pharmacy] →    │  CategoryGrid tiles, snap-scroll
+│ [Groceries][Snacks][Pharmacy] →         │  CategoryGrid tiles, snap-scroll
 ├─────────────────────────────────────────┤
-│ All products · 132 items   [sort pills] │  (only the catalog — no rails)
+│ Products · 132 items       [sort pills] │  (only the catalog — no rails,
+│                                         │   no "All products" tile/heading;
+│                                         │   each card shows its category)
 │ ┌────────┐ ┌────────┐                   │  Catalog grid: 2 columns
 │ │ [img]❤ │ │ [img]❤ │                   │  Card: square image, heart,
 │ │ name…  │ │        │ │                   │  2-line title, unit badge,
@@ -171,7 +173,9 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 - **Home (always):** top bar → category tiles → catalog. There are no
   recommendation rails or reviews on the homepage; tapping a tile (or
   searching / sorting) filters the same catalog in place via
-  `?category=` / `?q=`, resetting to page 1.
+  `?category=` / `?q=`, resetting to page 1. With no delivery zone
+  picked yet, the Deliver-to sheet auto-expands on load (dismissal
+  remembered for the session; picking a zone is remembered permanently).
 - **Empty/error:** dashed empty-state card with a single recovery
   action (Clear filters / Go to last page); catalog-wide failures
   show an inline `role="alert"` banner, never a blank section.

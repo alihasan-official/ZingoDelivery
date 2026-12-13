@@ -28,11 +28,6 @@ export default function SiteFooter() {
           </h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
-              <Link href="/" className={linkClass}>
-                All products
-              </Link>
-            </li>
-            <li>
               <Link href="/cart" className={linkClass}>
                 Your cart
               </Link>

@@ -190,6 +190,13 @@ filtered home 200, unknown path 404, clean server log) · portal /
 Still needs one physical-Android scroll check of the area sheet —
 structural fix verified, device not available here.
 
+## Follow-up 2 (2026-12-13, user requests)
+
+| ID | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| F-16 | Medium (UX) | “Deliver to” required a tap before shoppers could pick a zone, though the cart's free-delivery progress depends on that choice. | Sheet **auto-expands on homepage load** when no valid zone is stored (`DeliveryAreaSelector`): choosing persists to localStorage and never auto-opens again; closing without picking sets a sessionStorage dismissal flag so it won't re-open during that session, but a new session asks again. Trigger gained `aria-expanded`/`aria-controls`; focus lands on the sheet's close button on auto-open and returns to the trigger on close. |
+| F-17 | Medium (UX) | “All products” was redundant chrome: a synthetic tile above the categories, the default catalog heading, and a footer link to `/`. | Removed all three: category strip now lists only real DB categories (per-category counts unchanged; the total-count query dropped from `page.tsx`), default catalog heading is “Products” (category name when a tile is active; each product card shows its category eyebrow), footer “Shop” links start at “Your cart”. Home (logo) still resets filters. |
+
 ## Limitations
 
 - No real-device or automated-browser access in this environment:
