@@ -179,7 +179,7 @@ export default async function Catalog({
           </p>
         )}
 
-        {products.length === 0 ? (
+        {error ? null : products.length === 0 ? (
           <div className="card rounded-3xl border-dashed px-6 py-16 text-center">
             <span className="icon-tile mx-auto h-14 w-14 rounded-2xl">
               <ShoppingBasket size={24} aria-hidden="true" />

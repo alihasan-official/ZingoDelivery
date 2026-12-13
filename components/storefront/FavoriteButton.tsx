@@ -20,10 +20,12 @@ export default function FavoriteButton({
   const router = useRouter();
   const [favorite, setFavorite] = useState(initialFavorite);
   const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
 
   const toggle = () => {
+    setMessage(null);
     if (!isLoggedIn) {
-      router.push("/login");
+      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
       return;
     }
 
@@ -38,7 +40,7 @@ export default function FavoriteButton({
 
       if (!user) {
         setFavorite(!next);
-        router.push("/login");
+        router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
         return;
       }
 
@@ -54,11 +56,13 @@ export default function FavoriteButton({
 
       if (error) {
         setFavorite(!next);
+        setMessage("Could not update favorites. Please try again.");
       }
     });
   };
 
   return (
+    <>
     <button
       type="button"
       onClick={toggle}
@@ -79,5 +83,11 @@ export default function FavoriteButton({
         fill={favorite ? "currentColor" : "none"}
       />
     </button>
+    {message && (
+      <span role="alert" className="sr-only">
+        {message}
+      </span>
+    )}
+    </>
   );
 }

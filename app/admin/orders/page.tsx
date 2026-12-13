@@ -103,12 +103,16 @@ export default async function AdminOrdersPage({
     .map((order) => order.id);
   const enteredStatusAt = new Map<string, string>();
 
+  let statusEventsError: string | null = null;
+
   if (activeOrderIds.length > 0) {
-    const { data: events } = await supabase
+    const { data: events, error: eventsError } = await supabase
       .from("order_status_events")
       .select("order_id, to_status, created_at")
       .in("order_id", activeOrderIds)
       .order("created_at", { ascending: true });
+
+    statusEventsError = eventsError?.message ?? null;
 
     for (const event of events ?? []) {
       if (event.to_status === statusById.get(event.order_id)) {
@@ -144,7 +148,10 @@ export default async function AdminOrdersPage({
     ? allOrders.filter((order) => order.status === selectedStatus)
     : allOrders;
 
-  const loadError = Boolean(ordersResult.error) || Boolean(ridersResult.error);
+  const loadError =
+    Boolean(ordersResult.error) ||
+    Boolean(ridersResult.error) ||
+    statusEventsError !== null;
 
   return (
     <div>

@@ -9,7 +9,20 @@ export const metadata: Metadata = {
   description: "Log in to your ZingoDelivery account.",
 };
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
+  const safeNext =
+    next &&
+    next.startsWith("/") &&
+    !next.startsWith("//") &&
+    next !== "/login"
+      ? next
+      : null;
+
   return (
     <AuthShell
       title="Welcome back"
@@ -26,7 +39,7 @@ export default function LoginPage() {
         </>
       }
     >
-      <LoginForm />
+      <LoginForm nextPath={safeNext} />
     </AuthShell>
   );
 }

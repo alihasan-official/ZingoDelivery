@@ -8,7 +8,11 @@ import PasswordField from "@/components/auth/PasswordField";
 import { resolveHomePath } from "@/lib/auth/resolve-home";
 import { createClient } from "@/lib/supabase/client";
 
-export default function LoginForm() {
+export default function LoginForm({
+  nextPath,
+}: {
+  nextPath?: string | null;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,7 +50,8 @@ export default function LoginForm() {
         return;
       }
 
-      const target = await resolveHomePath(supabase, data.user.id);
+      const target =
+        nextPath ?? (await resolveHomePath(supabase, data.user.id));
       router.replace(target);
       router.refresh();
     } catch {
