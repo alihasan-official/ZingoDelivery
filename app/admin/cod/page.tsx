@@ -32,27 +32,83 @@ function riderLabel(
   return fullName?.trim() || phone?.trim() || `Rider ${id.slice(0, 8)}`;
 }
 
+const PAGE_SIZE = 50;
+
 export default async function AdminCodPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; page?: string }>;
 }) {
-  const { status } = await searchParams;
+  const { status, page: pageParam } = await searchParams;
   const filter = parseFilter(status);
+  const page = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
   const { supabase } = await requireAdmin();
 
-  const ledgerResult = await supabase
+  // Exact counts + money totals (paged lightweight scan) instead of a
+  // capped 500-row fetch undercounting pending cash.
+  const countFor = async (value: Filter) => {
+    let query = supabase
+      .from("cod_ledger")
+      .select("*", { count: "exact", head: true });
+    if (value !== "all") query = query.eq("status", value);
+    return query;
+  };
+  const [allCountResult, pendingCountResult, reconciledCountResult] =
+    await Promise.all([
+      countFor("all"),
+      countFor("pending_deposit"),
+      countFor("reconciled"),
+    ]);
+  const counts: Record<Filter, number> = {
+    all: allCountResult.count ?? 0,
+    pending_deposit: pendingCountResult.count ?? 0,
+    reconciled: reconciledCountResult.count ?? 0,
+  };
+  const countsError =
+    allCountResult.error ?? pendingCountResult.error ?? reconciledCountResult.error;
+
+  let pendingCash = 0;
+  let depositedTotal = 0;
+  let sumsError: string | null = null;
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase
+      .from("cod_ledger")
+      .select("status, collected_amount, deposited_amount")
+      .range(offset, offset + 999);
+    if (error) {
+      sumsError = error.message;
+      break;
+    }
+    for (const row of data ?? []) {
+      depositedTotal += Number(row.deposited_amount);
+      if (row.status === "pending_deposit") {
+        pendingCash += Math.max(
+          0,
+          Number(row.collected_amount) - Number(row.deposited_amount),
+        );
+      }
+    }
+    if (!data || data.length < 1000) break;
+  }
+
+  // Rendered page: server-side status filter + range pagination.
+  let pageQuery = supabase
     .from("cod_ledger")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(500);
+    .select("*", { count: "exact" })
+    .order("created_at", { ascending: false });
+  if (filter !== "all") pageQuery = pageQuery.eq("status", filter);
+  const {
+    data: rowsData,
+    count: totalCount,
+    error: pageError,
+  } = await pageQuery.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const rows = rowsData ?? [];
+  const totalPages = Math.max(1, Math.ceil((totalCount ?? 0) / PAGE_SIZE));
 
-  const allRows = ledgerResult.data ?? [];
-
-  const orderIds = [...new Set(allRows.map((row) => row.order_id))];
+  const orderIds = [...new Set(rows.map((row) => row.order_id))];
   const riderIds = [
     ...new Set(
-      allRows
+      rows
         .map((row) => row.rider_id)
         .filter((value): value is string => typeof value === "string"),
     ),
@@ -81,34 +137,26 @@ export default async function AdminCodPage({
   );
 
   const loadError =
-    ledgerResult.error ?? ordersResult.error ?? ridersResult.error;
+    countsError ??
+    sumsError ??
+    pageError ??
+    ordersResult.error ??
+    ridersResult.error;
 
-  const pendingRows = allRows.filter(
-    (row) => row.status === "pending_deposit",
-  );
-  const reconciledRows = allRows.filter((row) => row.status === "reconciled");
-
-  const pendingCash = pendingRows.reduce(
-    (sum, row) =>
-      sum + Math.max(0, Number(row.collected_amount) - Number(row.deposited_amount)),
-    0,
-  );
-
-  const depositedTotal = allRows.reduce(
-    (sum, row) => sum + Number(row.deposited_amount),
-    0,
-  );
-
-  const rows =
-    filter === "all"
-      ? allRows
-      : allRows.filter((row) => row.status === filter);
+  const hrefForPage = (target: number): string => {
+    const params = new URLSearchParams();
+    if (filter !== "all") params.set("status", filter);
+    if (target > 1) params.set("page", String(target));
+    const queryString = params.toString();
+    return queryString ? `/admin/cod?${queryString}` : "/admin/cod";
+  };
 
   const { data: depositRequests } = await supabase
     .from("cod_deposit_requests")
     .select("*")
+    .eq("status", "pending")
     .order("created_at", { ascending: false })
-    .limit(20);
+    .limit(50);
 
   const depositRiderIds = [
     ...new Set((depositRequests ?? []).map((request) => request.rider_id)),
@@ -123,21 +171,19 @@ export default async function AdminCodPage({
   const depositRiderById = new Map(
     (depositRiders ?? []).map((rider) => [rider.id, rider]),
   );
-  const pendingRequests = (depositRequests ?? []).filter(
-    (request) => request.status === "pending",
-  );
+  const pendingRequests = depositRequests ?? [];
 
   const tabs: { value: Filter; label: string; count: number }[] = [
-    { value: "all", label: "All entries", count: allRows.length },
+    { value: "all", label: "All entries", count: counts.all },
     {
       value: "pending_deposit",
       label: "Awaiting deposit",
-      count: pendingRows.length,
+      count: counts.pending_deposit,
     },
     {
       value: "reconciled",
       label: "Reconciled",
-      count: reconciledRows.length,
+      count: counts.reconciled,
     },
   ];
 
@@ -229,7 +275,7 @@ export default async function AdminCodPage({
             {formatBdt(pendingCash)}
           </p>
           <p className="text-xs text-muted">
-            {pendingRows.length} open entr{pendingRows.length === 1 ? "y" : "ies"}
+            {counts.pending_deposit} open entr{counts.pending_deposit === 1 ? "y" : "ies"}
           </p>
         </div>
         <div className={`${adminCard} p-4`}>
@@ -248,7 +294,7 @@ export default async function AdminCodPage({
             Fully reconciled
           </p>
           <p className="mt-1 text-2xl font-black tracking-tight text-content">
-            {reconciledRows.length}
+            {counts.reconciled}
           </p>
           <p className="text-xs text-muted">
             Orders with cash closed out
@@ -396,6 +442,37 @@ export default async function AdminCodPage({
             );
           })}
         </ul>
+      )}
+
+      {totalPages > 1 && (
+        <nav
+          aria-label="COD ledger pages"
+          className="mt-5 flex items-center justify-between gap-3"
+        >
+          <p className="text-xs text-muted">
+            Page {page} of {totalPages} · {formatNumber(totalCount ?? 0)} entries
+          </p>
+          <div className="flex gap-2">
+            {page > 1 ? (
+              <Link href={hrefForPage(page - 1)} className={adminButtonSecondary}>
+                Previous
+              </Link>
+            ) : (
+              <span className="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-subtle">
+                Previous
+              </span>
+            )}
+            {page < totalPages ? (
+              <Link href={hrefForPage(page + 1)} className={adminButtonSecondary}>
+                Next
+              </Link>
+            ) : (
+              <span className="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-subtle">
+                Next
+              </span>
+            )}
+          </div>
+        </nav>
       )}
     </div>
   );
