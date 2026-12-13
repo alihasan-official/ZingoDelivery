@@ -86,28 +86,101 @@ function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value);
 }
 
-function sumRefunds(rows: ReturnRequestRow[]): number {
+function sumRefunds(rows: { refund_amount: number }[]): number {
   return rows.reduce((sum, row) => sum + Number(row.refund_amount), 0);
 }
+
+const PAGE_SIZE = 50;
 
 export default async function AdminReturnsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; page?: string }>;
 }) {
-  const { status } = await searchParams;
+  const { status, page: pageParam } = await searchParams;
   const filter = parseFilter(status);
+  const page = Math.max(
+    1,
+    Number.parseInt(pageParam ?? "1", 10) || 1,
+  );
   const { supabase } = await requireAdmin();
 
-  const { data: requestRows, error: requestsError } = await supabase
+  // Exact tab counts (head queries) instead of counting a capped fetch.
+  const countFor = async (value: Filter) => {
+    let query = supabase
+      .from("returns_refunds")
+      .select("*", { count: "exact", head: true });
+    if (value !== "all") {
+      query = query.eq("status", value);
+    }
+    return query;
+  };
+  const [allCount, requestedCount, approvedCount, rejectedCount, refundedCount] =
+    await Promise.all([
+      countFor("all"),
+      countFor("requested"),
+      countFor("approved"),
+      countFor("rejected"),
+      countFor("refunded"),
+    ]);
+  const countsError =
+    allCount.error ??
+    requestedCount.error ??
+    approvedCount.error ??
+    rejectedCount.error ??
+    refundedCount.error;
+  const counts: Record<Filter, number> = {
+    all: allCount.count ?? 0,
+    requested: requestedCount.count ?? 0,
+    approved: approvedCount.count ?? 0,
+    rejected: rejectedCount.count ?? 0,
+    refunded: refundedCount.count ?? 0,
+  };
+
+  // KPI sums need every row: page through lightweight columns in
+  // 1000-row ranges so totals stay exact past the PostgREST cap.
+  const lightweight: { status: ReturnRequestStatus; refund_amount: number }[] =
+    [];
+  let sumsError: string | null = null;
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase
+      .from("returns_refunds")
+      .select("status, refund_amount")
+      .range(offset, offset + 999);
+    if (error) {
+      sumsError = error.message;
+      break;
+    }
+    lightweight.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const approvedTotal = sumRefunds(
+    lightweight.filter((row) => row.status === "approved"),
+  );
+  const refundedTotal = sumRefunds(
+    lightweight.filter((row) => row.status === "refunded"),
+  );
+
+  // Rendered page: server-side status filter + range pagination.
+  let pageQuery = supabase
     .from("returns_refunds")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(500);
+    .select("*", { count: "exact" })
+    .order("created_at", { ascending: false });
+  if (filter !== "all") {
+    pageQuery = pageQuery.eq("status", filter);
+  }
+  const {
+    data: rowsData,
+    count: totalCount,
+    error: pageError,
+  } = await pageQuery.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const rows: ReturnRequestRow[] = rowsData ?? [];
+  const totalPages = Math.max(
+    1,
+    Math.ceil((totalCount ?? 0) / PAGE_SIZE),
+  );
 
-  const allRows = requestRows ?? [];
-  const orderIds = [...new Set(allRows.map((row) => row.order_id))];
-
+  const orderIds = [...new Set(rows.map((row) => row.order_id))];
   const orders: OrderSummary[] = [];
   let ordersError: string | null = null;
 
@@ -128,26 +201,16 @@ export default async function AdminReturnsPage({
   }
 
   const orderById = new Map(orders.map((order) => [order.id, order]));
-  const loadError = requestsError?.message ?? ordersError;
+  const loadError =
+    countsError?.message ?? sumsError ?? pageError?.message ?? ordersError;
 
-  const requestedRows = allRows.filter((row) => row.status === "requested");
-  const approvedRows = allRows.filter((row) => row.status === "approved");
-  const refundedRows = allRows.filter((row) => row.status === "refunded");
-  const rejectedRows = allRows.filter((row) => row.status === "rejected");
-
-  const approvedTotal = sumRefunds(approvedRows);
-  const refundedTotal = sumRefunds(refundedRows);
-
-  const counts: Record<Filter, number> = {
-    all: allRows.length,
-    requested: requestedRows.length,
-    approved: approvedRows.length,
-    rejected: rejectedRows.length,
-    refunded: refundedRows.length,
+  const hrefForPage = (target: number): string => {
+    const params = new URLSearchParams();
+    if (filter !== "all") params.set("status", filter);
+    if (target > 1) params.set("page", String(target));
+    const queryString = params.toString();
+    return queryString ? `/admin/returns?${queryString}` : "/admin/returns";
   };
-
-  const rows =
-    filter === "all" ? allRows : allRows.filter((row) => row.status === filter);
 
   return (
     <div>
@@ -178,7 +241,7 @@ export default async function AdminReturnsPage({
             Awaiting review
           </p>
           <p className="mt-1 text-2xl font-black tracking-tight text-amber-700">
-            {formatNumber(requestedRows.length)}
+            {formatNumber(counts.requested)}
           </p>
           <p className="text-xs text-muted">
             Requests needing an approve or reject decision
@@ -192,8 +255,8 @@ export default async function AdminReturnsPage({
             {formatBdt(approvedTotal)}
           </p>
           <p className="text-xs text-muted">
-            {formatNumber(approvedRows.length)} approved request
-            {approvedRows.length === 1 ? "" : "s"} awaiting handover
+            {formatNumber(counts.approved)} approved request
+            {counts.approved === 1 ? "" : "s"} awaiting handover
           </p>
         </div>
         <div className={`${adminCard} p-4`}>
@@ -204,8 +267,8 @@ export default async function AdminReturnsPage({
             {formatBdt(refundedTotal)}
           </p>
           <p className="text-xs text-muted">
-            {formatNumber(refundedRows.length)} completed ·{" "}
-            {formatNumber(rejectedRows.length)} rejected
+            {formatNumber(counts.refunded)} completed ·{" "}
+            {formatNumber(counts.rejected)} rejected
           </p>
         </div>
       </div>
@@ -429,6 +492,38 @@ export default async function AdminReturnsPage({
             );
           })}
         </ul>
+      )}
+
+      {totalPages > 1 && (
+        <nav
+          aria-label="Return requests pages"
+          className="mt-5 flex items-center justify-between gap-3"
+        >
+          <p className="text-xs text-muted">
+            Page {page} of {totalPages} · {formatNumber(totalCount ?? 0)}{" "}
+            requests
+          </p>
+          <div className="flex gap-2">
+            {page > 1 ? (
+              <Link href={hrefForPage(page - 1)} className={adminButtonSecondary}>
+                Previous
+              </Link>
+            ) : (
+              <span className="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-subtle">
+                Previous
+              </span>
+            )}
+            {page < totalPages ? (
+              <Link href={hrefForPage(page + 1)} className={adminButtonSecondary}>
+                Next
+              </Link>
+            ) : (
+              <span className="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-subtle">
+                Next
+              </span>
+            )}
+          </div>
+        </nav>
       )}
     </div>
   );

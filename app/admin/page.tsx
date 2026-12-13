@@ -20,6 +20,7 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import { effectiveProductStatus } from "@/lib/products/status";
 import { adminCard } from "@/lib/ui/admin";
 import { formatBdt, formatNumber, startOfTodayDhakaIso } from "@/lib/utils/format";
+import type { ProductStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "Dashboard · Zingo Admin" };
 
@@ -47,55 +48,98 @@ export default async function AdminDashboardPage() {
   const startOfToday = startOfTodayDhakaIso();
   const unclaimedCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
 
-  const [
-    todayOrders,
-    pendingTasks,
-    sourceRows,
-    productRows,
-    codRows,
-    unclaimedOrders,
-    pendingReturns,
-  ] = await Promise.all([
-    supabase
-      .from("orders")
-      .select("*", { count: "exact", head: true })
-      .gte("created_at", startOfToday),
-    supabase
-      .from("fulfillment_tasks")
-      .select("*", { count: "exact", head: true })
-      .in("status", ["pending", "sourced", "at_hub"]),
-    supabase
+  const [todayOrders, pendingTasks, unclaimedOrders, pendingReturns] =
+    await Promise.all([
+      supabase
+        .from("orders")
+        .select("*", { count: "exact", head: true })
+        .gte("created_at", startOfToday),
+      supabase
+        .from("fulfillment_tasks")
+        .select("*", { count: "exact", head: true })
+        .in("status", ["pending", "sourced", "at_hub"]),
+      supabase
+        .from("orders")
+        .select("*", { count: "exact", head: true })
+        .is("rider_id", null)
+        .in("status", ["confirmed", "preparing", "ready_for_pickup"])
+        .lt("created_at", unclaimedCutoff),
+      supabase
+        .from("returns_refunds")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "requested"),
+    ]);
+
+  // PostgREST caps unbounded selects at 1000 rows, which silently
+  // undercounts stock/cash KPIs once the catalog or ledger grows.
+  // Page through in 1000-row ranges until a short page arrives.
+  const PAGE_SIZE = 1000;
+  type SourceRow = { product_id: string; stock_qty: number; reserved_qty: number };
+  type ProductRow = {
+    id: string;
+    status: ProductStatus;
+    low_stock_threshold: number;
+  };
+  type CodRow = { collected_amount: number; deposited_amount: number };
+
+  const sourceRowsData: SourceRow[] = [];
+  let sourceError: string | null = null;
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
       .from("inventory_sources")
-      .select("product_id, stock_qty, reserved_qty"),
-    supabase.from("products").select("id, status, low_stock_threshold"),
-    supabase
+      .select("product_id, stock_qty, reserved_qty")
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) {
+      sourceError = error.message;
+      break;
+    }
+    sourceRowsData.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+
+  const productRowsData: ProductRow[] = [];
+  let productError: string | null = null;
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("products")
+      .select("id, status, low_stock_threshold")
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) {
+      productError = error.message;
+      break;
+    }
+    productRowsData.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+
+  const codRowsData: CodRow[] = [];
+  let codError: string | null = null;
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
       .from("cod_ledger")
       .select("collected_amount, deposited_amount")
-      .eq("status", "pending_deposit"),
-    supabase
-      .from("orders")
-      .select("*", { count: "exact", head: true })
-      .is("rider_id", null)
-      .in("status", ["confirmed", "preparing", "ready_for_pickup"])
-      .lt("created_at", unclaimedCutoff),
-    supabase
-      .from("returns_refunds")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "requested"),
-  ]);
+      .eq("status", "pending_deposit")
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) {
+      codError = error.message;
+      break;
+    }
+    codRowsData.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
 
   const loadError =
     todayOrders.error ??
     pendingTasks.error ??
-    sourceRows.error ??
-    productRows.error ??
-    codRows.error ??
+    sourceError ??
+    productError ??
+    codError ??
     unclaimedOrders.error ??
     pendingReturns.error;
 
   const availableByProduct = new Map<string, number>();
 
-  for (const source of sourceRows.data ?? []) {
+  for (const source of sourceRowsData) {
     availableByProduct.set(
       source.product_id,
       (availableByProduct.get(source.product_id) ?? 0) +
@@ -104,7 +148,7 @@ export default async function AdminDashboardPage() {
     );
   }
 
-  const products = productRows.data ?? [];
+  const products = productRowsData;
   const liveProducts = products.filter(
     (product) =>
       effectiveProductStatus(
@@ -123,11 +167,11 @@ export default async function AdminDashboardPage() {
     );
   }).length;
 
-  const pendingCash = (codRows.data ?? []).reduce(
+  const pendingCash = codRowsData.reduce(
     (sum, row) => sum + Number(row.collected_amount) - Number(row.deposited_amount),
     0,
   );
-  const pendingCashCount = codRows.data?.length ?? 0;
+  const pendingCashCount = codRowsData.length;
 
   const kpis: Kpi[] = [
     {
