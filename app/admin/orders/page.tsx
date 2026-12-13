@@ -51,42 +51,69 @@ function ageLabel(minutes: number): string {
   return rem > 0 ? `${hours}h ${rem}m` : `${hours}h`;
 }
 
+const PAGE_SIZE = 50;
+const ORDER_COLUMNS =
+  "id, order_number, customer_name, customer_phone, status, payment_status, total_payable, created_at, rider_id, zone_id";
+
 export default async function AdminOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; page?: string }>;
 }) {
-  const { status: statusParam, q: qParam } = await searchParams;
+  const { status: statusParam, q: qParam, page: pageParam } = await searchParams;
   const selectedStatus = parseStatus(statusParam);
+  const page = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
   const searchQuery = (qParam ?? "").trim().slice(0, 60);
   // Strip PostgREST filter syntax so the value is safe inside .or().
   const safeQuery = searchQuery.replace(/[^a-zA-Z0-9 _-]/g, "").trim();
   const { supabase } = await requireAdmin();
+  const searchFilter = `order_number.ilike.%${safeQuery}%,customer_name.ilike.%${safeQuery}%,customer_phone.ilike.%${safeQuery}%`;
 
-  const ordersBase = supabase
-    .from("orders")
-    .select(
-      "id, order_number, customer_name, customer_phone, status, payment_status, total_payable, created_at, rider_id, zone_id",
-    );
-
-  const [ordersResult, ridersResult] = await Promise.all([
-    (safeQuery
-      ? ordersBase.or(
-          `order_number.ilike.%${safeQuery}%,customer_name.ilike.%${safeQuery}%,customer_phone.ilike.%${safeQuery}%`,
-        )
-      : ordersBase
-    )
-      .order("created_at", { ascending: false })
-      .limit(200),
-    supabase
-      .from("profiles")
-      .select("id, full_name, phone")
-      .eq("role", "rider")
-      .order("full_name", { ascending: true }),
+  // Exact tab counts respecting the search (head queries), instead of
+  // counting a capped 200-row fetch.
+  const countFor = async (status: OrderStatus | null) => {
+    let query = supabase
+      .from("orders")
+      .select("*", { count: "exact", head: true });
+    if (safeQuery) query = query.or(searchFilter);
+    if (status) query = query.eq("status", status);
+    return query;
+  };
+  const [allCountResult, ...statusCountResults] = await Promise.all([
+    countFor(null),
+    ...STATUS_TABS.map((status) => countFor(status)),
   ]);
+  const counts = new Map<OrderStatus, number>();
+  let countsError = Boolean(allCountResult.error);
+  STATUS_TABS.forEach((status, index) => {
+    const result = statusCountResults[index];
+    if (result?.error) countsError = true;
+    counts.set(status, result?.count ?? 0);
+  });
+  const allCount = allCountResult.count ?? 0;
 
-  const allOrders = ordersResult.data ?? [];
-  const riders = ridersResult.data ?? [];
+  // Rendered page: server-side status filter + search + pagination.
+  let pageQuery = supabase
+    .from("orders")
+    .select(ORDER_COLUMNS, { count: "exact" });
+  if (safeQuery) pageQuery = pageQuery.or(searchFilter);
+  if (selectedStatus) pageQuery = pageQuery.eq("status", selectedStatus);
+  const {
+    data: ordersData,
+    count: totalCount,
+    error: ordersError,
+  } = await pageQuery
+    .order("created_at", { ascending: false })
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const orders = ordersData ?? [];
+  const totalPages = Math.max(1, Math.ceil((totalCount ?? 0) / PAGE_SIZE));
+
+  const { data: ridersData, error: ridersError } = await supabase
+    .from("profiles")
+    .select("id, full_name, phone")
+    .eq("role", "rider")
+    .order("full_name", { ascending: true });
+  const riders = ridersData ?? [];
   const riderName = new Map(
     riders.map((rider) => [
       rider.id,
@@ -94,13 +121,34 @@ export default async function AdminOrdersPage({
     ]),
   );
 
+  // Unclaimed alert: oldest rider-less orders first, independent of the
+  // rendered page (previously derived from the newest 200 only).
+  const { data: unclaimedData, error: unclaimedError } = await supabase
+    .from("orders")
+    .select(ORDER_COLUMNS)
+    .is("rider_id", null)
+    .in("status", ["confirmed", "preparing", "ready_for_pickup"])
+    .order("created_at", { ascending: true })
+    .limit(50);
+  const unclaimedCandidates = unclaimedData ?? [];
+
   // Time in the current status, from the migration 009 history. Additive:
   // without the table or policy this stays empty and ages fall back to
   // the order creation time.
-  const statusById = new Map(allOrders.map((order) => [order.id, order.status]));
-  const activeOrderIds = allOrders
-    .filter((order) => order.status !== "delivered" && order.status !== "cancelled")
-    .map((order) => order.id);
+  const statusById = new Map<string, OrderStatus>();
+  for (const order of [...orders, ...unclaimedCandidates]) {
+    statusById.set(order.id, order.status);
+  }
+  const activeOrderIds = [
+    ...new Set(
+      [...orders, ...unclaimedCandidates]
+        .filter(
+          (order) =>
+            order.status !== "delivered" && order.status !== "cancelled",
+        )
+        .map((order) => order.id),
+    ),
+  ];
   const enteredStatusAt = new Map<string, string>();
 
   let statusEventsError: string | null = null;
@@ -132,25 +180,24 @@ export default async function AdminOrdersPage({
     return queryString ? `/admin/orders?${queryString}` : "/admin/orders";
   };
 
-  const unclaimedOld = allOrders.filter(
-    (order) =>
-      order.rider_id === null &&
-      ["confirmed", "preparing", "ready_for_pickup"].includes(order.status) &&
-      statusAgeMinutes(order.id, order.created_at) >= 10,
+  const hrefForPage = (target: number): string => {
+    const params = new URLSearchParams();
+    if (selectedStatus) params.set("status", selectedStatus);
+    if (searchQuery) params.set("q", searchQuery);
+    if (target > 1) params.set("page", String(target));
+    const queryString = params.toString();
+    return queryString ? `/admin/orders?${queryString}` : "/admin/orders";
+  };
+
+  const unclaimedOld = unclaimedCandidates.filter(
+    (order) => statusAgeMinutes(order.id, order.created_at) >= 10,
   );
 
-  const counts = new Map<OrderStatus, number>();
-  for (const order of allOrders) {
-    counts.set(order.status, (counts.get(order.status) ?? 0) + 1);
-  }
-
-  const orders = selectedStatus
-    ? allOrders.filter((order) => order.status === selectedStatus)
-    : allOrders;
-
   const loadError =
-    Boolean(ordersResult.error) ||
-    Boolean(ridersResult.error) ||
+    Boolean(ordersError) ||
+    Boolean(ridersError) ||
+    Boolean(unclaimedError) ||
+    countsError ||
     statusEventsError !== null;
 
   return (
@@ -200,8 +247,8 @@ export default async function AdminOrdersPage({
 
       {searchQuery && (
         <p className="mb-3 text-xs text-muted">
-          {formatNumber(allOrders.length)} result
-          {allOrders.length === 1 ? "" : "s"} for{" "}
+          {formatNumber(allCount)} result
+          {allCount === 1 ? "" : "s"} for{" "}
           <strong className="text-content">“{searchQuery}”</strong>
         </p>
       )}
@@ -260,7 +307,7 @@ export default async function AdminOrdersPage({
               : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700 dark:border-brand-900"
           }`}
         >
-          All · {allOrders.length}
+          All · {allCount}
         </Link>
         {STATUS_TABS.map((status) => {
           const { label } = ORDER_STATUS[status];
@@ -390,6 +437,37 @@ export default async function AdminOrdersPage({
             );
           })}
         </ul>
+      )}
+
+      {totalPages > 1 && (
+        <nav
+          aria-label="Orders pages"
+          className="mt-5 flex items-center justify-between gap-3"
+        >
+          <p className="text-xs text-muted">
+            Page {page} of {totalPages} · {formatNumber(totalCount ?? 0)} orders
+          </p>
+          <div className="flex gap-2">
+            {page > 1 ? (
+              <Link href={hrefForPage(page - 1)} className="inline-flex items-center rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-content shadow-sm transition hover:bg-surface-2">
+                Previous
+              </Link>
+            ) : (
+              <span className="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-subtle">
+                Previous
+              </span>
+            )}
+            {page < totalPages ? (
+              <Link href={hrefForPage(page + 1)} className="inline-flex items-center rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-content shadow-sm transition hover:bg-surface-2">
+                Next
+              </Link>
+            ) : (
+              <span className="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-subtle">
+                Next
+              </span>
+            )}
+          </div>
+        </nav>
       )}
     </div>
   );
