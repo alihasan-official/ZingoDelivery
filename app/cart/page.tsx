@@ -2,7 +2,6 @@
 
 import {
   ArrowRight,
-  Package,
   ShieldCheck,
   ShoppingBag,
   Trash2,
@@ -12,6 +11,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import QuantityStepper from "@/components/cart/QuantityStepper";
+import ProductImage from "@/components/storefront/ProductImage";
 import { useCart } from "@/context/CartContext";
 import { formatBdt } from "@/lib/utils/format";
 
@@ -126,20 +126,12 @@ export default function CartPage() {
                   aria-hidden="true"
                   className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-2 sm:h-24 sm:w-24"
                 >
-                  {item.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={item.imageUrl}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <Package
-                      size={22}
-                      className="text-subtle"
-                      aria-hidden="true"
-                    />
-                  )}
+                  <ProductImage
+                    src={item.imageUrl}
+                    alt=""
+                    iconSize={22}
+                    className="h-full w-full object-cover"
+                  />
                 </Link>
 
                 <div className="flex min-w-0 flex-1 flex-col">

@@ -1,7 +1,6 @@
 import {
   ChevronRight,
   MapPin,
-  Package,
   ShieldCheck,
   Wallet,
 } from "lucide-react";
@@ -11,6 +10,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import AddToCart from "@/components/storefront/AddToCart";
+import ProductImage from "@/components/storefront/ProductImage";
 import FavoriteButton from "@/components/storefront/FavoriteButton";
 import ProductBuyBar from "@/components/storefront/ProductBuyBar";
 import ProductCard from "@/components/storefront/ProductCard";
@@ -103,16 +103,15 @@ export default async function ProductPage({ params }: { params: Params }) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  let isFavorite = false;
+  let favoriteIds = new Set<string>();
   if (user) {
-    const { data: favoriteRow } = await supabase
+    const { data: favoriteRows } = await supabase
       .from("product_favorites")
       .select("product_id")
-      .eq("user_id", user.id)
-      .eq("product_id", product.id)
-      .maybeSingle();
-    isFavorite = Boolean(favoriteRow);
+      .eq("user_id", user.id);
+    favoriteIds = new Set((favoriteRows ?? []).map((row) => row.product_id));
   }
+  const isFavorite = favoriteIds.has(product.id);
 
   const { data: relatedRows, error: relatedError } = product.category_id
     ? await supabase
@@ -176,20 +175,15 @@ export default async function ProductPage({ params }: { params: Params }) {
 
         <div className="mt-5 grid gap-6 lg:grid-cols-2 lg:gap-10">
           <div className="relative aspect-square self-start overflow-hidden rounded-4xl border border-line bg-surface-2 shadow-soft lg:sticky lg:top-24">
-            {product.image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={product.image_url}
-                alt={product.name}
-                className={`h-full w-full object-cover ${
-                  outOfStock ? "opacity-70 grayscale" : ""
-                }`}
-              />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center text-subtle">
-                <Package size={56} aria-hidden="true" />
-              </span>
-            )}
+            <ProductImage
+              src={product.image_url}
+              alt={product.name}
+              iconSize={56}
+              eager
+              className={`h-full w-full object-cover ${
+                outOfStock ? "opacity-70 grayscale" : ""
+              }`}
+            />
 
             {outOfStock && (
               <span className="badge absolute left-4 top-4 bg-ink/80 text-white backdrop-blur">
@@ -281,7 +275,12 @@ export default async function ProductPage({ params }: { params: Params }) {
             </h2>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
               {related.map((item) => (
-                <ProductCard key={item.id} product={item} />
+                <ProductCard
+                  key={item.id}
+                  product={item}
+                  isFavorite={favoriteIds.has(item.id)}
+                  isLoggedIn={Boolean(user)}
+                />
               ))}
             </div>
           </section>

@@ -1,8 +1,8 @@
-import { Package } from "lucide-react";
 import Link from "next/link";
 
 import AddToCart from "@/components/storefront/AddToCart";
 import FavoriteButton from "@/components/storefront/FavoriteButton";
+import ProductImage from "@/components/storefront/ProductImage";
 import { formatBdt } from "@/lib/utils/format";
 import type { PublicProductViewRow } from "@/types/database";
 
@@ -17,7 +17,10 @@ export default function ProductCard({
 }) {
   const available = Math.max(0, product.available_stock);
   const outOfStock = available <= 0;
-  const lowStock = !outOfStock && available <= 5;
+  const lowStock =
+    !outOfStock &&
+    product.low_stock_threshold > 0 &&
+    available <= product.low_stock_threshold;
 
   return (
     <article className="card card-hover group relative flex flex-col overflow-hidden">
@@ -27,22 +30,13 @@ export default function ProductCard({
         aria-hidden="true"
         className="relative block aspect-square overflow-hidden bg-surface-2"
       >
-        {product.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={product.image_url}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className={`h-full w-full object-cover transition duration-500 [@media(hover:hover)]:group-hover:scale-[1.04] ${
-              outOfStock ? "opacity-60 grayscale" : ""
-            }`}
-          />
-        ) : (
-          <span className="flex h-full w-full items-center justify-center text-subtle">
-            <Package size={30} aria-hidden="true" />
-          </span>
-        )}
+        <ProductImage
+          src={product.image_url}
+          alt=""
+          className={`h-full w-full object-cover transition duration-500 [@media(hover:hover)]:group-hover:scale-[1.04] ${
+            outOfStock ? "opacity-60 grayscale" : ""
+          }`}
+        />
 
         <span
           aria-hidden="true"
@@ -84,16 +78,16 @@ export default function ProductCard({
           >
             {product.name}
           </Link>
-          <p className="mt-1 text-[11px] font-medium text-subtle">
+          <span className="mt-1.5 inline-flex max-w-full truncate rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-inset ring-line">
             {product.unit_label}
-          </p>
+          </span>
         </div>
 
         <div className="mt-2.5 flex items-baseline justify-between gap-2">
           <p className="text-lg font-black tracking-tight text-content">
             {formatBdt(Number(product.selling_price))}
           </p>
-          {!outOfStock && available > 5 && (
+          {!outOfStock && !lowStock && (
             <span className="hidden items-center gap-1 text-[10px] font-semibold text-brand-700 dark:text-brand-300 min-[380px]:inline-flex">
               <span
                 className="h-1.5 w-1.5 rounded-full bg-brand-500"

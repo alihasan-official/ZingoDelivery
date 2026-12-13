@@ -68,10 +68,13 @@ function parseStoredCart(value: unknown): CartLine[] {
 
     if (
       typeof id !== "string" ||
+      id.length === 0 ||
       typeof name !== "string" ||
+      name.length === 0 ||
       typeof slug !== "string" ||
       typeof price !== "number" ||
       !Number.isFinite(price) ||
+      price < 0 ||
       (imageUrl !== null && typeof imageUrl !== "string") ||
       typeof unitLabel !== "string" ||
       typeof maxStock !== "number" ||
@@ -87,16 +90,29 @@ function parseStoredCart(value: unknown): CartLine[] {
       continue;
     }
 
-    lines.push({
-      id,
-      name,
-      slug,
-      price,
-      imageUrl,
-      unitLabel,
-      maxStock: safeMax,
-      quantity: clampQuantity(quantity, safeMax),
-    });
+    // Merge duplicate stored lines for the same product instead of
+    // keeping two rows with the same key (which breaks quantityOf and
+    // double-counts nothing consistently).
+    const existing = lines.find((line) => line.id === id);
+    if (existing) {
+      existing.quantity = clampQuantity(
+        existing.quantity + quantity,
+        safeMax,
+      );
+      existing.maxStock = safeMax;
+      existing.price = price;
+    } else {
+      lines.push({
+        id,
+        name,
+        slug,
+        price,
+        imageUrl,
+        unitLabel,
+        maxStock: safeMax,
+        quantity: clampQuantity(quantity, safeMax),
+      });
+    }
   }
 
   return lines;

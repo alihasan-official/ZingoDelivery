@@ -304,7 +304,7 @@ export default function CheckoutForm({
   return (
     <form
       action={formAction}
-      className="container-page max-w-3xl overflow-x-hidden max-w-full py-3 pb-28 sm:py-5 sm:pb-28 lg:max-w-6xl lg:pb-8"
+      className="container-page max-w-3xl overflow-x-hidden py-3 pb-28 sm:py-5 sm:pb-28 lg:max-w-6xl lg:pb-8"
     >
       <div className="mb-3">
         <div className="flex items-center gap-3">

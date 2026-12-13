@@ -53,27 +53,27 @@ export default async function Navbar() {
   let unreadCount = 0;
 
   if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, is_active")
-      .eq("id", user.id)
-      .maybeSingle();
+    const [{ data: profile }, { count }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("role, is_active")
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("is_read", false),
+    ]);
 
     role = profile?.role ?? "customer";
     isActive = profile?.is_active ?? false;
-
-    const { count } = await supabase
-      .from("notifications")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("is_read", false);
-
     unreadCount = count ?? 0;
   }
 
   return (
     <header className="glass-nav safe-top sticky top-0 z-50">
-      <div className="w-full max-w-screen-md mx-auto flex items-center justify-between px-3 h-16 min-[420px]:px-4">
+      <div className="container-page flex h-16 items-center justify-between">
         <Link
           href="/"
           className="group flex shrink-0 items-center gap-2 sm:gap-2.5"

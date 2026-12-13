@@ -14,10 +14,17 @@ function redirectWithCookies(
   request: NextRequest,
   response: NextResponse,
   pathname: string,
+  preserveReturnPath = false,
 ): NextResponse {
   const url = request.nextUrl.clone();
+  const returnPath = `${request.nextUrl.pathname}${request.nextUrl.search}`;
   url.pathname = pathname;
   url.search = "";
+  if (preserveReturnPath) {
+    // Send guests back to the page they wanted after login (e.g.
+    // /checkout) instead of dropping them on the home screen.
+    url.searchParams.set("next", returnPath);
+  }
 
   const redirect = NextResponse.redirect(url);
   response.cookies.getAll().forEach((cookie) => {
@@ -41,7 +48,7 @@ export async function middleware(request: NextRequest) {
 
   if (!user) {
     if (needsRole || needsAuthenticatedUser) {
-      return redirectWithCookies(request, response, "/login");
+      return redirectWithCookies(request, response, "/login", true);
     }
 
     return response;
