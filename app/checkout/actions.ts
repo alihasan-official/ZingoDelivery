@@ -242,18 +242,23 @@ export async function placeOrder(
     };
   }
 
+  let noteSaved = true;
   if (deliveryNote.length > 0) {
     // The note is attached after the stock/COD transaction so a missing
     // migration never blocks a paid-for order from being placed.
-    await supabase.rpc("attach_order_delivery_note", {
-      p_order_id: orderId,
-      p_note: deliveryNote,
-    });
+    const { error: noteError } = await supabase.rpc(
+      "attach_order_delivery_note",
+      {
+        p_order_id: orderId,
+        p_note: deliveryNote,
+      },
+    );
+    noteSaved = !noteError;
   }
 
   revalidatePath("/");
   revalidatePath("/orders");
   revalidatePath("/admin");
 
-  redirect(`/orders/${orderId}?placed=1`);
+  redirect(`/orders/${orderId}?placed=1${noteSaved ? "" : "&note=failed"}`);
 }

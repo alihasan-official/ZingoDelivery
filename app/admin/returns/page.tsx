@@ -325,7 +325,7 @@ export default async function AdminReturnsPage({
                       <a
                         href={row.proof_image_url}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="group inline-flex items-center gap-2"
                       >
                         <img
@@ -341,15 +341,10 @@ export default async function AdminReturnsPage({
                         </span>
                       </a>
                     ) : (
-                      <a
-                        href={row.proof_image_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2"
-                      >
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-muted">
                         <ImageIcon size={13} aria-hidden="true" />
-                        Open proof attachment
-                      </a>
+                        Proof attachment on file (link unavailable)
+                      </span>
                     )}
                   </div>
                 )}

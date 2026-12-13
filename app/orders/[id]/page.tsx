@@ -131,10 +131,10 @@ export default async function OrderDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ placed?: string; cancelled?: string }>;
+  searchParams: Promise<{ placed?: string; cancelled?: string; note?: string }>;
 }) {
   const { id } = await params;
-  const { placed, cancelled } = await searchParams;
+  const { placed, cancelled, note } = await searchParams;
 
   if (!isUuid(id)) {
     notFound();
@@ -314,6 +314,20 @@ export default async function OrderDetailPage({
               <p className="mt-0.5 text-xs">
                 Keep {formatBdt(Number(order.total_payable))} ready in cash. The
                 rider will collect it on delivery.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {note === "failed" && (
+          <div className="alert alert-warning mt-3 items-start">
+            <XCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-bold">Delivery note not saved</p>
+              <p className="mt-0.5 text-xs">
+                Your order was placed, but the delivery note could not be
+                attached. Please call Zingo support or the rider with your
+                instructions.
               </p>
             </div>
           </div>

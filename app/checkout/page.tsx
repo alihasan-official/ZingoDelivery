@@ -26,6 +26,8 @@ export default async function CheckoutPage() {
   ]);
 
   const savedAddresses: UserAddressRow[] = addressesResult.data ?? [];
+  const loadError =
+    zonesResult.error?.message ?? addressesResult.error?.message ?? null;
   const preferred =
     savedAddresses.find((address) => address.is_default) ??
     savedAddresses[0] ??
@@ -33,6 +35,12 @@ export default async function CheckoutPage() {
 
   return (
     <main className="min-h-[calc(100dvh-4rem)] bg-canvas">
+      {loadError && (
+        <p className="mx-auto mt-4 w-full max-w-3xl rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900" role="alert">
+          Some checkout options could not be loaded. If zones or saved
+          addresses look wrong, refresh the page before ordering.
+        </p>
+      )}
       <CheckoutForm
         zones={zonesResult.data ?? []}
         savedAddresses={savedAddresses}
