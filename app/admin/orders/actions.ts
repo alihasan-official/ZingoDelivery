@@ -66,7 +66,12 @@ async function notifyOrderReady(
 async function transitionOrder(
   orderId: string,
   from: OrderStatus[],
-  to: OrderStatus,
+  to:
+    | "confirmed"
+    | "preparing"
+    | "ready_for_pickup"
+    | "out_for_delivery"
+    | "delivered",
 ): Promise<FormState> {
   const { supabase } = await requireAdmin();
 

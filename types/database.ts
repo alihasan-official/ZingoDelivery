@@ -835,6 +835,7 @@ export type RiderLocationRow = {
   updated_at: string;
   session_id: string | null;
   sequence_number: number;
+  captured_at: string | null;
 };
 
 export type RiderLocationInsert = {
@@ -1351,7 +1352,13 @@ export type Database = {
       set_order_status: {
         Args: {
           p_order_id: string;
-          p_to_status: OrderStatus;
+          // Migration 030 accepts only these five forward statuses.
+          p_to_status:
+            | "confirmed"
+            | "preparing"
+            | "ready_for_pickup"
+            | "out_for_delivery"
+            | "delivered";
         };
         Returns: Json;
       };

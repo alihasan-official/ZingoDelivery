@@ -928,34 +928,49 @@ export async function confirmDelivery(
   };
 }
 
-export async function setAvailability(formData: FormData): Promise<void> {
+export async function setAvailability(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const { supabase, user } = await requireRider();
   const available = readString(formData, "available") === "true";
 
-  await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .update({ is_available: available })
-    .eq("id", user.id);
+    .eq("id", user.id)
+    .select("id");
+
+  if (error || !data || data.length === 0) {
+    return {
+      error: "Could not update your duty status. Try again.",
+      success: null,
+    };
+  }
 
   revalidatePath("/rider");
+  return {
+    error: null,
+    success: available ? "You are on duty." : "You are off duty.",
+  };
 }
 
 async function notifyAdmins(
   supabase: Awaited<ReturnType<typeof requireRider>>["supabase"],
   title: string,
   body: string,
-) {
-  const { data: admins } = await supabase
+): Promise<boolean> {
+  const { data: admins, error: adminError } = await supabase
     .from("profiles")
     .select("id")
     .eq("role", "admin")
     .eq("is_active", true);
 
-  if (!admins || admins.length === 0) {
-    return;
+  if (adminError || !admins || admins.length === 0) {
+    return false;
   }
 
-  await supabase.from("notifications").insert(
+  const { error } = await supabase.from("notifications").insert(
     admins.map((admin) => ({
       user_id: admin.id,
       type: "system" as const,
@@ -963,6 +978,8 @@ async function notifyAdmins(
       body,
     })),
   );
+
+  return !error;
 }
 
 export async function requestCodDeposit(
@@ -995,7 +1012,7 @@ export async function requestCodDeposit(
     };
   }
 
-  await notifyAdmins(
+  const notified = await notifyAdmins(
     supabase,
     "COD deposit request",
     `A rider deposited ${amount} BDT and is waiting for verification.`,
@@ -1006,7 +1023,9 @@ export async function requestCodDeposit(
 
   return {
     error: null,
-    success: "Sent. Admin will verify and reconcile your COD desk entry.",
+    success: notified
+      ? "Sent. Admin will verify and reconcile your COD desk entry."
+      : "Sent, but the admin alert may be delayed. Your request is saved.",
   };
 }
 
@@ -1066,7 +1085,7 @@ export async function reportDeliveryIssue(
     };
   }
 
-  await notifyAdmins(
+  const notified = await notifyAdmins(
     supabase,
     "Delivery issue reported",
     `Order ${order.order_number}: ${categoryRaw.replace(/_/g, " ")}.`,
@@ -1078,7 +1097,9 @@ export async function reportDeliveryIssue(
 
   return {
     error: null,
-    success: "Report sent to the admin team. Keep the customer updated by phone.",
+    success: notified
+      ? "Report sent to the admin team. Keep the customer updated by phone."
+      : "Report saved, but the admin alert may be delayed.",
   };
 }
 

@@ -1,18 +1,22 @@
 "use client";
 
 import { Power } from "lucide-react";
+import { useActionState } from "react";
 
 import { setAvailability } from "@/app/rider/actions";
+import { emptyFormState } from "@/lib/forms/types";
 
 export default function AvailabilityToggle({
   available,
 }: {
   available: boolean;
 }) {
+  const [state, action] = useActionState(setAvailability, emptyFormState);
+
   return (
     <form
-      action={setAvailability}
-      className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 shadow-sm ${
+      action={action}
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 shadow-sm ${
         available
           ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"
           : "border-line bg-surface"
@@ -50,6 +54,18 @@ export default function AvailabilityToggle({
           }`}
         />
       </button>
+      {(state.error || state.success) && (
+        <p
+          role={state.error ? "alert" : "status"}
+          className={`w-full text-xs font-semibold ${
+            state.error
+              ? "text-red-700 dark:text-red-300"
+              : "text-emerald-700 dark:text-emerald-300"
+          }`}
+        >
+          {state.error ?? state.success}
+        </p>
+      )}
     </form>
   );
 }
