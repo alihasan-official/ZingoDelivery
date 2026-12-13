@@ -88,7 +88,13 @@ export default function ProductCard({
             {formatBdt(Number(product.selling_price))}
           </p>
           {!outOfStock && !lowStock && (
-            <span className="hidden items-center gap-1 text-[10px] font-semibold text-brand-700 dark:text-brand-300 min-[380px]:inline-flex">
+            <span className="sr-only">In stock</span>
+          )}
+          {!outOfStock && !lowStock && (
+            <span
+              aria-hidden="true"
+              className="hidden items-center gap-1 text-[10px] font-semibold text-brand-700 dark:text-brand-300 min-[380px]:inline-flex"
+            >
               <span
                 className="h-1.5 w-1.5 rounded-full bg-brand-500"
                 aria-hidden="true"

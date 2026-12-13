@@ -21,7 +21,7 @@ export default function CartBadge() {
       >
         <ShoppingBag size={16} aria-hidden="true" />
         {count > 0 && (
-          <span className="hidden text-xs font-black tabular-nums text-content min-[420px]:inline">
+          <span className="hidden text-xs font-black tabular-nums text-content sm:inline">
             {formatBdt(total)}
           </span>
         )}

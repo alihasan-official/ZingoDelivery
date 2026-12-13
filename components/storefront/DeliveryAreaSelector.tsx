@@ -89,7 +89,7 @@ export default function DeliveryAreaSelector({
             Deliver to
           </span>
           <span className="flex items-center gap-1 text-sm font-black leading-tight text-content">
-            <span className="max-w-[10rem] truncate sm:max-w-xs">
+            <span className="max-w-[6.5rem] truncate min-[400px]:max-w-[10rem] sm:max-w-[14rem]">
               {selected ? selected.name : "Select delivery area"}
             </span>
             <ChevronDown
@@ -113,7 +113,7 @@ export default function DeliveryAreaSelector({
             role="dialog"
             aria-modal="true"
             aria-label="Select delivery area"
-            className="animate-sheet-up absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-3xl bg-surface p-4 shadow-lift sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
+            className="animate-sheet-up absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-3xl bg-surface p-4 shadow-lift sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[82dvh] sm:w-full sm:max-w-md sm:rounded-3xl"
           >
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>

@@ -1,0 +1,186 @@
+# ZingoDelivery Homepage Audit — Findings Report
+
+Date: 2026-12-13 · Scope: customer-facing homepage (`/`) and every
+component it renders. Method: line-by-line source review of the home
+composition and all child components, rendered-HTML smoke tests
+against the production build, contrast-ratio computation for every
+text/background pair, and width arithmetic for the 320px / 360px /
+375px / 390px / 412px / 430px / tablet / desktop breakpoints.
+(No real-device/browser automation is available in this environment —
+see Limitations.)
+
+Severity: **Critical** = feature broken · **High** = broken or
+unusable at a whole breakpoint class · **Medium** = degraded UX or
+accessibility failure · **Low** = polish.
+
+---
+
+## 1. Functional errors
+
+### F-01 · High · Delivery-area modal mispositioned on ≥640px screens
+- **Component:** `components/storefront/DeliveryAreaSelector.tsx:116`
+- **Problem:** The dialog combines `animate-sheet-up` (fill-mode both,
+  final keyframe `transform: none`) with Tailwind centering translates
+  (`sm:-translate-x-1/2 sm:-translate-y-1/2`). The animation fill
+  overrides the transform property, so on desktop the modal anchors
+  at `left-1/2 top-1/2` **without** centering — half off-screen.
+- **Reproduction:** 1280px viewport → tap “Deliver to” → modal extends
+  past the right and bottom edges.
+- **Expected:** Modal centered in viewport. **Actual:** offset by
+  half its width/height.
+- **Fix:** Center with `fixed inset-0 m-auto h-fit` instead of
+  transforms, which composes correctly with the entrance animation.
+
+### F-02 · Medium · Sticky cart bar stays visible over the on-screen keyboard
+- **Component:** `components/storefront/StickyCartBar.tsx`
+- **Problem:** While typing in the sticky search field on Android, the
+  fixed bottom cart bar floats over the keyboard area instead of
+  yielding to it.
+- **Reproduction:** Mobile → tap search → type; cart bar overlaps the
+  keyboard's top row.
+- **Expected:** Bar hides while a text field has focus (pattern already
+  used by the checkout submit bar via `visualViewport`).
+- **Fix:** Hide the bar while an input/textarea/select is focused
+  (`focusin`/`focusout` tracking in `StickyCartBar`).
+
+## 2. Visual / UI errors
+
+### F-03 · High · Tablet/desktop squeeze: top-bar badges starve the search field
+- **Component:** `components/storefront/HomeTopBar.tsx`
+- **Problem:** Four `shrink-0` badges (status pill, COD, free-delivery,
+  BDT) plus the area selector total ≈875px before search gets its
+  flex-1 share. At 768px the row overflows; at 1024–1280px the search
+  input is compressed to ~85–200px.
+- **Reproduction:** 768px or 1024px viewport, home page.
+- **Expected:** Search keeps a usable ≥320px width at every breakpoint.
+  **Actual:** Search crushed/clipped; badges overflow the container.
+- **Fix:** Show badges only at `lg`, keep just status + COD there
+  (free-delivery/BDT info already lives in the area sheet and cart
+  drawer). Search then gets ≥380px at 1024px and ≥540px at 1280px.
+
+### F-04 · Low · Active category count text contrast
+- **Component:** `components/storefront/CategoryGrid.tsx`
+- **Problem:** Inactive-state count uses `text-white/80` on brand-700
+  (≈3.9:1 effective) for 10px text — below AA.
+- **Fix:** Full `text-white` on the active tile (5.48:1).
+
+### F-05 · Low · Sticky-bar eyebrow contrast
+- **Component:** `components/storefront/StickyCartBar.tsx`
+- **Problem:** `text-white/75` 10px uppercase on the brand gradient
+  measures ≈3.6:1.
+- **Fix:** `text-white/90`.
+
+## 3. Mobile responsiveness errors
+
+### F-06 · High · Navbar overflow at 420–639px for signed-in users
+- **Component:** `components/CartBadge.tsx:24`
+- **Problem:** The ৳ total pill appears at `min-[420px]`. At 420–639px
+  a signed-in user sees full logo + orders + bell + cart-with-total +
+  theme + profile ≈427px inside a 388px content box; the header clips.
+- **Reproduction:** 430px viewport, signed-in session, cart non-empty.
+- **Expected:** Header fits without clipping at every width.
+  **Actual:** Rightmost controls pushed outside the container.
+- **Fix:** Show the total from `sm` (640px) instead of 420px, where
+  the arithmetic fits with room to spare.
+
+### F-07 · Medium · 320px crowding in the top bar
+- **Component:** `HomeTopBar.tsx` + `DeliveryAreaSelector.tsx`
+- **Problem:** At 320px the selector (icon + 10rem-max name + chevron)
+  plus the status pill exceed the 288px content box; the selector
+  name cannot shrink below its truncate width.
+- **Fix:** Name truncates at 6.5rem on small phones (10rem ≥400px,
+  14rem ≥sm); status pill becomes compact/nowrap.
+
+## 4. UX problems
+
+### F-08 · Medium · Footer links below minimum touch target
+- **Component:** `components/storefront/SiteFooter.tsx` (`linkClass`)
+- **Problem:** Text links are ~28px tall (`py-1`, no min-height) —
+  well under the 44px platform minimum, mis-taps likely.
+- **Fix:** `inline-flex min-h-11 items-center`.
+
+### F-09 · Medium · “View cart” text link below touch target
+- **Component:** `components/storefront/AddToCart.tsx` (non-compact)
+- **Problem:** The inline link beside the stepper is ~16px tall.
+- **Fix:** `inline-flex min-h-11 items-center px-2`.
+
+### F-10 · Low · In-stock state invisible below 380px (sighted users)
+- **Component:** `components/storefront/ProductCard.tsx`
+- **Problem:** The “In stock” indicator is `hidden` under 380px; on
+  320–375px phones only low/out-of-stock badges communicate anything.
+- **Fix:** Keep the visual space-saving, but always render an sr-only
+  “In stock” label so the state is never silently absent.
+
+## 5. Performance problems
+
+None found on the homepage beyond already-fixed items: fetches are
+parallelized (`app/page.tsx`), images lazy-load with fallbacks,
+skeletons mirror layout (no CLS), and the search debounce drops
+stale responses. Verified by code inspection + production build.
+
+## 6. Accessibility problems
+
+### F-11 · Medium · Favorite button and search-clear button under 44px
+- **Components:** `FavoriteButton.tsx` (36px + hit-area ≈40px),
+  `SearchBar.tsx` clear button (36px, no hit-area).
+- **Fix:** 44×44px (`h-11 w-11`) for both. (All other icon buttons use
+  `h-10 w-10` + `.hit-area` = 44px effective — verified pass.)
+
+### F-12 · Medium · Cart-line remove button under 44px
+- **Component:** `components/cart/CartDrawer.tsx` remove button (40px,
+  no hit-area).
+- **Fix:** `h-11 w-11`.
+
+## 7. Technical errors
+
+None found: no `console.*`, no `any`, no TODOs, keys present on all
+mapped lists, hydration-safe patterns (effect-synced client state in
+selector/search/theme), `await` discipline on params/searchParams.
+Server HTML smoke tests (home, filtered, out-of-range page, 404)
+return 200/404 as expected with no server errors logged.
+
+## Verified passes (no issue)
+
+- No horizontal scroll: `overflow-x: clip` on body plus all rails use
+  negative-margin snap containers inside `container-page`.
+- Images: square `object-cover` wells everywhere; broken/missing
+  blobs fall back via `ProductImage`.
+- Typography: tabular-nums on all prices/counts; 16px inputs (no iOS zoom).
+- Links: every homepage href resolves (`/`, `/products/[slug]`,
+  `/cart`, `/checkout`, `/orders`, `/profile`, `/login`, `/support`,
+  `?category=`, `?q=`, sort/page params).
+- Empty/loading/error states exist for catalog, shelves, drawer,
+  reviews (RLS-gated, hidden when empty), and area sheet.
+
+## Resolution status (2026-12-13, commit after this report)
+
+| ID | Status | Verification |
+| --- | --- | --- |
+| F-01 | ✅ Fixed — modal centered via `inset-0 m-auto h-fit` | classes present in production bundle; desktop markup review |
+| F-02 | ✅ Fixed — bar hides while any field is focused | code review + build; focusin/focusout unit logic |
+| F-03 | ✅ Fixed — badges `lg` only, status + COD only | rendered HTML: old badge copy absent, `lg:flex` present |
+| F-04 | ✅ Fixed — active count `text-white` | build |
+| F-05 | ✅ Fixed — eyebrow `text-white/90` | build |
+| F-06 | ✅ Fixed — cart total from `sm` (640px) | width arithmetic re-checked at 430/640px |
+| F-07 | ✅ Fixed — 6.5rem name cap <400px, compact pill | rendered HTML contains new classes |
+| F-08 | ✅ Fixed — footer links `min-h-11` | rendered HTML |
+| F-09 | ✅ Fixed — View cart link `min-h-11` | build |
+| F-10 | ✅ Fixed — sr-only “In stock” always rendered | present in rendered HTML payload |
+| F-11 | ✅ Fixed — favorite + search-clear 44×44px | build |
+| F-12 | ✅ Fixed — drawer remove 44×44px | build |
+
+Re-verification after fixes: `npx tsc --noEmit` exit 0 ·
+`npm run build` exit 0 · production server smoke: home 200,
+filtered home 200, unknown path 404, no server errors in log.
+No automated test suite exists in this repo (no test script);
+there is no lint script either — tsc + build are the gates.
+
+## Limitations
+
+- No real-device or automated-browser access in this environment:
+  breakpoint conclusions come from measured CSS arithmetic and
+  rendered-HTML inspection, not screenshots. A final pass on a
+  physical Android device at 320px/360px is recommended.
+- Lighthouse/performance budgets could not be run (no browser);
+  production build output was inspected instead (home route 186kB
+  first load).

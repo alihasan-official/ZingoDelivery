@@ -2,6 +2,7 @@
 
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { useCart } from "@/context/CartContext";
 import { formatBdt } from "@/lib/utils/format";
@@ -9,6 +10,32 @@ import { formatBdt } from "@/lib/utils/format";
 export default function StickyCartBar() {
   const { itemCount, subtotal, isReady, isCartOpen, openCart } = useCart();
   const pathname = usePathname();
+  const [fieldFocused, setFieldFocused] = useState(false);
+
+  // Yield to the on-screen keyboard: while any text field has focus
+  // (e.g. home search) the floating bar would cover the keyboard.
+  useEffect(() => {
+    const isField = (target: EventTarget | null) =>
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement;
+    const onFocusIn = (event: FocusEvent) => {
+      if (isField(event.target)) {
+        setFieldFocused(true);
+      }
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (isField(event.target) && !isField(event.relatedTarget)) {
+        setFieldFocused(false);
+      }
+    };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
 
   // The drawer (/cart page and /checkout) already shows the summary;
   // a floating bar there only overlaps content.
@@ -16,6 +43,7 @@ export default function StickyCartBar() {
     !isReady ||
     itemCount === 0 ||
     isCartOpen ||
+    fieldFocused ||
     pathname === "/cart" ||
     pathname === "/checkout"
   ) {
@@ -38,7 +66,7 @@ export default function StickyCartBar() {
         </span>
 
         <span className="min-w-0 flex-1 text-left">
-          <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-white/75">
+          <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-white/90">
             {itemCount} item{itemCount === 1 ? "" : "s"} in cart
           </span>
           <span className="block text-lg font-black tabular-nums leading-tight">

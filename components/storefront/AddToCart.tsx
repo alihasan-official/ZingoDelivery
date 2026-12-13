@@ -50,7 +50,7 @@ export default function AddToCart({
         {!compact && (
           <Link
             href="/cart"
-            className="text-xs font-bold text-brand-700 transition hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
+            className="inline-flex min-h-11 items-center px-2 text-xs font-bold text-brand-700 transition hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
           >
             View cart
           </Link>

@@ -246,7 +246,7 @@ export default function SearchBar({ query }: { query: CatalogQuery }) {
             type="button"
             onClick={clearSearch}
             aria-label="Clear search"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-surface-2 hover:text-content"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-surface-2 hover:text-content"
           >
             <X size={16} aria-hidden="true" />
           </button>

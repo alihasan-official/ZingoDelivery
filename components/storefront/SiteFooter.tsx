@@ -4,7 +4,7 @@ import Link from "next/link";
 import BrandLogo, { BrandPill } from "@/components/brand/BrandLogo";
 
 const linkClass =
-  "inline-block py-1 text-muted transition hover:text-brand-700 dark:hover:text-brand-300";
+  "inline-flex min-h-11 items-center text-muted transition hover:text-brand-700 dark:hover:text-brand-300";
 
 export default function SiteFooter() {
   return (

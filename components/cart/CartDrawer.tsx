@@ -201,7 +201,7 @@ export default function CartDrawer() {
                         type="button"
                         onClick={() => remove(item.id)}
                         aria-label={`Remove ${item.name} from cart`}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                       >
                         <Trash2 size={15} aria-hidden="true" />
                       </button>

@@ -43,7 +43,7 @@ function CategoryTile({
       </span>
       <span
         className={`text-[10px] font-semibold ${
-          active ? "text-white/80" : "text-subtle"
+          active ? "text-white" : "text-subtle"
         }`}
       >
         {formatNumber(count)} item{count === 1 ? "" : "s"}

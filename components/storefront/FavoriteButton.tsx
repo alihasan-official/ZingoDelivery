@@ -74,7 +74,7 @@ export default function FavoriteButton({
           : `Save ${productName} to favorites`
       }
       title={favorite ? "Saved to favorites" : "Save to favorites"}
-      className="hit-area inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-sm ring-1 ring-inset ring-slate-200 backdrop-blur transition hover:bg-white disabled:opacity-60"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/90 shadow-sm ring-1 ring-inset ring-slate-200 backdrop-blur transition hover:bg-white disabled:opacity-60"
     >
       <Heart
         size={17}
