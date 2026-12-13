@@ -8,7 +8,7 @@ import PageHeader from "@/components/admin/PageHeader";
 import StatusPill from "@/components/admin/StatusPill";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { adminButtonSecondary, adminCard } from "@/lib/ui/admin";
-import { formatBdt, formatDhakaDateTime } from "@/lib/utils/format";
+import { formatBdt, formatDhakaDateTime, formatNumber } from "@/lib/utils/format";
 
 export const metadata: Metadata = { title: "COD desk · Zingo Admin" };
 
