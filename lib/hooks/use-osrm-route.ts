@@ -240,6 +240,8 @@ export function useOsrmRoute(
     result: OsrmRoute;
   } | null>(null);
   const inFlightRef = useRef(false);
+  const pendingKeyRef = useRef<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const pointsRef = useRef(points);
   pointsRef.current = points;
 
@@ -272,6 +274,10 @@ export function useOsrmRoute(
     }
 
     if (inFlightRef.current) {
+      // A newer position arrived mid-request. Remember it so the trailing
+      // route loads when the current request finishes instead of staying
+      // stale until the next movement threshold is crossed.
+      pendingKeyRef.current = key;
       return;
     }
 
@@ -300,6 +306,13 @@ export function useOsrmRoute(
       .finally(() => {
         inFlightRef.current = false;
         window.clearTimeout(timer);
+        if (
+          pendingKeyRef.current !== null &&
+          pendingKeyRef.current !== key
+        ) {
+          pendingKeyRef.current = null;
+          setRetryNonce((n) => n + 1);
+        }
       });
 
     return () => {
@@ -308,7 +321,7 @@ export function useOsrmRoute(
   // serviceKey stands in for the options array so a new array identity with
   // the same values does not refetch.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, serviceKey]);
+  }, [key, serviceKey, retryNonce]);
 
   return route;
 }

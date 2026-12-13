@@ -476,12 +476,13 @@ export async function runAutoDispatch(
   // new trips immediately instead of on the next minute's pass).
   await drainAutoDispatchOutbox(client, summary);
 
-  // 4) OSRM-optimize trips created in this window (still open or just
-  // claimed). Best-effort: any failure keeps the DB sequence.
+  // 4) OSRM-optimize trips created in this window that are still open
+  // (never claimed/in-progress: the rider must not have their stop order
+  // changed mid-run). Best-effort: any failure keeps the DB sequence.
   const { data: tripRows } = await client
     .from("delivery_trips")
     .select("id")
-    .in("status", ["open", "claimed"])
+    .eq("status", "open")
     .gte("created_at", windowStart)
     .order("created_at", { ascending: true })
     .limit(20);

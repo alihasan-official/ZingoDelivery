@@ -167,9 +167,10 @@ function headlineFor(
           : "";
       return {
         title: "On the way",
-        detail: riderHasFix && !riderStale
-          ? `Arriving in ~${tracking.eta_minutes ?? "?"} min(s)${stopsBefore}`
-          : `Rider is on the way to you!${stopsBefore}`,
+        detail:
+          riderHasFix && !riderStale && tracking.eta_minutes !== null
+            ? `Arriving in ~${tracking.eta_minutes} min(s)${stopsBefore}`
+            : `Rider is on the way to you!${stopsBefore}`,
       };
     }
     case "delivered":
@@ -201,6 +202,7 @@ export default function OrderTrackingHero({
   const isMountedRef = useRef(false);
   const loadInFlightRef = useRef(false);
   const latestLocationAtRef = useRef(0);
+  const statusRef = useRef<string | null>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -293,6 +295,7 @@ export default function OrderTrackingHero({
 
         return parsed;
       });
+      statusRef.current = parsed.status;
       setError(null);
       setLoading(false);
     } finally {
@@ -306,6 +309,14 @@ export default function OrderTrackingHero({
     void loadTracking();
 
     const interval = window.setInterval(() => {
+      // Pause while the tab is hidden and stop once the order is terminal.
+      if (document.visibilityState !== "visible") return;
+      if (
+        statusRef.current === "delivered" ||
+        statusRef.current === "cancelled"
+      ) {
+        return;
+      }
       void loadTracking();
     }, FALLBACK_POLL_MS);
 
@@ -521,8 +532,16 @@ export default function OrderTrackingHero({
         )}
 
         <div className="pointer-events-none absolute left-3 top-3 z-[500] inline-flex items-center gap-1.5 rounded-full bg-ink/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-white shadow-sm backdrop-blur">
-          <span className="zingo-live-pulse text-brand-400" aria-hidden="true" />
-          Live tracking
+          {active && riderHasFix && !riderStale && (
+            <span className="zingo-live-pulse text-brand-400" aria-hidden="true" />
+          )}
+          {active
+            ? riderHasFix && !riderStale
+              ? "Live tracking"
+              : "Tracking rider…"
+            : tracking
+              ? `Order ${tracking.status.replace(/_/g, " ")}`
+              : "Connecting…"}
         </div>
       </div>
 
