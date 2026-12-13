@@ -138,7 +138,8 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 │ │ 🔍 Search rice, oil, eggs…    [Go]  │ │  Predictive search (dropdown overlays)
 │ └─────────────────────────────────────┘ │
 ├─────────────────────────────────────────┤
-│ [Groceries][Snacks][Pharmacy] →         │  CategoryGrid tiles, snap-scroll
+│ [Groceries][Snacks][Pharmacy]           │  CategoryGrid: 3-col square-card
+│ [Household][Beauty][Baby]               │  grid, image + label per tile
 ├─────────────────────────────────────────┤
 │ Products · 132 items       [sort pills] │  (only the catalog — no rails,
 │                                         │   no "All products" tile/heading;
@@ -162,7 +163,8 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 - Navbar widens to the 72rem container; labeled nav links appear (lg).
 - `HomeTopBar` becomes one row: area selector · search (max-w-xl) ·
   status pill + COD + free-delivery + BDT badges.
-- Category tiles wrap into a multi-column grid (no scroll).
+- Category tiles are a 3-column grid on mobile (4 at md, 6 at lg) of
+  ~square cards — no horizontal scroll strip.
 - The catalog grid expands 2 → 3 (sm) → 5 (lg) → **6 columns (xl)**.
 - Cart opens as a **right side drawer** (max-w-md, full height);
   on mobile the same drawer is a full-width sheet anchored right
@@ -242,7 +244,7 @@ the price row without layout change.
 
 | Component | States |
 | --- | --- |
-| Category tile | Default (white, soft shadow) · Active (solid brand-700, white text, glow) · Count always shown (exact head-counts) |
+| Category tile | ~Square card (`aspect-[1/1.08]`, 20px radius, 12px gap, 3 cols mobile → 6 desktop). Photo area flexes; the category's newest product photo is centered `object-contain` at ≤78% width (icon fallback in a filled tile when no imaged product exists). Label is a fixed two-line block (`line-clamp-2`, min-height) so rows align; the exact count rides on the link's `aria-label` instead of visible text. Active: brand-50 fill + 2px brand ring + brand-800 label |
 | Area selector button | Unselected (“Select delivery area”) · Selected zone name · truncated with ellipsis at narrow widths |
 | Area sheet | Rendered via `createPortal` to `document.body` (the sticky top bar's `backdrop-blur` would otherwise trap the fixed overlay inside the bar and clip the list — the reported Android “can't scroll / shows zones 4–8” bug). Panel is a flex column capped at 85vh, `dvh` override where supported (`.sheet-max-h`), header pinned, zone list in its own `overflow-y-auto overscroll-contain touch-pan-y` region with safe-area bottom padding. Open zones selectable (radio check, min-order + free-over meta); paused zones listed, disabled at 55% opacity with “Paused” badge; Esc/overlay close, body scroll-lock, focus moves to close on open and back to the trigger on close. Desktop: centered `inset-0 m-auto h-fit` (no transforms, so the entrance animation can't break centering). Overlay z-100, above navbar/topbar/drawer |
 
@@ -280,7 +282,7 @@ optimistic actions always revert visibly on failure.
 
 | Concept | Implementation |
 | --- | --- |
-| 29 verticals | Dynamic `categories` table (icon mapped from name/slug in `lib/storefront/categoryIcons.ts`); tiles render however many exist |
+| 29 verticals | Dynamic `categories` table; tile photo = newest imaged product in that category (one pooled query in `page.tsx`, newest-first), icon (`lib/storefront/categoryIcons.ts`) when none exists |
 | Deals / Trending / Quick picks / Buy again / Favorites / Under ৳200 shelves | **Removed from the homepage** (shoppers: “just only the products in category”). `BuyAgainRail`, `ProductRail`, `ReviewsStrip` deleted with their queries; the catalog itself still honors `?q=` / `?category=` / sort / pagination, so “under ৳200” shoppers can sort price low→high instead of a fake-deals shelf |
 | Express / ETA badge | No storefront ETA promise exists; per-order ETAs live in tracking. Status pill shows open/paused only |
 | Free Delivery chip | Per-zone `free_delivery_min`: selector sheet meta + drawer progress bar |

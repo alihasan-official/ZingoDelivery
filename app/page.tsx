@@ -19,23 +19,51 @@ export const metadata: Metadata = {
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
-async function fetchCategoryCounts(
+async function fetchCategoryMeta(
   supabase: SupabaseClient,
   categories: CategoryRow[],
-): Promise<Record<string, number>> {
-  const results = await Promise.all(
-    categories.map((category) =>
-      supabase
-        .from("public_products_view")
-        .select("*", { count: "exact", head: true })
-        .eq("category_slug", category.slug),
+): Promise<{ counts: Record<string, number>; images: Record<string, string> }> {
+  const [countResults, imagePool] = await Promise.all([
+    Promise.all(
+      categories.map((category) =>
+        supabase
+          .from("public_products_view")
+          .select("*", { count: "exact", head: true })
+          .eq("category_slug", category.slug),
+      ),
     ),
-  );
+    // One pooled read for tile photos: newest imaged product per
+    // category becomes its tile image (categories have no image
+    // column in the schema). Capped at 1000 rows; any category not
+    // reached — or with no imaged product — falls back to its icon.
+    supabase
+      .from("public_products_view")
+      .select("category_slug, image_url")
+      .eq("status", "published")
+      .not("image_url", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1000),
+  ]);
   const counts: Record<string, number> = {};
   categories.forEach((category, index) => {
-    counts[category.slug] = results[index]?.count ?? 0;
+    counts[category.slug] = countResults[index]?.count ?? 0;
   });
-  return counts;
+  const knownSlugs = new Set(categories.map((category) => category.slug));
+  const images: Record<string, string> = {};
+  for (const row of imagePool.data ?? []) {
+    const slug = row.category_slug;
+    const url = row.image_url;
+    if (
+      typeof slug === "string" &&
+      typeof url === "string" &&
+      url.length > 0 &&
+      knownSlugs.has(slug) &&
+      !(slug in images)
+    ) {
+      images[slug] = url;
+    }
+  }
+  return { counts, images };
 }
 
 /**
@@ -89,7 +117,7 @@ export default async function StorefrontHome({
   const shellFailed =
     Boolean(categoriesResult.error) || Boolean(zonesResult.error);
 
-  const categoryCounts = await fetchCategoryCounts(supabase, categories);
+  const categoryMeta = await fetchCategoryMeta(supabase, categories);
 
   return (
     <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-36 sm:pb-32">
@@ -110,7 +138,8 @@ export default async function StorefrontHome({
 
       <CategoryGrid
         categories={categories}
-        counts={categoryCounts}
+        counts={categoryMeta.counts}
+        images={categoryMeta.images}
         query={query}
       />
 
