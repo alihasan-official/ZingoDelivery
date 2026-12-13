@@ -1,8 +1,8 @@
 function ProductCardSkeleton() {
   return (
-    <div className="rounded-[22px] border border-line bg-surface p-2.5 shadow-soft">
-      <div className="skeleton aspect-[3/2] rounded-2xl" />
-      <div className="space-y-2 px-1 pb-1 pt-3">
+    <div className="overflow-hidden rounded-[22px] border border-line bg-surface shadow-soft">
+      <div className="skeleton aspect-square" />
+      <div className="space-y-2 p-3 sm:p-3.5">
         <div className="skeleton h-3.5 w-full" />
         <div className="skeleton h-3.5 w-2/3" />
         <div className="skeleton h-2.5 w-16" />

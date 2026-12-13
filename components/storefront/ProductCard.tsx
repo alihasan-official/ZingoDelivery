@@ -28,25 +28,23 @@ export default function ProductCard({
   );
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-[22px] border border-line bg-surface p-2.5 shadow-soft transition duration-300 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-brand-200 [@media(hover:hover)]:hover:shadow-lift dark:[@media(hover:hover)]:hover:border-brand-800">
+    <article className="group relative flex flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-soft transition duration-300 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-brand-200 [@media(hover:hover)]:hover:shadow-lift dark:[@media(hover:hover)]:hover:border-brand-800">
       <div className="relative">
         <Link
           href={`/products/${product.slug}`}
           tabIndex={-1}
           aria-hidden="true"
-          className="block overflow-hidden rounded-2xl bg-[#edf5f0] dark:bg-surface-2"
+          className="relative block aspect-square overflow-hidden bg-surface-2"
         >
-          <span className="block aspect-[3/2] p-3.5">
-            <ProductImage
-              src={product.image_url}
-              alt=""
-              className={`h-full w-full object-contain transition duration-500 [@media(hover:hover)]:group-hover:scale-[1.04] ${
-                outOfStock ? "opacity-60 grayscale" : ""
-              }`}
-              fallback={<FallbackIcon size={48} strokeWidth={1.4} />}
-              fallbackClassName="bg-transparent text-brand-700/40 dark:text-brand-300/40"
-            />
-          </span>
+          <ProductImage
+            src={product.image_url}
+            alt=""
+            className={`h-full w-full object-cover transition duration-500 [@media(hover:hover)]:group-hover:scale-[1.04] ${
+              outOfStock ? "opacity-60 grayscale" : ""
+            }`}
+            fallback={<FallbackIcon size={52} strokeWidth={1.4} />}
+            fallbackClassName="bg-[#edf5f0] text-brand-700/40 dark:bg-surface-2 dark:text-brand-300/40"
+          />
         </Link>
 
         {lowStock && (
@@ -65,13 +63,13 @@ export default function ProductCard({
         </div>
 
         {outOfStock && (
-          <span className="absolute inset-x-2 bottom-2 rounded-xl bg-ink/75 px-2 py-1.5 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
+          <span className="absolute inset-x-0 bottom-0 bg-ink/75 px-2 py-2 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
             Out of stock
           </span>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col px-1 pb-1 pt-3">
+      <div className="flex flex-1 flex-col p-3 sm:p-3.5">
         <Link
           href={`/products/${product.slug}`}
           className="line-clamp-2 min-h-[2.5rem] text-sm font-extrabold leading-snug text-content transition hover:text-brand-700 dark:hover:text-brand-300"
