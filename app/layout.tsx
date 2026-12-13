@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 
 import Navbar from "@/components/Navbar";
+import CartDrawer from "@/components/cart/CartDrawer";
 import { CartProvider } from "@/context/CartContext";
 
 import "./globals.css";
@@ -122,6 +123,7 @@ export default function RootLayout({
         <CartProvider>
           <Navbar />
           <div id="main-content">{children}</div>
+          <CartDrawer />
         </CartProvider>
       </body>
     </html>

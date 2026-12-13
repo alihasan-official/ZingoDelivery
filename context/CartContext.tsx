@@ -27,6 +27,9 @@ export type CartLine = CartProduct & { quantity: number };
 type CartContextValue = {
   items: CartLine[];
   isReady: boolean;
+  isCartOpen: boolean;
+  openCart: () => void;
+  closeCart: () => void;
   itemCount: number;
   subtotal: number;
   addItem: (product: CartProduct, quantity?: number) => void;
@@ -121,6 +124,10 @@ function parseStoredCart(value: unknown): CartLine[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
   const [isReady, setIsReady] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  const openCart = useCallback(() => setIsCartOpen(true), []);
+  const closeCart = useCallback(() => setIsCartOpen(false), []);
 
   useEffect(() => {
     try {
@@ -234,6 +241,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return {
       items,
       isReady,
+      isCartOpen,
+      openCart,
+      closeCart,
       itemCount,
       subtotal,
       addItem,
@@ -248,6 +258,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [
     items,
     isReady,
+    isCartOpen,
+    openCart,
+    closeCart,
     addItem,
     increment,
     decrement,

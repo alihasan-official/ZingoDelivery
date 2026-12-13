@@ -1,23 +1,34 @@
 "use client";
 
 import { ArrowRight, ShoppingBag } from "lucide-react";
-import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { useCart } from "@/context/CartContext";
 import { formatBdt } from "@/lib/utils/format";
 
 export default function StickyCartBar() {
-  const { itemCount, subtotal, isReady } = useCart();
+  const { itemCount, subtotal, isReady, isCartOpen, openCart } = useCart();
+  const pathname = usePathname();
 
-  if (!isReady || itemCount === 0) {
+  // The drawer (/cart page and /checkout) already shows the summary;
+  // a floating bar there only overlaps content.
+  if (
+    !isReady ||
+    itemCount === 0 ||
+    isCartOpen ||
+    pathname === "/cart" ||
+    pathname === "/checkout"
+  ) {
     return null;
   }
 
   return (
     <div className="safe-bottom fixed inset-x-3 bottom-0 z-40 sm:inset-x-auto sm:left-1/2 sm:w-[30rem] sm:-translate-x-1/2">
-      <Link
-        href="/checkout"
-        className="flex touch-manipulation items-center gap-3 rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 p-3.5 text-white shadow-lift ring-1 ring-white/15 transition hover:brightness-105 active:scale-[0.99]"
+      <button
+        type="button"
+        onClick={openCart}
+        aria-label={`Open cart, ${itemCount} items, ${formatBdt(subtotal)}`}
+        className="flex w-full touch-manipulation items-center gap-3 rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 p-3.5 text-white shadow-lift ring-1 ring-white/15 transition hover:brightness-105 active:scale-[0.99]"
       >
         <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
           <ShoppingBag size={19} aria-hidden="true" />
@@ -26,7 +37,7 @@ export default function StickyCartBar() {
           </span>
         </span>
 
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 text-left">
           <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-white/75">
             {itemCount} item{itemCount === 1 ? "" : "s"} in cart
           </span>
@@ -36,10 +47,10 @@ export default function StickyCartBar() {
         </span>
 
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-4 py-2.5 text-sm font-black text-brand-700 shadow-sm">
-          Checkout
+          View cart
           <ArrowRight size={15} aria-hidden="true" />
         </span>
-      </Link>
+      </button>
     </div>
   );
 }
