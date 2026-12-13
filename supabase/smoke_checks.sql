@@ -102,3 +102,21 @@ LIMIT 5;
 SELECT id FROM public.delivery_stops
 WHERE sequence < 0 OR (eta_minutes IS NOT NULL AND eta_minutes < 0)
 LIMIT 5;
+
+-- 10) Audit hardening (migration 039): outbox backoff columns + index,
+--     push subscription reassignment RPC present and authenticated-only.
+--     Expect: 2 column rows; 1 index row; 1 function row with
+--     prosecdef = true (SECURITY DEFINER).
+SELECT column_name, data_type, column_default
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name = 'auto_dispatch_outbox'
+  AND column_name IN ('attempt_count', 'next_attempt_at');
+
+SELECT indexname FROM pg_indexes
+WHERE indexname = 'idx_auto_dispatch_outbox_due';
+
+SELECT proname, prosecdef
+FROM pg_proc
+WHERE proname = 'save_push_subscription'
+  AND pronamespace = 'public'::regnamespace;

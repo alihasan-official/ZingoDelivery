@@ -158,8 +158,9 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
 36. `supabase/migrations/036_single_auto_dispatch_engine.sql` — one auto-dispatch creation engine: trip creation lives only in `run_auto_dispatch_db()` (pg_cron `auto-dispatch-db` every minute; the legacy HTTP pg_cron job is unscheduled). The TypeScript pass (`lib/delivery/autoDispatch.ts`) no longer clusters or creates trips — it drains the push outbox, delegates creation to the DB engine (service_role grant added here), drains again, and OSRM-optimizes new trips. Admin "Run now" uses the same engine via the `024` wrapper when no valid service key exists
 37. `supabase/migrations/037_measured_performance_indexes.sql` — indexes tied to concrete hot predicates only: `orders(rider_id, status)`, `cod_ledger(rider_id) WHERE status='pending_deposit'`, and a widened open/claimed trips index (the audit found tracking-by-order-number, stop lookups, outbox drain, and eligible-rider scans already covered)
 38. `supabase/migrations/038_eta_telemetry.sql` — ETA telemetry: every route (re)computation is logged to `eta_computation_log` by a trigger on `delivery_trips.route_version`, and the `eta_prediction_accuracy` view compares each completed stop's stored cumulative ETA with actual elapsed minutes since trip start (positive `error_min` = prediction was optimistic). Ops-only, no API-role access
+39. `supabase/migrations/039_audit_hardening.sql` — post-audit hardening: `auto_dispatch_outbox.attempt_count`/`next_attempt_at` (+ due index) so no-rider alerts back off instead of starving newer ones, and `save_push_subscription()` (SECURITY DEFINER) which reassigns a browser push endpoint from a previous account on a shared phone. The web code falls back gracefully before `039` is applied
 
-After applying `029`–`038`, run `supabase/smoke_checks.sql` in the SQL Editor (read-only SELECTs) to verify constraints, RPC signatures, the single `auto-dispatch-db` cron job, indexes, and telemetry wiring.
+After applying `029`–`039`, run `supabase/smoke_checks.sql` in the SQL Editor (read-only SELECTs) to verify constraints, RPC signatures, the single `auto-dispatch-db` cron job, indexes, and telemetry wiring.
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -191,7 +192,7 @@ orders in one zone (max 3 orders, delivery pins within 6 km), claimed
 atomically by a rider with no other active orders, and completed stop by
 stop with server-side COD amounts.
 
-Run migrations `029`–`038` **before** deploying the matching web build, in
+Run migrations `029`–`039` **before** deploying the matching web build, in
 order. Without `030`/`031`/`033` the admin transitions, trip settlement, and
 rider stop-exception actions fail with try-again messages (legacy manual
 flows are unchanged); without `034` GPS ordering falls back to
