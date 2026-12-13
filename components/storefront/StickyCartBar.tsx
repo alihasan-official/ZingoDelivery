@@ -28,11 +28,11 @@ export default function StickyCartBar() {
         type="button"
         onClick={openCart}
         aria-label={`Open cart, ${itemCount} items, ${formatBdt(subtotal)}`}
-        className="flex w-full touch-manipulation items-center gap-3 rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800 p-3.5 text-white shadow-lift ring-1 ring-white/15 transition hover:brightness-105 active:scale-[0.99]"
+        className="flex w-full touch-manipulation items-center gap-3 rounded-3xl bg-gradient-to-br from-brand-700 via-brand-800 to-brand-900 p-3.5 text-white shadow-lift ring-1 ring-white/15 transition hover:brightness-105 active:scale-[0.99]"
       >
         <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
           <ShoppingBag size={19} aria-hidden="true" />
-          <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white px-1 text-[10px] font-black leading-none text-brand-700 shadow-sm">
+          <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white px-1 text-[10px] font-black tabular-nums leading-none text-brand-700 shadow-sm">
             {itemCount}
           </span>
         </span>
@@ -41,7 +41,7 @@ export default function StickyCartBar() {
           <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-white/75">
             {itemCount} item{itemCount === 1 ? "" : "s"} in cart
           </span>
-          <span className="block text-lg font-black leading-tight">
+          <span className="block text-lg font-black tabular-nums leading-tight">
             {formatBdt(subtotal)}
           </span>
         </span>

@@ -306,7 +306,7 @@ export default function SearchBar({ query }: { query: CatalogQuery }) {
                     </span>
                   </span>
                   {suggestion.price !== null && (
-                    <span className="shrink-0 text-sm font-black text-content">
+                    <span className="shrink-0 text-sm font-black tabular-nums text-content">
                       {formatBdt(suggestion.price)}
                     </span>
                   )}

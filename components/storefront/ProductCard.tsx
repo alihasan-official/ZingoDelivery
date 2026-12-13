@@ -84,7 +84,7 @@ export default function ProductCard({
         </div>
 
         <div className="mt-2.5 flex items-baseline justify-between gap-2">
-          <p className="text-lg font-black tracking-tight text-content">
+          <p className="text-lg font-black tabular-nums tracking-tight text-content">
             {formatBdt(Number(product.selling_price))}
           </p>
           {!outOfStock && !lowStock && (

@@ -30,7 +30,7 @@ export default function ErrorPage({
         <button
           type="button"
           onClick={reset}
-          className="inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-700"
+          className="inline-flex min-h-11 items-center rounded-xl bg-brand-700 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-800"
         >
           Try again
         </button>

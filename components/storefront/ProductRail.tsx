@@ -90,7 +90,7 @@ function RailItem({
             className="h-full w-full object-cover"
           />
           {badgeLabel && available > 0 && (
-            <span className="badge absolute left-2 top-2 bg-brand-600/95 text-white shadow-sm">
+            <span className="badge absolute left-2 top-2 bg-brand-700/95 text-white shadow-sm">
               {badgeLabel}
             </span>
           )}
@@ -110,7 +110,7 @@ function RailItem({
         <span className="mt-1 inline-flex max-w-full truncate rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-inset ring-line">
           {product.unit_label}
         </span>
-        <p className="mt-1 text-sm font-black tracking-tight text-content">
+        <p className="mt-1 text-sm font-black tabular-nums tracking-tight text-content">
           {formatBdt(Number(product.selling_price))}
         </p>
 

@@ -26,7 +26,7 @@ export default function CartBadge() {
           </span>
         )}
         {count > 0 && (
-          <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-gradient-to-b from-brand-500 to-brand-600 px-1 text-[10px] font-black leading-none text-white shadow-sm ring-2 ring-surface">
+          <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-black tabular-nums leading-none text-white shadow-sm ring-2 ring-surface">
             {count > 99 ? "99+" : count}
           </span>
         )}

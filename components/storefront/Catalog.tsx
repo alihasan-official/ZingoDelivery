@@ -167,7 +167,7 @@ export default async function Catalog({
                   href={buildCatalogHref(query, { sort: key })}
                   aria-label={label}
                   aria-current={active ? "true" : undefined}
-                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
                     active
                       ? "bg-content text-surface shadow-sm"
                       : "text-muted hover:bg-surface-2 hover:text-content"

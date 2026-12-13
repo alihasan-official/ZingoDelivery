@@ -25,7 +25,7 @@ function CategoryTile({
       aria-current={active ? "page" : undefined}
       className={`group flex w-[104px] shrink-0 snap-start flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 text-center transition sm:w-auto sm:min-w-[104px] ${
         active
-          ? "border-brand-600 bg-brand-600 text-white shadow-glow"
+          ? "border-brand-700 bg-brand-700 text-white shadow-glow"
           : "border-line bg-surface text-content shadow-sm hover:border-brand-300 hover:shadow-soft dark:hover:border-brand-800"
       } md:shrink`}
     >
