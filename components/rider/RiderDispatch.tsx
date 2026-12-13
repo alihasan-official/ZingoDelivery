@@ -567,8 +567,15 @@ export default function RiderDispatch({
     new Set(initialOpenTrips.map((trip) => trip.id)),
   );
   const initialized = useRef(false);
+  const refreshInFlightRef = useRef(false);
 
   const refresh = useCallback(async (silent: boolean) => {
+    // Single-flight: a slow request must never be overlapped by the next
+    // tick or a manual refresh, so older results cannot overwrite newer.
+    if (refreshInFlightRef.current) {
+      return;
+    }
+    refreshInFlightRef.current = true;
     if (!silent) {
       setRefreshing(true);
     }
@@ -616,6 +623,7 @@ export default function RiderDispatch({
         message: "Could not refresh deliveries. Check your connection and retry.",
       });
     } finally {
+      refreshInFlightRef.current = false;
       setRefreshing(false);
     }
   }, []);
@@ -636,10 +644,43 @@ export default function RiderDispatch({
   useEffect(() => {
     initialized.current = true;
     const id = window.setInterval(() => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
       void refresh(true);
     }, 10000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refresh(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    // Browsers block audio before a user gesture; prime once on first tap
+    // so later new-order sounds can actually play.
+    const primeAudio = () => {
+      try {
+        const Ctor =
+          window.AudioContext ??
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (!Ctor) {
+          return;
+        }
+        const ctx = new Ctor();
+        void ctx.resume().finally(() => {
+          void ctx.close();
+        });
+      } catch {
+        // Best-effort unlock; vibration + banner still apply.
+      }
+    };
+    document.addEventListener("pointerdown", primeAudio, { once: true });
 
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("pointerdown", primeAudio);
+    };
   }, [refresh]);
 
   useEffect(() => {

@@ -114,6 +114,13 @@ export default async function RiderEarningsPage() {
         </p>
       )}
 
+      {requestsResult.error && (
+        <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900" role="alert">
+          Your recent deposit requests could not be loaded. Refresh to see
+          their status before submitting another deposit.
+        </p>
+      )}
+
       <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
         {periods.map((period) => (
           <div

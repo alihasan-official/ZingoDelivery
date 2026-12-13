@@ -113,6 +113,12 @@ export default async function RiderOrderPage({
   const cod = codResult.data;
   const zone = zoneResult.data;
   const pickupStops = myOrdersResult.data ? extractStops(myOrdersResult.data, order.id) : [];
+  const detailError =
+    itemsResult.error?.message ??
+    codResult.error?.message ??
+    zoneResult.error?.message ??
+    myOrdersResult.error?.message ??
+    null;
   const total = Number(order.total_payable);
   const delivered = order.status === "delivered";
   const cancelled = order.status === "cancelled";
@@ -202,6 +208,13 @@ export default async function RiderOrderPage({
           </p>
         </div>
       </div>
+
+      {detailError && (
+        <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900" role="alert">
+          Some order details could not be loaded. Refresh before collecting
+          cash or starting the trip.
+        </p>
+      )}
 
       <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Drop-off</h2>

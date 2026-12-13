@@ -107,6 +107,16 @@ export default function RiderMiniMapInner({
     };
   }, []);
 
+  // Stable stop signature: parent re-renders create a new stops array each
+  // time, which would otherwise rebuild markers and cancel the rider
+  // animation on every render. Only real stop changes rebuild markers.
+  const stopsSignature = stops
+    .map(
+      (stop) =>
+        `${stop.key}:${stop.point.lat},${stop.point.lng}:${stop.completed ? "1" : "0"}:${stop.isNext ? "1" : "0"}`,
+    )
+    .join("|");
+
   // Rider marker follows the live GPS fix and keeps itself in view.
   useEffect(() => {
     const map = mapRef.current;
@@ -189,7 +199,7 @@ export default function RiderMiniMapInner({
         animationRef.current = null;
       }
     };
-  }, [rider, customer, stops, follow]);
+  }, [rider, customer, stopsSignature, follow]);
 
   // Customer drop-off pin.
   useEffect(() => {
@@ -249,7 +259,7 @@ export default function RiderMiniMapInner({
         offset: [0, -16],
       });
     });
-  }, [stops]);
+  }, [stopsSignature]);
 
   // OSRM road route, with the straight-line fallback when routing fails.
   useEffect(() => {

@@ -10,7 +10,10 @@ import type { RiderPickupStop } from "@/types/database";
 
 function stopSignature(stops: RiderPickupStop[]): string {
   return stops
-    .map((stop) => `${stop.stop_key ?? stop.label}:${stop.completed ? "1" : "0"}`)
+    .map(
+      (stop) =>
+        `${stop.stop_key ?? stop.label}:${stop.completed ? "1" : "0"}:${stop.lat ?? ""},${stop.lng ?? ""}:${stop.area ?? ""}:${stop.phone ?? ""}:${stop.items.map((item) => `${item.name}x${item.quantity}`).join(",")}`,
+    )
     .join("|");
 }
 
