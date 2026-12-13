@@ -4,6 +4,7 @@ export type CatalogQuery = {
   q: string;
   category: string;
   sort: SortKey;
+  page: number;
 };
 
 export function parseSort(value: string | undefined): SortKey {
@@ -14,11 +15,14 @@ export function normalizeCatalogQuery(input: {
   q?: string;
   category?: string;
   sort?: string;
+  page?: string;
 }): CatalogQuery {
+  const page = Number.parseInt(input.page ?? "1", 10);
   return {
     q: (input.q ?? "").trim(),
     category: input.category ?? "",
     sort: parseSort(input.sort),
+    page: Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1,
   };
 }
 
@@ -26,7 +30,17 @@ export function buildCatalogHref(
   base: CatalogQuery,
   patch: Partial<CatalogQuery> = {},
 ): string {
-  const next = { ...base, ...patch };
+  // Changing search/category/sort always returns to the first page
+  // unless the caller explicitly sets a page.
+  const filterChanged =
+    patch.q !== undefined ||
+    patch.category !== undefined ||
+    patch.sort !== undefined;
+  const next = {
+    ...base,
+    ...patch,
+    page: patch.page ?? (filterChanged ? 1 : base.page),
+  };
   const params = new URLSearchParams();
   const q = next.q.trim();
 
@@ -38,6 +52,9 @@ export function buildCatalogHref(
   }
   if (next.sort !== "newest") {
     params.set("sort", next.sort);
+  }
+  if (next.page > 1) {
+    params.set("page", String(next.page));
   }
 
   const query = params.toString();

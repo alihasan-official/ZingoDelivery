@@ -26,6 +26,7 @@ export default async function StorefrontHome({
     q?: string;
     category?: string;
     sort?: string;
+    page?: string;
   }>;
 }) {
   const query = normalizeCatalogQuery(await searchParams);
@@ -193,7 +194,7 @@ export default async function StorefrontHome({
 
       <div className="container-page">
         <Suspense
-          key={`${query.q}|${query.category}|${query.sort}`}
+          key={`${query.q}|${query.category}|${query.sort}|${query.page}`}
           fallback={<CatalogSkeleton showRail={categories.length > 0} />}
         >
           <Catalog categories={categories} query={query} />

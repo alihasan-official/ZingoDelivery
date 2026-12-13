@@ -39,20 +39,7 @@ const SORT_OPTIONS: {
   },
 ];
 
-function sortProducts(
-  products: PublicProductViewRow[],
-  sort: SortKey,
-): PublicProductViewRow[] {
-  return [...products].sort((a, b) => {
-    if (sort === "price_asc") {
-      return Number(a.selling_price) - Number(b.selling_price);
-    }
-    if (sort === "price_desc") {
-      return Number(b.selling_price) - Number(a.selling_price);
-    }
-    return b.created_at.localeCompare(a.created_at);
-  });
-}
+const PAGE_SIZE = 24;
 
 export default async function Catalog({
   categories,
@@ -62,27 +49,40 @@ export default async function Catalog({
   query: CatalogQuery;
 }) {
   const supabase = await createClient();
-  const { data, error } = await supabase
+
+  // Server-side filter/sort/pagination (previously fetched 300 rows and
+  // filtered in memory, silently dropping anything beyond the cap).
+  const needle = query.q.trim();
+  const safeNeedle = needle.replace(/[%_,()]/g, "").trim();
+  let productsQuery = supabase
     .from("public_products_view")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(300);
-
-  const allProducts = data ?? [];
-  const needle = query.q.toLowerCase();
-  const filtered = allProducts.filter((product) => {
-    const categoryMatch = query.category
-      ? product.category_slug === query.category
-      : true;
-    const textMatch = needle
-      ? `${product.name} ${product.category_name ?? ""}`
-          .toLowerCase()
-          .includes(needle)
-      : true;
-
-    return categoryMatch && textMatch;
-  });
-  const products = sortProducts(filtered, query.sort);
+    .select("*", { count: "exact" });
+  if (query.category) {
+    productsQuery = productsQuery.eq("category_slug", query.category);
+  }
+  if (safeNeedle) {
+    productsQuery = productsQuery.or(
+      `name.ilike.%${safeNeedle}%,category_name.ilike.%${safeNeedle}%`,
+    );
+  }
+  if (query.sort === "price_asc") {
+    productsQuery = productsQuery.order("selling_price", { ascending: true });
+  } else if (query.sort === "price_desc") {
+    productsQuery = productsQuery.order("selling_price", { ascending: false });
+  } else {
+    productsQuery = productsQuery.order("created_at", { ascending: false });
+  }
+  const {
+    data,
+    count: filteredTotal,
+    error,
+  } = await productsQuery.range(
+    (query.page - 1) * PAGE_SIZE,
+    query.page * PAGE_SIZE - 1,
+  );
+  const products: PublicProductViewRow[] = data ?? [];
+  const resultTotal = filteredTotal ?? products.length;
+  const totalPages = Math.max(1, Math.ceil(resultTotal / PAGE_SIZE));
 
   const {
     data: { user },
@@ -98,16 +98,26 @@ export default async function Catalog({
     favoriteIds = new Set((favoriteRows ?? []).map((row) => row.product_id));
   }
 
-  const counts = allProducts.reduce<Record<string, number>>(
-    (accumulator, product) => {
-      if (product.category_slug) {
-        accumulator[product.category_slug] =
-          (accumulator[product.category_slug] ?? 0) + 1;
-      }
-      return accumulator;
-    },
-    {},
-  );
+  // Exact per-category counts via head queries (rail pills stay correct
+  // beyond one fetched page).
+  const countResults = await Promise.all([
+    supabase
+      .from("public_products_view")
+      .select("*", { count: "exact", head: true }),
+    ...categories.map((category) =>
+      supabase
+        .from("public_products_view")
+        .select("*", { count: "exact", head: true })
+        .eq("category_slug", category.slug),
+    ),
+  ]);
+  const countsError = countResults.find((result) => result.error)?.error ?? null;
+  const catalogError = error ?? countsError;
+  const counts: Record<string, number> = {};
+  categories.forEach((category, index) => {
+    counts[category.slug] = countResults[index + 1]?.count ?? 0;
+  });
+  const allProductsTotal = countResults[0]?.count ?? 0;
 
   const activeCategory = categories.find(
     (item) => item.slug === query.category,
@@ -121,7 +131,7 @@ export default async function Catalog({
           categories={categories}
           query={query}
           counts={counts}
-          totalCount={allProducts.length}
+          totalCount={allProductsTotal}
         />
       )}
 
@@ -137,8 +147,8 @@ export default async function Catalog({
                   : "All products"}
             </h2>
             <p className="mt-1 text-xs text-subtle">
-              {formatNumber(products.length)} item
-              {products.length === 1 ? "" : "s"}
+              {formatNumber(resultTotal)} item
+              {resultTotal === 1 ? "" : "s"}
               {query.q ? ` matching “${query.q}”` : ""}
               {!query.q && activeCategory ? " in this category" : ""}
             </p>
@@ -172,14 +182,14 @@ export default async function Catalog({
           </div>
         </div>
 
-        {error && (
+        {catalogError && (
           <p role="alert" className="alert alert-error mb-4">
             The catalog could not be loaded right now. Refresh the page to try
             again.
           </p>
         )}
 
-        {error ? null : products.length === 0 ? (
+        {catalogError ? null : products.length === 0 ? (
           <div className="card rounded-3xl border-dashed px-6 py-16 text-center">
             <span className="icon-tile mx-auto h-14 w-14 rounded-2xl">
               <ShoppingBasket size={24} aria-hidden="true" />
@@ -212,6 +222,43 @@ export default async function Catalog({
               />
             ))}
           </div>
+        )}
+
+        {totalPages > 1 && (
+          <nav
+            aria-label="Catalog pages"
+            className="mt-8 flex items-center justify-between gap-3"
+          >
+            <p className="text-xs text-subtle">
+              Page {query.page} of {totalPages}
+            </p>
+            <div className="flex gap-2">
+              {query.page > 1 ? (
+                <Link
+                  href={buildCatalogHref(query, { page: query.page - 1 })}
+                  className="btn btn-md btn-secondary"
+                >
+                  Previous
+                </Link>
+              ) : (
+                <span className="btn btn-md btn-secondary cursor-not-allowed opacity-50">
+                  Previous
+                </span>
+              )}
+              {query.page < totalPages ? (
+                <Link
+                  href={buildCatalogHref(query, { page: query.page + 1 })}
+                  className="btn btn-md btn-secondary"
+                >
+                  Next
+                </Link>
+              ) : (
+                <span className="btn btn-md btn-secondary cursor-not-allowed opacity-50">
+                  Next
+                </span>
+              )}
+            </div>
+          </nav>
         )}
       </div>
     </>
