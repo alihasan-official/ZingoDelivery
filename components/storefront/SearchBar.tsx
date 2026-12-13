@@ -274,7 +274,7 @@ export default function SearchBar({ query }: { query: CatalogQuery }) {
           aria-label="Search suggestions"
           className="animate-sheet-up absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-3xl border border-line bg-surface shadow-lift"
         >
-          <ul className="max-h-[60dvh] overflow-y-auto py-2">
+          <ul className="dropdown-max-h touch-pan-y overflow-y-auto overscroll-contain py-2">
             {suggestions.map((suggestion, index) => (
               <li key={suggestion.id} role="option" aria-selected={index === highlighted}>
                 <Link

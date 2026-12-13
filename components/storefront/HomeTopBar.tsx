@@ -44,7 +44,19 @@ export default function HomeTopBar({
                 }`}
               />
             </span>
-            {isOpen ? "We're open" : "Delivery paused"}
+            {isOpen ? (
+              <>
+                <span className="min-[400px]:hidden">Open</span>
+                <span className="hidden min-[400px]:inline">We&apos;re open</span>
+              </>
+            ) : (
+              <>
+                <span className="min-[400px]:hidden">Paused</span>
+                <span className="hidden min-[400px]:inline">
+                  Delivery paused
+                </span>
+              </>
+            )}
           </span>
         </div>
 

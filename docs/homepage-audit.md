@@ -175,6 +175,21 @@ filtered home 200, unknown path 404, no server errors in log.
 No automated test suite exists in this repo (no test script);
 there is no lint script either — tsc + build are the gates.
 
+## Follow-up (2026-12-13, user-reported Android issues)
+
+| ID | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| F-13 | **Critical** | Delivery-area sheet not fully loading/scrollable on Android; only zones ~4–8 visible. Root cause: the sheet was rendered inside `HomeTopBar`, whose `backdrop-blur-xl` makes it the containing block for `position:fixed` descendants, trapping the overlay in the ~100px sticky bar. `max-h-[82dvh]` also invalidates entirely on WebViews without `dvh`, leaving an unbounded bottom-anchored panel. | Sheet rendered with `createPortal` to `document.body` at z-100; panel is a flex column (`85vh` first, `85dvh` via `@supports` — `.sheet-max-h` in `globals.css`) with a pinned header and a dedicated `overflow-y-auto overscroll-contain touch-pan-y` list region + safe-area padding; 44px close button; focus returns to the trigger on close. Same vh→dvh fallback applied to the search suggestions list (`.dropdown-max-h`). |
+| F-14 | **High** (UX) | Homepage cluttered with recommendation rails (Buy again, Trending/Popular right now, Favorites, Surprise-me/Quick picks, per-category rows, Under ৳200) and a reviews strip. Shoppers: “don't need those… just only the products in category.” | Removed all rails + reviews from `app/page.tsx` and deleted `BuyAgainRail.tsx` / `ProductRail.tsx` / `ReviewsStrip.tsx`. Their fetches (best sellers, essentials, shuffle pool, category rows, buy-again/favorites, reviews, and the homepage `auth.getUser()`) are gone — home is now three parallel reads (categories, zones, counts) plus the catalog. Catalog still handles favorites itself. |
+| F-15 | Medium | Pixel-fit at 320px: (a) top-bar status pill “We're open” + selector still ~298px in a 288px content box; (b) 2-col product card inner width 113px vs 112px stepper — 1px slack, touching borders; (c) sort pills icon-only on mobile were ~37px wide. | (a) Pill shortens to “Open”/“Paused” below 400px. (b) Card body padding `p-3` → `p-2.5` on phones (132px stepper clearance at 320px). (c) Sort pills `min-w-11 justify-center`. |
+
+Re-verification: `npx tsc --noEmit` exit 0 · `npm run build` exit 0 ·
+production smoke (home 200 with tiles+grid and **no** rail headings,
+filtered home 200, unknown path 404, clean server log) · portal /
+`.sheet-max-h` / short-pill classes confirmed in the client bundle.
+Still needs one physical-Android scroll check of the area sheet —
+structural fix verified, device not available here.
+
 ## Limitations
 
 - No real-device or automated-browser access in this environment:

@@ -65,7 +65,10 @@ export default function ProductCard({
         />
       </div>
 
-      <div className="flex flex-1 flex-col p-3 sm:p-3.5">
+      {/* 10px on phones: at 320px the 2-col card is 139px wide and the
+          44px-stepper needs ~112px — tighter padding keeps it inside
+          the card border instead of touching the edges. */}
+      <div className="flex flex-1 flex-col p-2.5 sm:p-3.5">
         <div className="min-w-0 flex-1">
           {product.category_name && (
             <p className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700 dark:text-brand-300">

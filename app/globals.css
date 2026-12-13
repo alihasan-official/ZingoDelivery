@@ -93,6 +93,31 @@
     @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
   }
 
+  /*
+   * Mobile sheet/dropdown heights. `vh` is declared first so older
+   * Android WebViews without `dvh` still cap the panel (an unsupported
+   * unit invalidates the whole declaration); `dvh` then overrides
+   * where the browser supports it, so panels track the visible area
+   * above the collapsing URL bar instead of the full viewport.
+   */
+  .sheet-max-h {
+    max-height: 85vh;
+  }
+
+  .dropdown-max-h {
+    max-height: 60vh;
+  }
+
+  @supports (height: 100dvh) {
+    .sheet-max-h {
+      max-height: 85dvh;
+    }
+
+    .dropdown-max-h {
+      max-height: 60dvh;
+    }
+  }
+
   .section {
     @apply py-10 sm:py-14;
   }

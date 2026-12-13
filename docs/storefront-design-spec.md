@@ -10,7 +10,10 @@ placeholder prices, ETAs, ratings, or opening hours are rendered.
 Guiding principles:
 
 1. **Product first.** The home screen is a shoppable feed, not a landing
-   page. Search, area, categories, and shelves appear before any prose.
+   page: search, delivery area, category tiles, then the products in
+   that category. No recommendation rails, shelves, or reviews strip —
+   shoppers asked for only the products, and every rail query was
+   removed from the route (see §2.3).
 2. **Truthful chrome.** Status badges only state facts the platform can
    prove (zones open, COD, per-zone free-delivery thresholds).
 3. **Thumb-first mobile.** Primary actions (search, area, cart) live in
@@ -85,10 +88,9 @@ from tight tracking + heavy weights, not a display face.
 | `display-2` | clamp(1.85rem, 3.6vw, 2.8rem) / 1.05 | 800 | −0.04em | Section heroes |
 | `title-1` | clamp(1.4rem, 2.4vw, 1.85rem) / 1.12 | 800 | −0.03em | Catalog heading |
 | `title-2` | 1.125–1.25rem | 800 | −0.03em | Card-group headings |
-| Shelf title | 1.125rem / tight | 900 | −0.025em | Rail headings (`ProductRail`) |
-| Eyebrow | 11px uppercase | 700 | +0.18em | Shelf labels (brand-700) |
+| Eyebrow | 11px uppercase | 700 | +0.18em | Section labels (brand-700) |
 | Card title | 14px / 1.3, clamp 2 | 700 | normal | Product names |
-| Price | 18px (card) / 14px (rail) | 900 | −0.02em | **Always `tabular-nums`** |
+| Price | 18px (card) | 900 | −0.02em | **Always `tabular-nums`** |
 | Meta | 11px | 500–600 | normal | Unit label, counts, dates |
 
 **Tabular-nums rule:** every BDT amount, cart count, quantity, and
@@ -101,7 +103,7 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 | Token | Value | Usage |
 | --- | --- | --- |
 | Page gutter | 16px mobile → 24px sm → 32px lg (`container-page`, max-w 72rem) | All storefront sections |
-| Section rhythm | 24–40px top padding per shelf; 16px sticky-bar height | Feed cadence |
+| Section rhythm | Tiles `pt-4`, catalog heading `pt-6`; 16px sticky-bar height | Feed cadence |
 | Card grid gap | 10px mobile, 14px sm+ | 2-col → 6-col grid |
 | Radius — pill | 9999px | Buttons, chips, steppers, badges |
 | Radius — card | 24px (`rounded-3xl`) | Product cards, shelves |
@@ -138,15 +140,7 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 ├─────────────────────────────────────────┤
 │ [All][Groceries][Snacks][Pharmacy] →    │  CategoryGrid tiles, snap-scroll
 ├─────────────────────────────────────────┤
-│ TRENDING · Popular right now      →     │
-│ ┌────────┐ ┌────────┐ ┌────────┐  →     │  Shelves: horizontal snap rails
-│ │ [img]  │ │ [img]  │ │ [img]  │        │  (Buy again / Trending / Favorites /
-│ │ name…  │ │        │ │        │        │   Surprise picks / categories / <৳200)
-│ │ 500g   │ │        │ │        │        │
-│ │ ৳120 + │ │        │ │        │        │
-│ └────────┘ └────────┘ └────────┘        │
-├─────────────────────────────────────────┤
-│ All products · 132 items   [sort pills] │
+│ All products · 132 items   [sort pills] │  (only the catalog — no rails)
 │ ┌────────┐ ┌────────┐                   │  Catalog grid: 2 columns
 │ │ [img]❤ │ │ [img]❤ │                   │  Card: square image, heart,
 │ │ name…  │ │        │ │                   │  2-line title, unit badge,
@@ -154,7 +148,6 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 │ │ ৳95 [+]│ │        │ │                   │
 │ └────────┘ └────────┘                   │
 ├─────────────────────────────────────────┤
-│ ★★★★★ "Truly fresh…"  Verified delivery │  ReviewsStrip (real data only)
 │ ── Footer ──                            │
 │ ┌─────────────────────────────────────┐ │
 │ │ 🛍 3          3 items · ৳1,240 [→]  │ │  StickyCartBar (thumb zone)
@@ -168,18 +161,17 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 - `HomeTopBar` becomes one row: area selector · search (max-w-xl) ·
   status pill + COD + free-delivery + BDT badges.
 - Category tiles wrap into a multi-column grid (no scroll).
-- The catalog grid expands 2 → 3 (sm) → 5 (lg) → **6 columns (xl)**;
-  shelves remain horizontal rails with “See all” links.
+- The catalog grid expands 2 → 3 (sm) → 5 (lg) → **6 columns (xl)**.
 - Cart opens as a **right side drawer** (max-w-md, full height);
   on mobile the same drawer is a full-width sheet anchored right
   with `safe-bottom` padding (`CartDrawer`).
 
 ### 2.3 Flow states
 
-- **Unfiltered home:** top bar → tiles → shelves → catalog → reviews.
-- **Filtered** (`?q=`, `?category=`, non-default sort, or page > 1):
-  shelves and reviews hide; tiles + catalog move to the top so results
-  are never buried. Changing search/category/sort resets to page 1.
+- **Home (always):** top bar → category tiles → catalog. There are no
+  recommendation rails or reviews on the homepage; tapping a tile (or
+  searching / sorting) filters the same catalog in place via
+  `?category=` / `?q=`, resetting to page 1.
 - **Empty/error:** dashed empty-state card with a single recovery
   action (Clear filters / Go to last page); catalog-wide failures
   show an inline `role="alert"` banner, never a blank section.
@@ -188,7 +180,7 @@ via `formatBdt` (Intl `en-US`, max 2 decimals) — never hand-typed.
 
 ## 3. Component states
 
-### 3.1 Product card (`ProductCard` / rail item)
+### 3.1 Product card (`ProductCard`)
 
 | State | Image | Title/meta | Price | Action |
 | --- | --- | --- | --- | --- |
@@ -248,7 +240,7 @@ the price row without layout change.
 | --- | --- |
 | Category tile | Default (white, soft shadow) · Active (solid brand-700, white text, glow) · Count always shown (exact head-counts) |
 | Area selector button | Unselected (“Select delivery area”) · Selected zone name · truncated with ellipsis at narrow widths |
-| Area sheet | Open zones selectable (radio check, min-order + free-over meta); paused zones listed, disabled at 55% opacity with “Paused” badge; Esc/overlay close, scroll-lock, focus to close button |
+| Area sheet | Rendered via `createPortal` to `document.body` (the sticky top bar's `backdrop-blur` would otherwise trap the fixed overlay inside the bar and clip the list — the reported Android “can't scroll / shows zones 4–8” bug). Panel is a flex column capped at 85vh, `dvh` override where supported (`.sheet-max-h`), header pinned, zone list in its own `overflow-y-auto overscroll-contain touch-pan-y` region with safe-area bottom padding. Open zones selectable (radio check, min-order + free-over meta); paused zones listed, disabled at 55% opacity with “Paused” badge; Esc/overlay close, body scroll-lock, focus moves to close on open and back to the trigger on close. Desktop: centered `inset-0 m-auto h-fit` (no transforms, so the entrance animation can't break centering). Overlay z-100, above navbar/topbar/drawer |
 
 ### 3.6 Status pill (operational status)
 
@@ -285,9 +277,7 @@ optimistic actions always revert visibly on failure.
 | Concept | Implementation |
 | --- | --- |
 | 29 verticals | Dynamic `categories` table (icon mapped from name/slug in `lib/storefront/categoryIcons.ts`); tiles render however many exist |
-| Deals of the Week | No discount data exists → **Trending** shelf (best-seller RPC) carries a “Popular” badge chip instead of fake deals |
-| Energy Boosters / quick picks | **Surprise-me** shuffle over the newest 40 in-stock products |
-| 24/7 Emergency Essentials | **Under ৳200** essentials shelf (cheapest published) — honest subset, no invented hours |
+| Deals / Trending / Quick picks / Buy again / Favorites / Under ৳200 shelves | **Removed from the homepage** (shoppers: “just only the products in category”). `BuyAgainRail`, `ProductRail`, `ReviewsStrip` deleted with their queries; the catalog itself still honors `?q=` / `?category=` / sort / pagination, so “under ৳200” shoppers can sort price low→high instead of a fake-deals shelf |
 | Express / ETA badge | No storefront ETA promise exists; per-order ETAs live in tracking. Status pill shows open/paused only |
 | Free Delivery chip | Per-zone `free_delivery_min`: selector sheet meta + drawer progress bar |
 | Live cart total in header | `CartBadge` shows count badge + tabular ৳ subtotal (≥420px) |
@@ -309,6 +299,6 @@ optimistic actions always revert visibly on failure.
 | Tokens & primitives | `app/globals.css`, `tailwind.config.ts` |
 | Sticky header/search/area | `components/storefront/HomeTopBar.tsx`, `SearchBar.tsx`, `DeliveryAreaSelector.tsx` |
 | Categories | `components/storefront/CategoryGrid.tsx`, `lib/storefront/categoryIcons.ts` |
-| Shelves & catalog | `components/storefront/ProductRail.tsx`, `Catalog.tsx`, `ProductCard.tsx`, `AddToCart.tsx`, `ProductImage.tsx` |
+| Catalog | `components/storefront/Catalog.tsx`, `ProductCard.tsx`, `AddToCart.tsx`, `ProductImage.tsx` (rail components deleted) |
 | Cart | `context/CartContext.tsx`, `components/cart/CartDrawer.tsx`, `QuantityStepper.tsx`, `components/CartBadge.tsx`, `components/storefront/StickyCartBar.tsx` |
-| Home composition | `app/page.tsx` (parallel fetches; rails only when unfiltered) |
+| Home composition | `app/page.tsx` (three parallel reads: categories, zones, counts — then the catalog; no auth lookup, no rail queries) |
