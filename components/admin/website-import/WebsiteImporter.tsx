@@ -7,6 +7,7 @@ import {
   Globe2,
   History,
   KeyRound,
+  Link2,
   Loader2,
   PencilLine,
   Play,
@@ -23,6 +24,7 @@ import { useState, useTransition } from "react";
 import {
   deleteWebsiteSource,
   saveWebsiteSource,
+  startDeliveryHobeCategoryScan,
   startWebsiteScan,
   startWebsiteSync,
   type WebsiteSourceInput,
@@ -639,6 +641,99 @@ function SourceForm({
   );
 }
 
+/**
+ * DeliveryHobe-only quick flow: paste category links (one per line) and
+ * the importer fetches every product in those categories. Imported
+ * DeliveryHobe products are published immediately with stock shown.
+ */
+function DeliveryHobeCategoryImport({
+  onFeedback,
+}: {
+  onFeedback: (feedback: Feedback) => void;
+}) {
+  const router = useRouter();
+  const [links, setLinks] = useState("");
+  const [pending, startTransition] = useTransition();
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    startTransition(async () => {
+      const result = await startDeliveryHobeCategoryScan(links);
+      if (result.error || !result.jobId) {
+        onFeedback({
+          error:
+            result.error ??
+            (result.unresolvedSlugs.length > 0
+              ? `Could not find these on DeliveryHobe: ${result.unresolvedSlugs.join(", ")}`
+              : "The category scan could not start."),
+          success: null,
+        });
+        return;
+      }
+      const skipped =
+        result.unresolvedSlugs.length > 0
+          ? ` Skipped (not found on DeliveryHobe): ${result.unresolvedSlugs.join(", ")}.`
+          : "";
+      onFeedback({
+        error: null,
+        success: `Fetching every product in ${result.categoryNames.join(", ")}…${skipped}`,
+      });
+      router.push(`/admin/catalogue/website-importer/${result.jobId}`);
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className={`${adminCard} p-4`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+            <Link2 size={19} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-black text-content">
+              Import DeliveryHobe categories by link
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              Paste one DeliveryHobe category link per line. Every product in
+              those categories is fetched with its images and details, then
+              published on your store with stock shown.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <label className={`${adminLabel} mt-4`} htmlFor="deliveryhobe-category-links">
+        DeliveryHobe category links
+      </label>
+      <textarea
+        id="deliveryhobe-category-links"
+        value={links}
+        onChange={(event) => setLinks(event.target.value)}
+        rows={4}
+        className={`${adminInput} w-full resize-y`}
+        placeholder={
+          "https://www.deliveryhobe.com/category/Lighters_O5MAZ\nhttps://www.deliveryhobe.com/category/Tong-and-Smokestore_7ZUT-"
+        }
+      />
+      <p className="mt-1 text-[11px] text-muted">
+        Only deliveryhobe.com category links are accepted here — this flow is
+        built for DeliveryHobe only.
+      </p>
+
+      <div className="mt-4">
+        <button type="submit" disabled={pending || !links.trim()} className={adminButton}>
+          {pending ? (
+            <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 size={15} aria-hidden="true" />
+          )}
+          {pending ? "Resolving categories…" : "Fetch these categories"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function SourceCard({
   source,
   activeJob,
@@ -946,6 +1041,8 @@ export default function WebsiteImporter({
           </p>
         </div>
       )}
+
+      <DeliveryHobeCategoryImport onFeedback={setFeedback} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>

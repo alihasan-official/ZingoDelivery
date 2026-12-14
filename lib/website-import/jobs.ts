@@ -48,6 +48,8 @@ async function insertJobWithHomePage(
     jobType: "scan" | "sync";
     createdBy: string | null;
     parentJobId?: string | null;
+    extraSettings?: Record<string, unknown>;
+    stage?: string;
   },
 ): Promise<string> {
   const { data: job, error: jobError } = await supabase
@@ -59,9 +61,10 @@ async function insertJobWithHomePage(
       parent_job_id: input.parentJobId ?? null,
       status: "queued",
       stage:
-        input.jobType === "sync"
+        input.stage ??
+        (input.jobType === "sync"
           ? "Queued — checking the live catalogue"
-          : "Queued — discovering the catalogue",
+          : "Queued — discovering the catalogue"),
       settings: {
         discovery_mode: input.source.discovery_mode,
         max_categories: input.source.max_categories,
@@ -73,6 +76,7 @@ async function insertJobWithHomePage(
         currency: input.source.currency,
         currency_rate: input.source.currency_rate,
         price_markup_percent: input.source.price_markup_percent,
+        ...(input.extraSettings ?? {}),
       },
     })
     .select("id")
@@ -134,6 +138,51 @@ export async function createScanJob(
   } catch (error) {
     return {
       error: error instanceof Error ? error.message : "Could not start the scan.",
+      jobId: null,
+    };
+  }
+}
+
+/**
+ * Scan job that reads only the given DeliveryHobe categories (resolved
+ * category ids/slugs ride in the job settings; the runner feeds each
+ * category's product pages through the generic API pipeline).
+ */
+export async function createDeliveryHobeCategoryScanJob(
+  supabase: TypedSupabase,
+  source: WebsiteImportSourceRow,
+  createdBy: string | null,
+  categories: Array<{ id: number; slug: string; name: string }>,
+): Promise<CreateJobResult> {
+  try {
+    if (await hasActiveScanOrSync(supabase, source.id)) {
+      return {
+        error:
+          "A scan or sync is already running for DeliveryHobe. Open that job, or wait for it to finish.",
+        jobId: null,
+      };
+    }
+    const jobId = await insertJobWithHomePage(supabase, {
+      source,
+      jobType: "scan",
+      createdBy,
+      stage: `Queued — reading ${categories.length} DeliveryHobe categor${categories.length === 1 ? "y" : "ies"}`,
+      extraSettings: {
+        deliveryhobe_category_mode: true,
+        deliveryhobe_categories: categories,
+      },
+    });
+    await supabase
+      .from("website_import_sources")
+      .update({ last_error: null })
+      .eq("id", source.id);
+    return { error: null, jobId };
+  } catch (error) {
+    return {
+      error:
+        error instanceof Error
+          ? error.message
+          : "Could not start the DeliveryHobe category scan.",
       jobId: null,
     };
   }

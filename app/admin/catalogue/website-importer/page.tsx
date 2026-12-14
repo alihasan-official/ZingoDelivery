@@ -82,7 +82,7 @@ export default async function WebsiteImporterPage() {
       <PageHeader
         eyebrow="Catalogue management"
         title="Website Importer"
-        description="Scan an authorized supplier website and bring its categories, products, images, attributes and variations into your catalogue. Nothing is published without your approval."
+        description="Paste DeliveryHobe category links to fetch every product in them, or scan an authorized supplier website and bring its categories, products, images, attributes and variations into your catalogue. DeliveryHobe products publish immediately with stock shown once you import them."
       />
 
       <div className="mb-4 flex items-start gap-2 rounded-xl border border-line bg-surface-2/60 p-3 text-xs text-muted">

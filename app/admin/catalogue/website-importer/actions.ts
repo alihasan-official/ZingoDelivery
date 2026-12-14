@@ -6,11 +6,20 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import { isUuid } from "@/lib/forms/parse";
 import { friendlyDbError } from "@/lib/supabase/errors";
 import {
+  createDeliveryHobeCategoryScanJob,
   createImportJob,
   createScanJob,
   createSyncJob,
   nextSyncFromNow,
 } from "@/lib/website-import/jobs";
+import {
+  DELIVERYHOBE_ORIGIN,
+  MAX_DELIVERYHOBE_CATEGORY_LINKS,
+  isDeliveryHobeUrl,
+  parseDeliveryHobeCategoryLinks,
+  resolveDeliveryHobeCategorySlug,
+  type DeliveryHobeCategoryRef,
+} from "@/lib/website-import/deliveryhobe";
 import {
   encryptWebsiteSecret,
   isCredentialEncryptionConfigured,
@@ -522,6 +531,134 @@ export async function startWebsiteScan(
     revalidateImporter(result.jobId);
   }
   return result;
+}
+
+export type DeliveryHobeCategoryScanResult = {
+  error: string | null;
+  jobId: string | null;
+  unresolvedSlugs: string[];
+  categoryNames: string[];
+};
+
+/**
+ * DeliveryHobe-only flow: the admin pastes category links (one per line),
+ * each slug is resolved against DeliveryHobe's API, and a scan job reads
+ * every product in those categories. Products from DeliveryHobe are
+ * published publicly with stock shown (handled in the job runner).
+ */
+export async function startDeliveryHobeCategoryScan(
+  linksText: string,
+): Promise<DeliveryHobeCategoryScanResult> {
+  const fail = (
+    error: string,
+    unresolvedSlugs: string[] = [],
+  ): DeliveryHobeCategoryScanResult => ({
+    error,
+    jobId: null,
+    unresolvedSlugs,
+    categoryNames: [],
+  });
+
+  const { supabase, user } = await requireAdmin();
+
+  const { slugs, invalid } = parseDeliveryHobeCategoryLinks(linksText);
+  if (slugs.length === 0) {
+    return fail(
+      "Paste at least one DeliveryHobe category link, for example https://www.deliveryhobe.com/category/Lighters_O5MAZ — that is the only website this importer supports.",
+    );
+  }
+  if (slugs.length > MAX_DELIVERYHOBE_CATEGORY_LINKS) {
+    return fail(
+      `Please submit at most ${MAX_DELIVERYHOBE_CATEGORY_LINKS} category links at a time.`,
+    );
+  }
+
+  const resolved: DeliveryHobeCategoryRef[] = [];
+  // Links that are not DeliveryHobe category links at all can never
+  // resolve; report them alongside unknown slugs.
+  const unresolvedSlugs: string[] = [...invalid];
+  for (const slug of slugs) {
+    const category = await resolveDeliveryHobeCategorySlug(slug);
+    if (category) {
+      resolved.push(category);
+    } else {
+      unresolvedSlugs.push(slug);
+    }
+  }
+
+  if (resolved.length === 0) {
+    return fail(
+      `None of those category links could be found on DeliveryHobe: ${unresolvedSlugs.join(", ")}. Copy the links from deliveryhobe.com category pages and try again.`,
+      unresolvedSlugs,
+    );
+  }
+
+  // Find (or create) the single DeliveryHobe source.
+  const { data: sources, error: sourcesError } = await supabase
+    .from("website_import_sources")
+    .select("*")
+    .limit(100);
+  if (sourcesError) {
+    return fail(friendlyDbError(sourcesError), unresolvedSlugs);
+  }
+
+  let source =
+    (sources ?? []).find((row) => isDeliveryHobeUrl(row.source_url)) ?? null;
+
+  if (!source) {
+    const { data: created, error: createError } = await supabase
+      .from("website_import_sources")
+      .insert({
+        created_by: user.id,
+        label: "DeliveryHobe",
+        source_url: `${DELIVERYHOBE_ORIGIN}/`,
+        source_host: "www.deliveryhobe.com",
+        discovery_mode: "auto",
+        default_product_status: "published",
+        include_out_of_stock: true,
+        max_products: 5000,
+        currency: "BDT",
+        authorization_confirmed_at: new Date().toISOString(),
+        authorization_confirmed_by: user.id,
+      })
+      .select("*")
+      .single();
+    if (createError || !created) {
+      return fail(
+        createError?.code === "23505"
+          ? "The DeliveryHobe source already exists. Reload the page and try again."
+          : (createError?.message ?? "The DeliveryHobe source could not be created."),
+        unresolvedSlugs,
+      );
+    }
+    source = created;
+  } else if (source.max_products < 5000) {
+    // Category scans must be able to read whole categories, not stop at a
+    // small generic cap.
+    await supabase
+      .from("website_import_sources")
+      .update({ max_products: 5000 })
+      .eq("id", source.id);
+    source = { ...source, max_products: 5000 };
+  }
+
+  const result = await createDeliveryHobeCategoryScanJob(
+    supabase,
+    source,
+    user.id,
+    resolved,
+  );
+  if (!result.jobId) {
+    return fail(result.error ?? "The category scan could not start.", unresolvedSlugs);
+  }
+
+  revalidateImporter(result.jobId);
+  return {
+    error: null,
+    jobId: result.jobId,
+    unresolvedSlugs,
+    categoryNames: resolved.map((category) => category.name),
+  };
 }
 
 export async function startWebsiteSync(

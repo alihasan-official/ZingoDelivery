@@ -23,6 +23,12 @@ import type {
 
 import { extractProduct, parseCataloguePage, parseSitemapXml } from "./extract";
 import { WebsiteFetcher, WebsiteFetchError } from "./fetch";
+import {
+  DELIVERYHOBE_DEFAULT_STOCK,
+  deliveryHobeCategoryFeedUrl,
+  isDeliveryHobeUrl,
+  type DeliveryHobeCategoryRef,
+} from "./deliveryhobe";
 import { hashSource, isJsonObject } from "./html";
 import {
   detectPlatform,
@@ -258,10 +264,52 @@ function productStatusForImport(
   source: WebsiteImportSourceRow,
   price: number,
 ): ProductStatus {
+  // DeliveryHobe is the one supported catalogue: its products go public
+  // immediately (with stock shown), never parked as drafts.
+  if (isDeliveryHobeUrl(source.source_url)) {
+    return "published";
+  }
   if (source.default_product_status === "published" && price > 0) {
     return "published";
   }
   return "draft";
+}
+
+/** Validated DeliveryHobe category refs from a category-mode scan job. */
+function deliveryHobeCategoriesFromSettings(
+  settings: Json,
+): DeliveryHobeCategoryRef[] | null {
+  if (!isJsonObject(settings) || settings["deliveryhobe_category_mode"] !== true) {
+    return null;
+  }
+  const raw = settings["deliveryhobe_categories"];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const categories: DeliveryHobeCategoryRef[] = [];
+  for (const entry of raw) {
+    if (!isJsonObject(entry)) {
+      continue;
+    }
+    const id = entry["id"];
+    const slug = entry["slug"];
+    if (
+      typeof id !== "number" ||
+      !Number.isInteger(id) ||
+      id <= 0 ||
+      typeof slug !== "string" ||
+      !slug
+    ) {
+      continue;
+    }
+    const name = entry["name"];
+    categories.push({
+      id,
+      slug,
+      name: typeof name === "string" && name.trim() ? name.trim() : slug,
+    });
+  }
+  return categories.slice(0, 100);
 }
 
 function progressForJob(
@@ -963,7 +1011,10 @@ class WebsiteJobRunner {
     }
 
     const categoryId = category?.id ?? fallbackCategoryId;
+    // DeliveryHobe category scans import everything found (the admin can
+    // still deselect individual products in review).
     const selected =
+      isDeliveryHobeUrl(this.source.source_url) ||
       this.source.include_out_of_stock ||
       extracted.availability !== "out_of_stock";
     const row = {
@@ -1086,6 +1137,37 @@ class WebsiteJobRunner {
   }
 
   private async processHomePage(page: WebsiteImportPageRow): Promise<void> {
+    // DeliveryHobe category mode: the admin supplied category links, the
+    // action resolved them to numeric ids, and now each category's product
+    // feed pages are queued directly — no homepage crawl needed.
+    const deliveryHobeCategories = deliveryHobeCategoriesFromSettings(
+      this.job.settings,
+    );
+    if (deliveryHobeCategories) {
+      if (deliveryHobeCategories.length === 0) {
+        throw new Error(
+          "This DeliveryHobe category scan has no valid categories. Start a new category scan from the Website importer page.",
+        );
+      }
+      await this.enqueuePages(
+        deliveryHobeCategories.map((category) => ({
+          url: deliveryHobeCategoryFeedUrl(category.id, 1),
+          kind: "api_products" as const,
+          depth: 1,
+        })),
+      );
+      const names = deliveryHobeCategories.map((category) => category.name);
+      await this.patchJob({
+        platform: "api",
+        stage: `Reading DeliveryHobe categories: ${names.join(", ").slice(0, 160)}`,
+      });
+      await this.log(
+        "success",
+        `DeliveryHobe category scan: reading every product in ${names.join(", ")} from the products API.`,
+      );
+      return;
+    }
+
     if (!this.fetcher) {
       throw new Error("The website fetcher is unavailable.");
     }
@@ -2760,6 +2842,59 @@ class WebsiteJobRunner {
     return !retryable;
   }
 
+  /**
+   * DeliveryHobe products are sold from shown stock: available products
+   * carry a real sellable quantity, unavailable ones sit at zero. A real
+   * counted quantity (e.g. after orders) is never overwritten by the
+   * default — only empty stock is topped up, and unavailable zeroes it.
+   */
+  private async ensureImportStock(
+    productId: string,
+    available: boolean,
+  ): Promise<void> {
+    const desired = available ? DELIVERYHOBE_DEFAULT_STOCK : 0;
+    const { data: stock, error: stockReadError } = await this.supabase
+      .from("inventory_sources")
+      .select("id, stock_qty")
+      .eq("product_id", productId)
+      .eq("source_type", "own")
+      .limit(1)
+      .maybeSingle();
+    if (stockReadError) {
+      throw new Error(stockReadError.message);
+    }
+
+    if (!stock) {
+      const { error: stockError } = await this.supabase
+        .from("inventory_sources")
+        .insert({
+          product_id: productId,
+          source_type: "own",
+          purchase_cost: 0,
+          stock_qty: desired,
+          reserved_qty: 0,
+        });
+      if (stockError) {
+        throw new Error(stockError.message);
+      }
+      return;
+    }
+
+    if (stock.stock_qty === desired) {
+      return;
+    }
+    if (desired > 0 && stock.stock_qty > 0) {
+      return;
+    }
+    const { error: updateError } = await this.supabase
+      .from("inventory_sources")
+      .update({ stock_qty: desired })
+      .eq("id", stock.id);
+    if (updateError) {
+      throw new Error(updateError.message);
+    }
+  }
+
   private async createLinkedProduct(
     productRow: WebsiteImportProductRow,
     forceStatus: ProductStatus | null = null,
@@ -2803,25 +2938,32 @@ class WebsiteJobRunner {
 
     await this.replaceProductGraph(product.id, productRow, images, true, true);
 
-    const { data: stock } = await this.supabase
-      .from("inventory_sources")
-      .select("id")
-      .eq("product_id", product.id)
-      .limit(1)
-      .maybeSingle();
-
-    if (!stock) {
-      const { error: stockError } = await this.supabase
+    if (isDeliveryHobeUrl(this.source.source_url)) {
+      await this.ensureImportStock(
+        product.id,
+        productRow.availability !== "out_of_stock",
+      );
+    } else {
+      const { data: stock } = await this.supabase
         .from("inventory_sources")
-        .insert({
-          product_id: product.id,
-          source_type: "own",
-          purchase_cost: 0,
-          stock_qty: 0,
-          reserved_qty: 0,
-        });
-      if (stockError) {
-        throw new Error(stockError.message);
+        .select("id")
+        .eq("product_id", product.id)
+        .limit(1)
+        .maybeSingle();
+
+      if (!stock) {
+        const { error: stockError } = await this.supabase
+          .from("inventory_sources")
+          .insert({
+            product_id: product.id,
+            source_type: "own",
+            purchase_cost: 0,
+            stock_qty: 0,
+            reserved_qty: 0,
+          });
+        if (stockError) {
+          throw new Error(stockError.message);
+        }
       }
     }
 
@@ -2848,10 +2990,16 @@ class WebsiteJobRunner {
       brand?: string | null;
       tags?: string[];
       image_url?: string | null;
+      status?: ProductStatus;
     } = {};
 
     if (updatePrice && price > 0) {
       patch.selling_price = price;
+    }
+    if (isDeliveryHobeUrl(this.source.source_url)) {
+      // DeliveryHobe products are public immediately, including ones an
+      // earlier draft-era import left unpublished.
+      patch.status = "published";
     }
     if (updateDetails) {
       patch.name = productRow.name.slice(0, 160);
@@ -2884,6 +3032,12 @@ class WebsiteJobRunner {
       updateDetails,
     );
     await this.linkProduct(productRow, productId, price);
+    if (isDeliveryHobeUrl(this.source.source_url)) {
+      await this.ensureImportStock(
+        productId,
+        productRow.availability !== "out_of_stock",
+      );
+    }
   }
 
   private async processImportProduct(): Promise<boolean> {
@@ -3093,7 +3247,10 @@ class WebsiteJobRunner {
           );
         }
       } else if (this.source.sync_create_new) {
-        productId = await this.createLinkedProduct(claimed, "draft");
+        productId = await this.createLinkedProduct(
+          claimed,
+          isDeliveryHobeUrl(this.source.source_url) ? null : "draft",
+        );
         imported = true;
       } else {
         await this.supabase
