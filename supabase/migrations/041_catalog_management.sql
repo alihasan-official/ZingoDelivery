@@ -124,7 +124,7 @@ BEGIN
     END IF;
 
     v_current := v_next;
-  END WHILE;
+  END LOOP;
 
   RETURN NEW;
 END;
