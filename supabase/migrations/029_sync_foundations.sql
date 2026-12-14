@@ -63,7 +63,7 @@ BEGIN
       WHERE status IN ('open', 'claimed', 'in_progress')
     ) > 1
   ) THEN
-    RAISE EXCEPTION 'delivery_trips multiple active rows per rider detected; the unique index delivery_trips_one_active_per_rider_uidx will reject duplicates. Fix the data first.'
+    RAISE EXCEPTION 'delivery_trips multiple active rows per rider detected; the unique index delivery_trips_one_active_per_rider_uidx will reject duplicates. Fix the data first.';
   ELSE
     CREATE UNIQUE INDEX IF NOT EXISTS delivery_trips_one_active_per_rider_uidx
       ON public.delivery_trips (rider_id)
