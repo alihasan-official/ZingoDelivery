@@ -365,8 +365,13 @@ export function collectDomImageUrls(
         node.attr("data-large_image"),
         node.attr("data-large-image"),
         node.attr("data-image"),
-        node.attr("data-src"),
+        node.attr("data-srcset")
+          ? parseSrcset(node.attr("data-srcset") ?? "")
+          : null,
+        node.attr("data-original"),
         node.attr("data-lazy-src"),
+        node.attr("data-lazy"),
+        node.attr("data-src"),
         node.attr("content"),
         node.attr("srcset") ? parseSrcset(node.attr("srcset") ?? "") : null,
         node.attr("src"),
@@ -603,4 +608,464 @@ export function anchorContext(
     hasPrice,
     parentText,
   };
+}
+
+const IMAGE_JUNK_PATH =
+  /(?:logo|icon|sprite|avatar|badge|spinner|loader|placeholder|blank|spacer|pixel|transparent|emoji|payment)/i;
+
+/**
+ * Rewrites known resized-image URLs to their full-size originals:
+ * WooCommerce uploads (`shirt-600x400.jpg` -> `shirt.jpg`) and Shopify
+ * CDN variants (`shirt_800x800.jpg` -> `shirt.jpg`). The originals exist
+ * on those platforms; if one ever 404s, import keeps the source URL
+ * gracefully (rehost failure never blocks a product).
+ */
+export function upgradeSizedImageUrl(raw: string): string {
+  try {
+    const url = new URL(raw);
+    const original = url.pathname;
+    let upgraded = original;
+    if (/\/wp-content\/uploads\//i.test(original)) {
+      upgraded = upgraded.replace(/-\d+x\d+(?=\.[a-z0-9]+$)/i, "");
+    }
+    if (/cdn\.shopify\.com|shopifycdn\.com/i.test(url.hostname)) {
+      upgraded = upgraded.replace(/_\d+x\d+(?=\.[a-z0-9]+$)/i, "");
+    }
+    if (upgraded !== original) {
+      url.pathname = upgraded;
+      return url.toString();
+    }
+  } catch {
+    // Not a parseable URL; return unchanged.
+  }
+  return raw;
+}
+
+/**
+ * imgdownloader-style aggressive image harvest for a page: every <img>
+ * (best of srcset, data attributes and lazy-load attributes), <source srcset>, inline
+ * background-image URLs (style attributes and <style> blocks), and
+ * direct gallery links to image files — product scope first. Unlike
+ * URL-pattern filtering, DOM presence is trusted (extensionless CDN
+ * URLs included); only junk paths (logos/icons/trackers) and tiny
+ * dimension-attribute images are dropped. This replicates what online
+ * image-downloader tools return, without sending the page URL to a
+ * third-party service that retains submitted links.
+ */
+export function collectAllPageImages(
+  $: CheerioAPI,
+  pageUrl: string,
+  limit = 60,
+): ImportedImage[] {
+  const images: ImportedImage[] = [];
+  const seen = new Set<string>();
+
+  const add = (raw: string | null | undefined, alt: string | null = null): void => {
+    if (images.length >= limit) {
+      return;
+    }
+    const resolved = absoluteUrl(raw, pageUrl);
+    if (!resolved) {
+      return;
+    }
+    const upgraded = upgradeSizedImageUrl(resolved);
+    let pathname = "";
+    try {
+      pathname = new URL(upgraded).pathname;
+    } catch {
+      return;
+    }
+    if (IMAGE_JUNK_PATH.test(pathname) || seen.has(upgraded)) {
+      return;
+    }
+    seen.add(upgraded);
+    images.push({
+      url: upgraded,
+      alt: alt ? cleanText(alt).slice(0, 300) : null,
+    });
+  };
+
+  const fromNode = (node: Cheerio<AnyNode>): void => {
+    const width = Number(node.attr("width") ?? "");
+    const height = Number(node.attr("height") ?? "");
+    if (
+      (Number.isFinite(width) && width > 0 && width < 40) ||
+      (Number.isFinite(height) && height > 0 && height < 40)
+    ) {
+      return;
+    }
+    const alt = node.attr("alt") ?? null;
+    const candidates = [
+      node.attr("data-zoom-image"),
+      node.attr("data-large_image"),
+      node.attr("data-large-image"),
+      node.attr("data-source"),
+      node.attr("data-image"),
+      node.attr("data-srcset")
+        ? parseSrcset(node.attr("data-srcset") ?? "")
+        : null,
+      node.attr("data-original"),
+      node.attr("data-lazy-src"),
+      node.attr("data-lazy"),
+      node.attr("data-src"),
+      node.attr("srcset") ? parseSrcset(node.attr("srcset") ?? "") : null,
+      node.attr("src"),
+    ];
+    for (const candidate of candidates) {
+      if (candidate) {
+        add(candidate, alt);
+        break;
+      }
+    }
+  };
+
+  add(metaContent($, "og:image:secure_url", "og:image", "twitter:image"));
+  add(linkHref($, "image_src"));
+
+  const scoped = 'main img, article img, [itemprop="image"], [class*="product"] img, [class*="gallery"] img';
+  $(scoped).each((_, element) => {
+    if (images.length >= limit) {
+      return false;
+    }
+    fromNode($(element));
+    return;
+  });
+  if (images.length < limit) {
+    $("img").each((_, element) => {
+      if (images.length >= limit) {
+        return false;
+      }
+      fromNode($(element));
+      return;
+    });
+  }
+  if (images.length < limit) {
+    $("source[srcset], source[data-srcset]").each((_, element) => {
+      if (images.length >= limit) {
+        return false;
+      }
+      const node = $(element);
+      add(
+        parseSrcset(node.attr("srcset") ?? node.attr("data-srcset") ?? ""),
+        null,
+      );
+      return;
+    });
+  }
+  if (images.length < limit) {
+    const backgroundRe = /url\(\s*['"]?([^'")]+)['"]?\s*\)/gi;
+    $("[style]").each((_, element) => {
+      if (images.length >= limit) {
+        return false;
+      }
+      const style = $(element).attr("style") ?? "";
+      for (const match of style.matchAll(backgroundRe)) {
+        add(match[1], null);
+      }
+      return;
+    });
+  }
+  if (images.length < limit) {
+    const backgroundRe = /url\(\s*['"]?([^'")\s]+)['"]?\s*\)/gi;
+    $("style").each((_, element) => {
+      if (images.length >= limit) {
+        return false;
+      }
+      const css = ($(element).text() ?? "").slice(0, 200_000);
+      for (const match of css.matchAll(backgroundRe)) {
+        add(match[1], null);
+      }
+      return;
+    });
+  }
+  if (images.length < limit) {
+    $('main a[href], article a[href], [class*="gallery"] a[href], [class*="product"] a[href]').each(
+      (_, element) => {
+        if (images.length >= limit) {
+          return false;
+        }
+        const node = $(element);
+        const href = node.attr("href");
+        if (href && /\.(?:jpe?g|png|webp|gif|avif)(?:\?[^"']*)?$/i.test(href.trim())) {
+          add(href, node.attr("title") ?? null);
+        }
+        return;
+      },
+    );
+  }
+
+  return images;
+}
+
+export type EmbeddedProductCandidate = {
+  name: string | null;
+  price: number | null;
+  currency: string | null;
+  imageUrl: string | null;
+  url: string | null;
+};
+
+/**
+ * Parses embedded JSON blobs that JS frameworks ship with the page:
+ * Next.js `__NEXT_DATA__`, `application/json` scripts (Nuxt payloads,
+ * framework state) and JSON-LD. Invalid blocks are skipped individually.
+ */
+export function extractEmbeddedJsonValues($: CheerioAPI): unknown[] {
+  const values: unknown[] = [];
+  const selectors = [
+    'script#__NEXT_DATA__',
+    'script[type="application/json"]',
+    'script[type="application/ld+json"]',
+  ];
+  for (const selector of selectors) {
+    $(selector).each((_, element) => {
+      const raw = $(element).text().trim();
+      if (!raw || raw.length > 2_000_000) {
+        return;
+      }
+      try {
+        values.push(JSON.parse(raw) as unknown);
+      } catch {
+        // Broken embedded JSON is common; ignore just this block.
+      }
+    });
+  }
+  return values;
+}
+
+const EMBEDDED_NAME_KEYS = [
+  "name",
+  "title",
+  "product_name",
+  "productName",
+  "item_name",
+];
+const EMBEDDED_PRICE_KEYS = [
+  "price",
+  "sale_price",
+  "salePrice",
+  "final_price",
+  "current_price",
+  "currentPrice",
+  "amount",
+];
+const EMBEDDED_IMAGE_KEYS = [
+  "image",
+  "image_url",
+  "imageUrl",
+  "thumbnail",
+  "thumb_url",
+  "featured_image",
+  "media",
+];
+const EMBEDDED_URL_KEYS = [
+  "url",
+  "link",
+  "permalink",
+  "href",
+  "canonical_url",
+  "canonicalUrl",
+];
+const EMBEDDED_CURRENCY_KEYS = [
+  "currency",
+  "currency_code",
+  "currencyCode",
+  "priceCurrency",
+];
+
+function embeddedStringField(
+  node: JsonObject,
+  keys: string[],
+): string | null {
+  for (const key of keys) {
+    const value = node[key];
+    if (typeof value === "string" && value.trim()) {
+      return cleanText(value);
+    }
+  }
+  return null;
+}
+
+function embeddedImageField(
+  node: JsonObject,
+  pageUrl: string,
+): string | null {
+  for (const key of EMBEDDED_IMAGE_KEYS) {
+    const value = node[key];
+    if (typeof value === "string" && value.trim()) {
+      return absoluteUrl(value, pageUrl);
+    }
+    const fromObject = (entry: unknown): string | null => {
+      if (!isJsonObject(entry)) {
+        return null;
+      }
+      const src =
+        entry["src"] ?? entry["url"] ?? entry["contentUrl"] ?? entry["href"];
+      return typeof src === "string" && src.trim()
+        ? absoluteUrl(src, pageUrl)
+        : null;
+    };
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        const found =
+          typeof entry === "string" && entry.trim()
+            ? absoluteUrl(entry, pageUrl)
+            : fromObject(entry);
+        if (found) {
+          return found;
+        }
+      }
+    } else if (isJsonObject(value)) {
+      const found = fromObject(value);
+      if (found) {
+        return found;
+      }
+    }
+  }
+  return null;
+}
+
+function embeddedCandidateFromObject(
+  node: JsonObject,
+  pageUrl: string,
+): EmbeddedProductCandidate | null {
+  const name = embeddedStringField(node, EMBEDDED_NAME_KEYS);
+  if (!name || name.length < 2 || name.length > 300) {
+    return null;
+  }
+
+  let price: number | null = null;
+  for (const key of EMBEDDED_PRICE_KEYS) {
+    const parsed = parsePriceValue(node[key]);
+    if (parsed !== null) {
+      price = parsed;
+      break;
+    }
+  }
+
+  const imageUrl = embeddedImageField(node, pageUrl);
+  const rawUrl = embeddedStringField(node, EMBEDDED_URL_KEYS);
+  const url = rawUrl ? absoluteUrl(rawUrl, pageUrl) : null;
+
+  const hasPriceKey = EMBEDDED_PRICE_KEYS.some((key) => key in node);
+  if (price === null && !imageUrl && !url && !hasPriceKey) {
+    return null;
+  }
+  if (price === null && !imageUrl && !url) {
+    return null;
+  }
+
+  const types = jsonLdTypes(node).map((entry) => entry.toLowerCase());
+  if (
+    types.length > 0 &&
+    !types.includes("product") &&
+    !types.includes("productgroup") &&
+    !types.includes("itemlist") &&
+    price === null
+  ) {
+    return null;
+  }
+
+  const currencyRaw = embeddedStringField(node, EMBEDDED_CURRENCY_KEYS);
+  return {
+    name: name.slice(0, 240),
+    price,
+    currency: currencyRaw ? currencyRaw.toUpperCase().slice(0, 8) : null,
+    imageUrl,
+    url,
+  };
+}
+
+/**
+ * Finds product-shaped objects inside embedded JSON state (the data JS
+ * storefronts hydrate from). Bounded traversal; never throws.
+ */
+export function embeddedProductCandidates(
+  $: CheerioAPI,
+  pageUrl: string,
+  limit = 100,
+): EmbeddedProductCandidate[] {
+  const candidates: EmbeddedProductCandidate[] = [];
+  const seen = new Set<string>();
+  let visited = 0;
+
+  const visit = (value: unknown, depth: number): void => {
+    if (
+      candidates.length >= limit ||
+      visited > 8000 ||
+      depth > 12 ||
+      value === null ||
+      value === undefined
+    ) {
+      return;
+    }
+    visited += 1;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        visit(item, depth + 1);
+        if (candidates.length >= limit) {
+          return;
+        }
+      }
+      return;
+    }
+    if (!isJsonObject(value)) {
+      return;
+    }
+    const candidate = embeddedCandidateFromObject(value, pageUrl);
+    if (candidate && candidate.name) {
+      const key = `${candidate.url ?? ""}|${candidate.name.toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        candidates.push(candidate);
+      }
+    }
+    for (const entry of Object.values(value)) {
+      visit(entry, depth + 1);
+      if (candidates.length >= limit || visited > 8000) {
+        return;
+      }
+    }
+  };
+
+  for (const root of extractEmbeddedJsonValues($)) {
+    visit(root, 0);
+    if (candidates.length >= limit) {
+      break;
+    }
+  }
+  return candidates;
+}
+
+/**
+ * Extracts quoted absolute-path and http(s) URL strings from raw HTML
+ * (script payloads, RSC flight data, inline state). React/Next flight
+ * payloads escape quotes as \" — the optional backslash before the
+ * closing quote handles that. Callers filter by site + product shape.
+ */
+export function extractQuotedPathStrings(
+  html: string,
+  pageUrl: string,
+  limit = 400,
+): string[] {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  const slice = html.slice(0, 2_000_000);
+  const patterns = [
+    /["'`](\/(?!\/)[A-Za-z0-9\-_%.~]+(?:\/[A-Za-z0-9\-_%.~]*)+\/?(?:\?[A-Za-z0-9\-_%.=&+]*)?)\\?["'`]/g,
+    /["'`]((?:https?:\/\/)[^"'`\s\\]+)\\?["'`]/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of slice.matchAll(pattern)) {
+      const resolved = absoluteUrl(match[1], pageUrl);
+      if (resolved && !seen.has(resolved)) {
+        seen.add(resolved);
+        urls.push(resolved);
+        if (urls.length >= limit) {
+          return urls;
+        }
+      }
+    }
+  }
+  return urls;
 }

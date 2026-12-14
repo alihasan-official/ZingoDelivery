@@ -1,3 +1,5 @@
+import { gunzipSync } from "node:zlib";
+
 import type { WebsiteImportAuthType } from "@/types/database";
 
 import {
@@ -55,8 +57,11 @@ export class WebsiteFetchError extends Error {
   }
 }
 
+// A realistic browser UA: many shops serve bot UAs a challenge/empty
+// shell page, which previously produced zero-product scans. Admins can
+// still set a custom user agent per source.
 const DEFAULT_USER_AGENT =
-  "ZingoCatalogueImporter/1.0 (admin-authorized catalogue import; +https://zingodelivery.com)";
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_REDIRECTS = 5;
 const ROBOTS_TTL_MS = 10 * 60 * 1000;
@@ -431,9 +436,18 @@ export class WebsiteFetcher {
       expected: options.expected,
     });
 
-    const text = new TextDecoder("utf-8", { fatal: false }).decode(
-      result.bytes,
-    );
+    // Gzipped sitemap files (sitemap.xml.gz) arrive as raw gzip bodies —
+    // transport decoding does not apply because no content-encoding is set.
+    let bytes = result.bytes;
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      try {
+        bytes = new Uint8Array(gunzipSync(bytes));
+      } catch {
+        // Keep the original bytes; XML parsing will simply find nothing.
+      }
+    }
+
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
 
     return {
       finalUrl: result.finalUrl,

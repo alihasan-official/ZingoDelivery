@@ -22,13 +22,14 @@ import type {
 
 import { extractProduct, parseCataloguePage, parseSitemapXml } from "./extract";
 import { WebsiteFetcher, WebsiteFetchError } from "./fetch";
-import { isJsonObject } from "./html";
+import { hashSource, isJsonObject } from "./html";
 import {
   detectPlatform,
   parseShopifyCollections,
   parseShopifyProducts,
   parseWooCategories,
   parseWooProducts,
+  parseWpRestProducts,
 } from "./platform";
 import { decryptWebsiteSecret } from "./secrets";
 import {
@@ -1022,7 +1023,7 @@ class WebsiteJobRunner {
             "success",
             platform === "shopify"
               ? "Shopify catalogue API detected. Reading products, variants and collections directly."
-              : "WooCommerce Store API detected. Reading products, attributes and categories directly.",
+              : "WooCommerce catalogue API detected. Reading products, attributes and categories directly.",
           );
           return;
         }
@@ -1060,7 +1061,11 @@ class WebsiteJobRunner {
 
     try {
       const data = await this.fetcher.fetchJson(productsUrl);
-      if (!isJsonObject(data) || !Array.isArray(data["products"])) {
+      if (
+        !isJsonObject(data) ||
+        !Array.isArray(data["products"]) ||
+        data["products"].length === 0
+      ) {
         return false;
       }
       await this.processShopifyProducts(data, productsUrl);
@@ -1084,27 +1089,67 @@ class WebsiteJobRunner {
       return false;
     }
     const origin = new URL(baseUrl).origin;
-    const productsUrl = `${origin}/wp-json/wc/store/v1/products?per_page=100&page=1`;
 
+    // Preferred: WooCommerce Store API.
+    const storeUrl = `${origin}/wp-json/wc/store/v1/products?per_page=100&page=1`;
     try {
-      const data = await this.fetcher.fetchJson(productsUrl);
-      if (!Array.isArray(data)) {
+      const data = await this.fetcher.fetchJson(storeUrl);
+      if (Array.isArray(data) && data.length > 0) {
+        await this.processWooProducts(data, storeUrl);
+
+        const categoriesUrl = `${origin}/wp-json/wc/store/v1/products/categories?per_page=100&page=1`;
+        await this.enqueuePages([
+          {
+            url: categoriesUrl,
+            kind: "woo_categories",
+            depth: 1,
+          },
+        ]);
+        return true;
+      }
+    } catch {
+      // Fall through to the classic WP REST API below.
+    }
+
+    // Fallback: classic WP REST products (Store API disabled/blocked).
+    const wpUrl = `${origin}/wp-json/wp/v2/product?per_page=100&page=1&_embed=1`;
+    try {
+      const data = await this.fetcher.fetchJson(wpUrl);
+      if (!Array.isArray(data) || data.length === 0) {
         return false;
       }
-      await this.processWooProducts(data, productsUrl);
-
-      const categoriesUrl = `${origin}/wp-json/wc/store/v1/products/categories?per_page=100&page=1`;
-      await this.enqueuePages([
-        {
-          url: categoriesUrl,
-          kind: "woo_categories",
-          depth: 1,
-        },
-      ]);
-      return true;
+      const products = await this.processWooWpProducts(data, wpUrl);
+      return products > 0;
     } catch {
       return false;
     }
+  }
+
+  private async processWooWpProducts(
+    data: unknown,
+    pageUrl: string,
+  ): Promise<number> {
+    const products = parseWpRestProducts(
+      data,
+      pageUrl,
+      this.source.currency,
+    );
+    for (const product of products) {
+      if (this.job.products_found >= this.source.max_products) {
+        break;
+      }
+      await this.storeExtractedProduct(product, null);
+    }
+
+    if (Array.isArray(data) && data.length >= 100) {
+      const next = new URL(pageUrl);
+      const page = Number.parseInt(next.searchParams.get("page") ?? "1", 10);
+      next.searchParams.set("page", String(page + 1));
+      await this.enqueuePages([
+        { url: next.toString(), kind: "woo_products", depth: 1 },
+      ]);
+    }
+    return products.length;
   }
 
   private async processShopifyProducts(
@@ -1256,6 +1301,45 @@ class WebsiteJobRunner {
 
     const categoryDepth = category?.depth ?? 0;
 
+    // Listing cards are stored immediately: on JS-shell sites the detail
+    // page may never parse, and the card (name + image + price) is still a
+    // usable product. Full extraction later updates the same row by URL.
+    for (const card of parsed.productCards ?? []) {
+      if (this.job.products_found >= this.source.max_products) {
+        break;
+      }
+      if (!card.name || card.name.length < 2) {
+        continue;
+      }
+      await this.storeExtractedProduct(
+        {
+          sourceUrl: card.url,
+          externalId: null,
+          primaryCategoryExternalId: null,
+          name: card.name,
+          description: null,
+          brand: null,
+          sku: null,
+          price: card.price ?? 0,
+          compareAtPrice: null,
+          currency: (card.currency ?? this.source.currency ?? "BDT").toUpperCase(),
+          availability: null,
+          tags: [],
+          collections: category ? [category.name] : [],
+          categoryPath: category
+            ? category.source_path.split(" / ").filter(Boolean)
+            : [],
+          images: card.imageUrl
+            ? [{ url: card.imageUrl, alt: card.name }]
+            : [],
+          attributes: [],
+          variations: [],
+          sourceHash: hashSource([card.url, card.name, card.price]),
+        },
+        category?.id ?? null,
+      );
+    }
+
     await this.enqueuePages(
       parsed.categoryLinks.map((link) => ({
         url: link.url,
@@ -1382,6 +1466,34 @@ class WebsiteJobRunner {
       }
     }
 
+    // Slug-only shops list products in sitemaps with no keyword segment
+    // (e.g. /red-runner). If nothing classified at all, treat the listed
+    // non-utility URLs as product candidates rather than finding zero.
+    if (
+      productEntries.length === 0 &&
+      categoryEntries.length === 0 &&
+      content.pageUrls.length > 3
+    ) {
+      for (const url of content.pageUrls) {
+        const cleaned = cleanCrawlUrl(url, this.source.source_url);
+        if (!cleaned) {
+          continue;
+        }
+        const parsed = new URL(cleaned);
+        if (isUtilityPath(parsed.pathname)) {
+          continue;
+        }
+        productEntries.push({
+          url: cleaned,
+          kind: "product",
+          depth: page.depth + 1,
+        });
+        if (productEntries.length >= 500) {
+          break;
+        }
+      }
+    }
+
     await this.enqueuePages([...productEntries, ...categoryEntries]);
   }
 
@@ -1399,7 +1511,11 @@ class WebsiteJobRunner {
         await this.processShopifyCollections(data, page.url);
         return;
       case "woo_products":
-        await this.processWooProducts(data, page.url);
+        if (page.url.includes("/wp/v2/product")) {
+          await this.processWooWpProducts(data, page.url);
+        } else {
+          await this.processWooProducts(data, page.url);
+        }
         return;
       case "woo_categories":
         await this.processWooCategories(data, page.url);
@@ -1551,7 +1667,7 @@ class WebsiteJobRunner {
 
     if (this.job.products_found === 0) {
       await this.failJob(
-        "The scan finished without discovering any products. The site may require JavaScript rendering, login access, or a different discovery mode.",
+        "The scan finished without discovering any products. The site may render products only after JavaScript, require login access, or use a discovery mode that does not match (try Auto, Shopify, or WooCommerce).",
       );
       return;
     }

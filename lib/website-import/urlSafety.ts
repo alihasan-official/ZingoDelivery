@@ -97,10 +97,10 @@ const UTILITY_SEGMENTS = new Set([
 ]);
 
 const PRODUCT_SEGMENT =
-  /^(product|products|item|items|p|dp|goods|listing|offer|offers)$/i;
+  /^(product|products|item|items|p|pd|dp|goods|listing|offer|offers)$/i;
 
 const CATEGORY_SEGMENT =
-  /^(collection|collections|category|categories|department|departments|catalog|catalogue|shop|store|range|ranges)$/i;
+  /^(collection|collections|category|categories|product-category|department|departments|catalog|catalogue|shop|store|range|ranges)$/i;
 
 const IMAGE_EXTENSION = /\.(?:jpe?g|png|webp|gif|avif)(?:$|\?)/i;
 
@@ -340,7 +340,19 @@ export function isLikelyProductUrl(raw: string): boolean {
     return false;
   }
 
-  if (url.searchParams.has("product_id") || url.searchParams.has("variant")) {
+  // Query-driven shops: OpenCart product pages (?route=product/product),
+  // plus the common ?product= / ?product_id= / ?item_id= patterns. The
+  // OpenCart category route is product/category, deliberately excluded.
+  const route = (url.searchParams.get("route") ?? "").toLowerCase();
+  if (route === "product/product" || route === "product/item") {
+    return true;
+  }
+  if (
+    url.searchParams.has("product_id") ||
+    url.searchParams.has("variant") ||
+    url.searchParams.has("product") ||
+    url.searchParams.has("item_id")
+  ) {
     return true;
   }
 
@@ -351,11 +363,23 @@ export function isLikelyProductUrl(raw: string): boolean {
     return true;
   }
 
+  // Composite last segments such as /shop/red-runner-product or
+  // /buy/item-4821 (WooCommerce archives live under /product-category/,
+  // whose last segment is the category slug and carries no keyword).
+  const lastSegment = segments[segments.length - 1] ?? "";
+  if (
+    segments.length >= 2 &&
+    segments[0] !== "product-category" &&
+    /(?:product|item|goods)/.test(lastSegment)
+  ) {
+    return true;
+  }
+
   if (/\.html?$/i.test(url.pathname) && segments.length >= 1) {
     return true;
   }
 
-  if (/^\/(?:p|dp)\/[^/]+/i.test(url.pathname)) {
+  if (/^\/(?:p|pd|dp)\/[^/]+/i.test(url.pathname)) {
     return true;
   }
 

@@ -3,6 +3,7 @@ import {
   hashSource,
   htmlToPlainText,
   isJsonObject,
+  parseAvailabilityValue,
   parsePriceValue,
   resolveHttpUrl,
   type JsonObject,
@@ -484,7 +485,7 @@ export function parseWooCategories(
     categories.push({
       externalId: id ? `woo:${id}` : `woo:${humanizeSegment(name)}`,
       name: name.slice(0, 80),
-      sourceUrl: asString(entry["permalink"]),
+      sourceUrl: asString(entry["permalink"]) ?? asString(entry["link"]),
       imageUrl: image ? asString(image["src"]) : null,
       description: asString(entry["description"])
         ? htmlToPlainText(asString(entry["description"]) ?? "").slice(0, 1000)
@@ -495,6 +496,148 @@ export function parseWooCategories(
   }
 
   return categories;
+}
+
+/**
+ * WooCommerce classic REST API (`/wp-json/wp/v2/product`) products — the
+ * fallback for stores with the Store API disabled or blocked. Shape:
+ * title/content/excerpt are {rendered} objects, prices are major-unit
+ * strings, images are {src, alt}, attributes carry option values.
+ */
+export function parseWpRestProducts(
+  data: unknown,
+  baseUrl: string,
+  defaultCurrency: string,
+): ExtractedProduct[] {
+  const products: ExtractedProduct[] = [];
+  const origin = new URL(baseUrl).origin;
+
+  for (const entry of asArray(data)) {
+    if (!isJsonObject(entry)) {
+      continue;
+    }
+    const titleRaw = isJsonObject(entry["title"])
+      ? asString(entry["title"]["rendered"])
+      : asString(entry["title"]);
+    const name = titleRaw ? htmlToPlainText(titleRaw) : null;
+    if (!name) {
+      continue;
+    }
+
+    const sourceUrl =
+      resolveHttpUrl(asString(entry["link"]) ?? "", origin) ??
+      resolveHttpUrl(`/product/${asString(entry["slug"]) ?? ""}`, origin);
+    if (!sourceUrl) {
+      continue;
+    }
+
+    const regularPrice = parsePriceValue(entry["regular_price"]);
+    const salePrice = parsePriceValue(entry["sale_price"]);
+    const currentPrice =
+      parsePriceValue(entry["price"]) ?? salePrice ?? regularPrice ?? 0;
+
+    const categories = asArray(entry["categories"]).filter(isJsonObject);
+    const categoryNames = categories
+      .map((category) => asString(category["name"]))
+      .filter((value): value is string => Boolean(value));
+    const primaryCategoryId = categories[0]
+      ? asString(categories[0]["id"])
+      : null;
+
+    const images = imageList(entry["images"], origin);
+    const embedded = entry["_embedded"];
+    const featuredMedia = isJsonObject(embedded)
+      ? asArray(embedded["wp:featuredmedia"]).find(isJsonObject)
+      : undefined;
+    const featuredSrc = featuredMedia
+      ? asString(featuredMedia["source_url"])
+      : null;
+    if (featuredSrc) {
+      for (const image of imageList(featuredSrc, origin)) {
+        if (!images.some((existing) => existing.url === image.url)) {
+          images.unshift(image);
+        }
+      }
+    }
+
+    const attributes: ImportedAttribute[] = [];
+    for (const attribute of asArray(entry["attributes"]).filter(isJsonObject)) {
+      const attributeName = asString(attribute["name"]);
+      const values = asArray(attribute["options"])
+        .map(
+          (option) =>
+            asString(option) ??
+            (isJsonObject(option) ? asString(option["name"]) : null),
+        )
+        .filter((value): value is string => Boolean(value));
+      if (attributeName && values.length > 0) {
+        attributes.push({
+          name: attributeName.slice(0, 80),
+          values: values.slice(0, 20),
+        });
+      }
+    }
+
+    const renderedText = (key: string): string | null => {
+      const field = entry[key];
+      const raw = isJsonObject(field)
+        ? asString(field["rendered"])
+        : asString(field);
+      if (!raw) {
+        return null;
+      }
+      const text = htmlToPlainText(raw);
+      return text.length > 0 ? text : null;
+    };
+    const description =
+      renderedText("content") ?? renderedText("excerpt");
+
+    const tags = asArray(entry["tags"])
+      .map((tag) =>
+        isJsonObject(tag) ? asString(tag["name"]) : asString(tag),
+      )
+      .filter((value): value is string => Boolean(value));
+
+    const availability = parseAvailabilityValue(
+      asString(entry["stock_status"]) ?? "",
+    );
+
+    products.push({
+      sourceUrl,
+      externalId:
+        entry["id"] !== undefined ? `woo-wp:${asString(entry["id"]) ?? ""}` : null,
+      primaryCategoryExternalId: primaryCategoryId
+        ? `woo-wp:${primaryCategoryId}`
+        : null,
+      name: name.slice(0, 240),
+      description: description ? description.slice(0, 4000) : null,
+      brand: null,
+      sku: asString(entry["sku"])?.slice(0, 160) ?? null,
+      price: Math.round(currentPrice * 100) / 100,
+      compareAtPrice:
+        regularPrice !== null && regularPrice > currentPrice
+          ? Math.round(regularPrice * 100) / 100
+          : null,
+      currency: defaultCurrency.toUpperCase(),
+      availability,
+      tags: normaliseTags(tags),
+      collections: normaliseTags(categoryNames),
+      categoryPath: categoryNames[0] ? resolvePathName(categoryNames[0]) : [],
+      images: images.slice(0, 30),
+      attributes,
+      variations: [],
+      sourceHash: hashSource([
+        name,
+        description,
+        currentPrice,
+        regularPrice,
+        availability,
+        images.map((image) => image.url).join(","),
+      ]),
+    });
+  }
+
+  return products;
 }
 
 export function detectPlatform(html: string): string | null {

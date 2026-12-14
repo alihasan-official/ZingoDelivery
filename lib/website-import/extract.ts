@@ -1,16 +1,19 @@
-import { load, type CheerioAPI } from "cheerio";
+import { load, type Cheerio, type CheerioAPI } from "cheerio";
 import type { AnyNode } from "domhandler";
 
 import {
   anchorContext,
   cleanText,
+  collectAllPageImages,
   collectDomImageUrls,
   collectImageUrlsFromJsonLd,
+  embeddedProductCandidates,
   extractBreadcrumbNames,
   extractDocumentDescription,
   extractDocumentTitle,
   extractJsonLdNodes,
   extractMetaKeywords,
+  extractQuotedPathStrings,
   findJsonLdNodes,
   findLongestParagraph,
   hashSource,
@@ -24,7 +27,9 @@ import {
   parseAvailabilityValue,
   parsePriceText,
   parsePriceValue,
+  parseSrcset,
   resolveHttpUrl,
+  upgradeSizedImageUrl,
   type JsonObject,
 } from "./html";
 import {
@@ -38,6 +43,7 @@ import {
 import type {
   CatalogueCategoryLink,
   CataloguePageParse,
+  CatalogueProductCard,
   CatalogueProductLink,
   ExtractedProduct,
   ImportedAttribute,
@@ -545,6 +551,46 @@ function domName($: CheerioAPI): string {
   return extractDocumentTitle($);
 }
 
+function samePageUrl(a: string, b: string): boolean {
+  try {
+    const left = new URL(a);
+    const right = new URL(b);
+    left.hash = "";
+    right.hash = "";
+    return left.toString().replace(/\/$/, "") === right.toString().replace(/\/$/, "");
+  } catch {
+    return a === b;
+  }
+}
+
+const PRICE_IN_TEXT =
+  /(?:৳|\$|€|£|₹|Tk\.?|BDT|USD|EUR|GBP|INR|BDT|taka)?\s*\d[\d.,]*\s*(?:৳|\$|€|£|₹|Tk\.?|BDT|USD|EUR|GBP|INR|taka)?/i;
+
+function priceFromText(text: string): { price: number; currency: string | null } | null {
+  const match = PRICE_IN_TEXT.exec(text);
+  if (!match || !match[0]) {
+    return null;
+  }
+  const price = parsePriceText(match[0]);
+  if (price === null) {
+    return null;
+  }
+  const upper = match[0].toUpperCase();
+  let currency: string | null = null;
+  if (/৳|TK|BDT|TAKA/.test(upper)) {
+    currency = "BDT";
+  } else if (/₹|INR/.test(upper)) {
+    currency = "INR";
+  } else if (/£|GBP/.test(upper)) {
+    currency = "GBP";
+  } else if (/€|EUR/.test(upper)) {
+    currency = "EUR";
+  } else if (/USD/.test(upper)) {
+    currency = "USD";
+  }
+  return { price, currency };
+}
+
 export function extractProduct(
   html: string,
   pageUrl: string,
@@ -561,9 +607,34 @@ export function extractProduct(
 
   const domProduct = domPrice($);
   const jsonPrice = product ? priceInfoFromNode(product) : null;
-  const name = cleanText(
+
+  // JS storefronts (Next/Nuxt/SvelteKit) often ship the whole catalogue in
+  // embedded JSON state while the visible DOM is a shell with no h1/price.
+  const embeddedCandidates = embeddedProductCandidates($, pageUrl, 50);
+  const embeddedExact =
+    embeddedCandidates.find(
+      (candidate) => candidate.url && samePageUrl(candidate.url, pageUrl),
+    ) ?? null;
+  const embeddedMatch =
+    embeddedExact ??
+    embeddedCandidates.find(
+      (candidate) => candidate.price !== null && candidate.imageUrl,
+    ) ??
+    embeddedCandidates.find(
+      (candidate) => candidate.price !== null || candidate.imageUrl,
+    ) ??
+    embeddedCandidates[0] ??
+    null;
+
+  let name = cleanText(
     product ? jsonLdString(product, "name") ?? "" : "",
   ) || domName($);
+  if (!product && embeddedExact?.name) {
+    // The embedded record for this exact URL beats a generic document title.
+    name = embeddedExact.name;
+  } else if (name.length < 2 && embeddedMatch?.name) {
+    name = embeddedMatch.name;
+  }
 
   if (name.length < 2) {
     return null;
@@ -584,10 +655,18 @@ export function extractProduct(
     : null;
 
   const priceInfo: PriceInfo = {
-    price: jsonPrice?.price ?? domProduct.price,
+    price:
+      jsonPrice?.price ??
+      domProduct.price ??
+      (embeddedExact?.price ?? embeddedMatch?.price ?? null),
     compareAtPrice:
       jsonPrice?.compareAtPrice ?? domProduct.compareAtPrice,
-    currency: jsonPrice?.currency ?? domProduct.currency,
+    currency:
+      jsonPrice?.currency ??
+      domProduct.currency ??
+      embeddedExact?.currency ??
+      embeddedMatch?.currency ??
+      null,
     availability: jsonPrice?.availability ?? domProduct.availability,
   };
 
@@ -612,17 +691,31 @@ export function extractProduct(
   const images: ImportedImage[] = [];
   const imageSeen = new Set<string>();
   const addImage = (image: ImportedImage): void => {
-    if (images.length >= MAX_IMAGES || imageSeen.has(image.url)) {
+    if (images.length >= MAX_IMAGES) {
       return;
     }
-    imageSeen.add(image.url);
-    images.push(image);
+    const url = upgradeSizedImageUrl(image.url);
+    if (imageSeen.has(url)) {
+      return;
+    }
+    imageSeen.add(url);
+    images.push({ url, alt: image.alt });
   };
 
   for (const image of collectImageUrlsFromJsonLd(nodes, pageUrl, MAX_IMAGES)) {
     addImage(image);
   }
   for (const image of collectDomImageUrls($, pageUrl, MAX_IMAGES)) {
+    addImage(image);
+  }
+  // Embedded-JSON image for this product, then the imgdownloader-style
+  // full-page harvest (lazy data-*, srcset, <source>, background CSS,
+  // gallery links) so no product image is missed on JS-rendered pages.
+  const embeddedImage = embeddedExact?.imageUrl ?? embeddedMatch?.imageUrl ?? null;
+  if (embeddedImage) {
+    addImage({ url: embeddedImage, alt: name });
+  }
+  for (const image of collectAllPageImages($, pageUrl, MAX_IMAGES)) {
     addImage(image);
   }
 
@@ -745,7 +838,10 @@ export function extractProduct(
 }
 
 const GENERIC_ANCHOR_TEXT =
-  /^(?:home|home page|shop all|view all|see all|all products|products|next|previous|prev|back|cart|checkout|account|login|register|wishlist|compare|search|menu|more|learn more|read more|shop now|buy now|contact|about|blog|faq|help|track order|returns|shipping|privacy|terms)$/i;
+  /^(?:home|home page|shop all|view all|see all|all products|products|next|previous|prev|back|cart|checkout|account|login|register|wishlist|compare|search|menu|more|learn more|read more|shop now|buy now|add to cart|contact|about|blog|faq|help|track order|returns|shipping|privacy|terms)$/i;
+
+const PRICE_ONLY_TEXT =
+  /^(?:৳|\$|€|£|₹|tk\.?|bdt|usd|eur|gbp|inr)?\s*[\d.,]+\s*(?:৳|\$|€|£|₹|tk\.?|bdt|usd|eur|gbp|inr|taka)?$/i;
 
 function anchorName($: CheerioAPI, element: AnyNode): string {
   const node = $(element);
@@ -756,6 +852,94 @@ function anchorName($: CheerioAPI, element: AnyNode): string {
       node.find("img").first().attr("alt") ||
       "",
   );
+}
+
+function isUsableCardName(text: string): boolean {
+  const clean = cleanText(text);
+  return (
+    clean.length >= 2 &&
+    clean.length <= 200 &&
+    !GENERIC_ANCHOR_TEXT.test(clean) &&
+    !PRICE_ONLY_TEXT.test(clean)
+  );
+}
+
+function imageFromNode(
+  node: Cheerio<AnyNode>,
+  baseUrl: string,
+): string | null {
+  const candidates = [
+    node.attr("data-zoom-image"),
+    node.attr("data-large_image"),
+    node.attr("data-large-image"),
+    node.attr("data-original"),
+    node.attr("data-lazy-src"),
+    node.attr("data-lazy"),
+    node.attr("data-src"),
+    node.attr("data-srcset") ? parseSrcset(node.attr("data-srcset") ?? "") : null,
+    node.attr("srcset") ? parseSrcset(node.attr("srcset") ?? "") : null,
+    node.attr("content"),
+    node.attr("src"),
+  ];
+  for (const candidate of candidates) {
+    if (candidate) {
+      const resolved = resolveHttpUrl(candidate, baseUrl);
+      if (resolved) {
+        return upgradeSizedImageUrl(resolved);
+      }
+    }
+  }
+  return null;
+}
+
+function cardNameFromContainer(
+  container: Cheerio<AnyNode>,
+): string | null {
+  const heading = container.find("h1, h2, h3, h4").first().text();
+  if (isUsableCardName(heading)) {
+    return cleanText(heading).slice(0, 200);
+  }
+  const titled = container
+    .find('[class*="title"], [class*="name"]')
+    .first()
+    .text();
+  if (isUsableCardName(titled)) {
+    return cleanText(titled).slice(0, 200);
+  }
+  return null;
+}
+
+function cardPriceFromContainer(
+  container: Cheerio<AnyNode>,
+  $: CheerioAPI,
+): { price: number | null; currency: string | null } {
+  const holder: {
+    value: { price: number; currency: string | null } | null;
+  } = { value: null };
+  container
+    .find('[class*="price"], [itemprop="price"], ins')
+    .each((_, element) => {
+      if (holder.value) {
+        return false;
+      }
+      const parsed = priceFromText(cleanText($(element).text()));
+      if (parsed) {
+        holder.value = parsed;
+      }
+      return;
+    });
+  if (holder.value) {
+    return { price: holder.value.price, currency: holder.value.currency };
+  }
+  const text = cleanText(container.text());
+  const match = PRICE_IN_TEXT.exec(text);
+  if (match && match[0] && /(?:৳|\$|€|£|₹|tk|bdt|usd|eur|gbp|inr|taka)/i.test(match[0])) {
+    const parsed = priceFromText(match[0]);
+    if (parsed) {
+      return { price: parsed.price, currency: parsed.currency };
+    }
+  }
+  return { price: null, currency: null };
 }
 
 export function parseCataloguePage(
@@ -771,20 +955,51 @@ export function parseCataloguePage(
   const categorySeen = new Set<string>();
   const productSeen = new Set<string>();
   const nextSeen = new Set<string>();
+  const cardByUrl = new Map<string, CatalogueProductCard>();
+
+  const upsertCard = (card: CatalogueProductCard): void => {
+    if (!card.url || cardByUrl.size >= 300 && !cardByUrl.has(card.url)) {
+      return;
+    }
+    const existing = cardByUrl.get(card.url);
+    if (!existing) {
+      cardByUrl.set(card.url, card);
+      return;
+    }
+    if (!existing.imageUrl && card.imageUrl) {
+      existing.imageUrl = card.imageUrl;
+    }
+    if (existing.price === null && card.price !== null) {
+      existing.price = card.price;
+      existing.currency = card.currency;
+    }
+    if (card.name && card.name.length > existing.name.length) {
+      existing.name = card.name;
+    }
+  };
 
   const resolvedPageUrl = new URL(pageUrl);
-  const currentPageNumber = (() => {
-    const pageParam =
-      resolvedPageUrl.searchParams.get("page") ??
-      resolvedPageUrl.searchParams.get("paged") ??
-      resolvedPageUrl.searchParams.get("p");
-    const match = pageParam ? Number.parseInt(pageParam, 10) : NaN;
-    if (Number.isFinite(match) && match > 0) {
-      return match;
+  const pageNumberOf = (url: URL): number | null => {
+    const param =
+      url.searchParams.get("page") ??
+      url.searchParams.get("paged") ??
+      url.searchParams.get("p");
+    if (param) {
+      const parsed = Number.parseInt(param, 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        return parsed;
+      }
     }
-    const pathMatch = /\/(?:page|paged)\/(\d+)/i.exec(resolvedPageUrl.pathname);
-    return pathMatch ? Number.parseInt(pathMatch[1], 10) : 1;
-  })();
+    const match = /\/(?:page|paged)\/(\d+)/i.exec(url.pathname);
+    if (match) {
+      const parsed = Number.parseInt(match[1] ?? "", 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    }
+    return null;
+  };
+  const currentPageNumber = pageNumberOf(resolvedPageUrl) ?? 1;
+  const stripPagePath = (pathname: string): string =>
+    pathname.replace(/\/(?:page|paged)\/\d+\/?$/i, "") || "/";
 
   const addNext = (raw: string | null | undefined): void => {
     if (!raw || nextPageUrls.length >= 10) {
@@ -805,12 +1020,76 @@ export function parseCataloguePage(
     addNext(resolveHttpUrl(relNext, pageUrl));
   }
 
-  const navContext = $(
-    "header a[href], nav a[href], [role='navigation'] a[href], main a[href], footer a[href]",
-  );
+  // Embedded JSON state (Next __NEXT_DATA__, Nuxt payloads, JSON-LD) is
+  // computed once: it feeds both cards here and the hydration fallback.
+  const embeddedCandidates = embeddedProductCandidates($, pageUrl, 120);
 
-  navContext.each((_, element) => {
-    if (productLinks.length > 600 && categoryLinks.length > 250) {
+  const addProductLink = (cleaned: string): void => {
+    if (productSeen.size >= 700 || productSeen.has(cleaned)) {
+      return;
+    }
+    productSeen.add(cleaned);
+    productLinks.push({ url: cleaned });
+  };
+
+  const buildCard = (
+    node: Cheerio<AnyNode>,
+    cleaned: string,
+    anchorText: string,
+  ): CatalogueProductCard | null => {
+    const container =
+      node.closest(
+        'li, article, [class*="product-card"], [class*="product__card"], [class*="product-item"], [class*="product-tile"], [class*="product"], [class*="card"], [class*="tile"], [class*="listing"]',
+      ).length > 0
+        ? node.closest(
+            'li, article, [class*="product-card"], [class*="product__card"], [class*="product-item"], [class*="product-tile"], [class*="product"], [class*="card"], [class*="tile"], [class*="listing"]',
+          )
+        : node.parent();
+
+    let name: string | null = null;
+    if (isUsableCardName(anchorText)) {
+      name = cleanText(anchorText).slice(0, 200);
+    } else {
+      name = cardNameFromContainer(container);
+    }
+    if (!name) {
+      const alt =
+        node.find("img").first().attr("alt") ??
+        container.find("img").first().attr("alt") ??
+        node.attr("title") ??
+        node.attr("aria-label") ??
+        "";
+      if (isUsableCardName(alt)) {
+        name = cleanText(alt).slice(0, 200);
+      }
+    }
+    if (!name) {
+      return null;
+    }
+
+    let imageUrl =
+      imageFromNode(node.find("img").first(), pageUrl) ??
+      imageFromNode(container.find("img").first(), pageUrl);
+    if (!imageUrl) {
+      const backgroundRe = /url\(\s*['"]?([^'")]+)['"]?\s*\)/i;
+      container.find("[style]").each((_, styled) => {
+        if (imageUrl) {
+          return false;
+        }
+        const match = backgroundRe.exec($(styled).attr("style") ?? "");
+        if (match?.[1]) {
+          imageUrl = resolveHttpUrl(match[1], pageUrl);
+        }
+        return;
+      });
+    }
+
+    const { price, currency } = cardPriceFromContainer(container, $);
+    return { url: cleaned, name, imageUrl, price, currency };
+  };
+
+  $("a[href]").each((_, element) => {
+    if (productLinks.length > 700 && categoryLinks.length > 300) {
       return false;
     }
     const node = $(element);
@@ -819,10 +1098,7 @@ export function parseCataloguePage(
       return;
     }
     const cleaned = cleanCrawlUrl(resolveHttpUrl(href, pageUrl) ?? "", sourceUrl);
-    if (!cleaned) {
-      return;
-    }
-    if (cleaned === pageUrl) {
+    if (!cleaned || cleaned === pageUrl) {
       return;
     }
     const url = new URL(cleaned);
@@ -832,45 +1108,76 @@ export function parseCataloguePage(
 
     const text = anchorName($, element);
     const context = anchorContext(node);
-    const productContext = /(?:^|[\s_-])(?:product|product-card|product-item|card-product|item-card)(?:$|[\s_-])/i.test(
+    const likelyProduct = isLikelyProductUrl(cleaned);
+    const likelyCategory = isLikelyCategoryUrl(cleaned);
+    const segments = url.pathname.split("/").filter(Boolean);
+    const inMain =
+      node.closest('main, article, [role="main"]').length > 0;
+    const inChrome =
+      node.closest("header, footer, nav").length > 0 && !inMain;
+    const cardClass = /(?:product|card|item|listing|tile|goods)/i.test(
       context.className,
     );
     const hasProductData =
       node.closest("[data-product-id], [data-product], [data-handle]").length >
       0;
-    const likelyProduct = isLikelyProductUrl(cleaned);
-    const likelyCategory = isLikelyCategoryUrl(cleaned);
+    const hasImage = node.find("img").length > 0;
+    const inHeading =
+      node.closest("h1, h2, h3, h4").length > 0;
 
-    if (
-      likelyProduct ||
+    let score = 0;
+    if (likelyProduct) score += 50;
+    if (likelyCategory) score -= 30;
+    if (hasProductData) score += 40;
+    if (cardClass) score += 25;
+    if (hasImage) score += 15;
+    if (context.hasPrice) score += 20;
+    if (inMain) score += 10;
+    if (inHeading) score += 10;
+    if (segments.length >= 3) score += 8;
+    else if (segments.length === 2) score += 4;
+    if (inChrome) score -= 5;
+    if (GENERIC_ANCHOR_TEXT.test(text) || PRICE_ONLY_TEXT.test(text)) {
+      score -= 30;
+    }
+
+    const isProduct =
+      score >= 40 ||
       (hasProductData && !likelyCategory) ||
-      (productContext && (context.hasPrice || context.parentText.length > 0))
-    ) {
-      if (productSeen.size >= 700) {
-        return;
-      }
-      if (!productSeen.has(cleaned)) {
-        productSeen.add(cleaned);
-        productLinks.push({ url: cleaned });
-      }
+      (likelyProduct && !likelyCategory);
 
-      // A product-card link also often points at a category from a menu.
-      // Only treat it as a category when the URL clearly says so.
+    if (isProduct) {
+      addProductLink(cleaned);
+      const card = buildCard(node, cleaned, text);
+      if (card) {
+        upsertCard(card);
+      }
       if (!likelyCategory) {
         return;
       }
     }
 
-    if (!likelyCategory) {
+    if (!text || text.length < 2 || text.length > 100) {
       return;
     }
-
-    if (
-      !text ||
-      GENERIC_ANCHOR_TEXT.test(text) ||
-      text.length < 2 ||
-      text.length > 100
-    ) {
+    // Custom shops often use bare slugs for categories (/shoes, /sale).
+    // Menu/nav links with short labels and no product signals qualify.
+    const inMenu =
+      node.closest(
+        'nav, header, footer, [class*="menu"], [class*="nav"], [role="navigation"]',
+      ).length > 0;
+    const categoryFallback =
+      inMenu &&
+      !isProduct &&
+      !hasImage &&
+      !cardClass &&
+      segments.length >= 1 &&
+      segments.length <= 3 &&
+      !/\.(?:html?|php|aspx?|xml|json)$/i.test(url.pathname);
+    if (!likelyCategory && !categoryFallback) {
+      return;
+    }
+    if (GENERIC_ANCHOR_TEXT.test(text)) {
       return;
     }
 
@@ -893,9 +1200,89 @@ export function parseCataloguePage(
       name: text.slice(0, 80),
       path,
     });
+    return;
   });
 
-  $('a[href*="page="], a[href*="/page/"]').each((_, element) => {
+  // Products that only exist in embedded JSON state (JS shells with no
+  // server-rendered anchors): same-site product-shaped records qualify
+  // even with slug-only URLs.
+  for (const candidate of embeddedCandidates) {
+    if (!candidate.url || !candidate.name) {
+      continue;
+    }
+    const cleaned = cleanCrawlUrl(candidate.url, sourceUrl);
+    if (!cleaned || cleaned === pageUrl) {
+      continue;
+    }
+    const candidateUrl = new URL(cleaned);
+    if (
+      isUtilityPath(candidateUrl.pathname) ||
+      isLikelyCategoryUrl(cleaned)
+    ) {
+      continue;
+    }
+    addProductLink(cleaned);
+    upsertCard({
+      url: cleaned,
+      name: candidate.name.slice(0, 200),
+      imageUrl: candidate.imageUrl
+        ? upgradeSizedImageUrl(candidate.imageUrl)
+        : null,
+      price: candidate.price,
+      currency: candidate.currency,
+    });
+  }
+
+  // RSC/flight payloads and inline state: quoted URL strings that were
+  // never rendered as anchors. Strict product-shape filtering keeps
+  // asset/API routes out.
+  if (productLinks.length < 700) {
+    for (const raw of extractQuotedPathStrings(html, pageUrl, 400)) {
+      const cleaned = cleanCrawlUrl(raw, sourceUrl);
+      if (!cleaned || cleaned === pageUrl) {
+        continue;
+      }
+      const quotedUrl = new URL(cleaned);
+      const firstSegment = (
+        quotedUrl.pathname.split("/").filter(Boolean)[0] ?? ""
+      ).toLowerCase();
+      if (
+        ["_next", "_nuxt", "api", "static", "assets", "_vercel", "cdn-cgi"].includes(
+          firstSegment,
+        ) ||
+        isUtilityPath(quotedUrl.pathname) ||
+        /\.(?:js|css|json|xml|png|jpe?g|webp|svg|ico|woff2?|txt|map)(?:\?|$)/i.test(
+          quotedUrl.pathname,
+        )
+      ) {
+        continue;
+      }
+      if (isLikelyProductUrl(cleaned)) {
+        addProductLink(cleaned);
+      } else if (
+        categoryLinks.length === 0 &&
+        isLikelyCategoryUrl(cleaned) &&
+        !productSeen.has(cleaned)
+      ) {
+        const path = categoryPathFromUrl(cleaned, "");
+        if (path.length > 0) {
+          const key = path.join(" / ").toLowerCase();
+          if (!categorySeen.has(key)) {
+            categorySeen.add(key);
+            categoryLinks.push({
+              url: cleaned,
+              name: path[path.length - 1] ?? path[0] ?? "Category",
+              path,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  $(
+    'a[href*="page="], a[href*="/page/"], a[href*="paged="], a[rel="next"]',
+  ).each((_, element) => {
     if (nextPageUrls.length >= 10) {
       return false;
     }
@@ -905,28 +1292,26 @@ export function parseCataloguePage(
       return;
     }
     const cleaned = cleanCrawlUrl(resolveHttpUrl(raw, pageUrl) ?? "", sourceUrl);
-    if (!cleaned) {
-      return;
-    }
-    if (cleaned === pageUrl) {
+    if (!cleaned || cleaned === pageUrl) {
       return;
     }
     const url = new URL(cleaned);
-    if (url.pathname !== resolvedPageUrl.pathname) {
+    if (isUtilityPath(url.pathname)) {
       return;
     }
-    const pageParam = url.searchParams.get("page") ?? url.searchParams.get("paged");
-    const pathMatch = /\/(?:page|paged)\/(\d+)/i.exec(url.pathname);
-    const candidateNumber = pageParam
-      ? Number.parseInt(pageParam, 10)
-      : pathMatch
-        ? Number.parseInt(pathMatch[1], 10)
-        : NaN;
-    if (Number.isFinite(candidateNumber) && candidateNumber > currentPageNumber) {
+    const candidateNumber = pageNumberOf(url);
+    const sameBase =
+      stripPagePath(url.pathname) === stripPagePath(resolvedPageUrl.pathname);
+    if (
+      sameBase &&
+      candidateNumber !== null &&
+      candidateNumber > currentPageNumber
+    ) {
       addNext(cleaned);
+      return;
     }
     const label = cleanText(node.text());
-    if (/^(?:next|›|»|→)$/i.test(label)) {
+    if (/^(?:next|›|»|→|>)$/i.test(label) && sameBase) {
       addNext(cleaned);
     }
     return;
@@ -940,13 +1325,14 @@ export function parseCataloguePage(
     hasProductStructuredData:
       findJsonLdNodes(nodes, "Product").length > 0 ||
       findJsonLdNodes(nodes, "ProductGroup").length > 0 ||
+      embeddedCandidates.length > 0 ||
       metaContent($, "og:type")?.toLowerCase() === "product",
     categoryLinks,
     productLinks,
     nextPageUrls,
+    productCards: [...cardByUrl.values()],
   };
 }
-
 export function parseSitemapXml(
   xml: string,
   sitemapUrl: string,

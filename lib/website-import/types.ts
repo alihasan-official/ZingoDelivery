@@ -50,6 +50,20 @@ export type CatalogueProductLink = {
   url: string;
 };
 
+/**
+ * A product card as seen on a listing/category page (name, image, price
+ * next to the link). Stored immediately during a scan so JS-shell detail
+ * pages still yield usable products; replaced by full extraction when the
+ * detail page parses.
+ */
+export type CatalogueProductCard = {
+  url: string;
+  name: string;
+  imageUrl: string | null;
+  price: number | null;
+  currency: string | null;
+};
+
 export type CatalogueLinks = {
   categoryLinks: CatalogueCategoryLink[];
   productLinks: CatalogueProductLink[];
@@ -62,6 +76,7 @@ export type CataloguePageParse = CatalogueLinks & {
   imageUrl: string | null;
   breadcrumbNames: string[];
   hasProductStructuredData: boolean;
+  productCards: CatalogueProductCard[];
 };
 
 export type SitemapContent = {
