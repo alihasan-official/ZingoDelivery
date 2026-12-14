@@ -632,6 +632,42 @@ export class WebsiteFetcher {
     }
   }
 
+  /**
+   * JSON from the source's own API subdomain (api.example.com for
+   * www.example.com). Callers must validate the host with
+   * isSameRegistrableDomain first; SSRF hostname checks still apply.
+   */
+  async fetchJsonExternal(url: string, maxBytes = 12 * 1024 * 1024): Promise<unknown> {
+    const result = await this.requestText(new URL(url), {
+      maxBytes,
+      skipRobots: true,
+      external: true,
+      expected: "json",
+    });
+
+    try {
+      return JSON.parse(result.text) as unknown;
+    } catch {
+      throw new WebsiteFetchError(
+        `The site returned invalid JSON from ${new URL(url).pathname}.`,
+      );
+    }
+  }
+
+  /**
+   * Static JS asset text (same-site only) used to discover the API base
+   * URL embedded in a JS storefront's bundles.
+   */
+  async fetchScriptText(url: string, maxBytes = 1_500_000): Promise<string> {
+    const result = await this.requestText(new URL(url), {
+      maxBytes,
+      skipRobots: true,
+      external: false,
+      expected: "xml",
+    });
+    return result.text;
+  }
+
   async fetchImage(
     url: string,
     maxBytes = 12 * 1024 * 1024,

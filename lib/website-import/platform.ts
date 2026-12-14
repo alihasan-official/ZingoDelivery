@@ -8,7 +8,11 @@ import {
   resolveHttpUrl,
   type JsonObject,
 } from "./html";
-import { humanizeSegment, normaliseTags } from "./urlSafety";
+import {
+  humanizeSegment,
+  isSameRegistrableDomain,
+  normaliseTags,
+} from "./urlSafety";
 import type {
   ExtractedProduct,
   ImportedAttribute,
@@ -631,6 +635,337 @@ export function parseWpRestProducts(
         description,
         currentPrice,
         regularPrice,
+        availability,
+        images.map((image) => image.url).join(","),
+      ]),
+    });
+  }
+
+  return products;
+}
+
+/**
+ * Finds candidate API base URLs embedded in page/bundle text: direct
+ * api.* hosts and common config keys (baseUrl, apiBaseUrl,
+ * NEXT_PUBLIC_*_API). Only same-registrable-domain hosts qualify, so a
+ * source's own API subdomain is allowed but third parties are not.
+ */
+export function findApiBaseCandidates(
+  text: string,
+  sourceUrl: string,
+): string[] {
+  const candidates = new Set<string>();
+  const patterns = [
+    /https?:\/\/api\.[a-z0-9.-]+/gi,
+    /\bbaseurl\s*[:=]\s*["'](https?:\/\/[^"']+)["']/gi,
+    /\bapibaseurl\s*[:=]\s*["'](https?:\/\/[^"']+)["']/gi,
+    /\bapiurl\s*[:=]\s*["'](https?:\/\/[^"']+)["']/gi,
+    /\bnext_public_[a-z0-9_]*api[a-z0-9_]*\s*[:=]\s*["'](https?:\/\/[^"']+)["']/gi,
+  ];
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      const raw = match[1] ?? match[0];
+      try {
+        const url = new URL(raw);
+        if (
+          url.protocol !== "http:" &&
+          url.protocol !== "https:"
+        ) {
+          continue;
+        }
+        url.pathname = "";
+        url.search = "";
+        if (isSameRegistrableDomain(url, sourceUrl)) {
+          candidates.add(url.origin);
+        }
+      } catch {
+        // Not a usable URL; ignore this match.
+      }
+    }
+  }
+  return [...candidates];
+}
+
+function findProductList(data: unknown): unknown[] {
+  if (Array.isArray(data)) {
+    return data;
+  }
+  if (!isJsonObject(data)) {
+    return [];
+  }
+  const keys = ["payload", "products", "data", "items", "results", "catalog"];
+  for (const key of keys) {
+    const value = data[key];
+    if (Array.isArray(value)) {
+      return value;
+    }
+    if (isJsonObject(value)) {
+      const nested = findProductList(value);
+      if (nested.length > 0) {
+        return nested;
+      }
+    }
+  }
+  return [];
+}
+
+function genericImageUrls(entry: JsonObject, apiOrigin: string): ImportedImage[] {
+  const images: ImportedImage[] = [];
+  const seen = new Set<string>();
+  const add = (value: unknown): void => {
+    if (typeof value !== "string" || !value.trim()) {
+      return;
+    }
+    const resolved = resolveHttpUrl(value, apiOrigin);
+    if (resolved && !seen.has(resolved)) {
+      seen.add(resolved);
+      images.push({ url: resolved, alt: null });
+    }
+  };
+
+  const fromObject = (value: JsonObject): void => {
+    // One entry per image object: prefer its largest rendition instead of
+    // downloading thumb/mobile/full variants of the same picture.
+    for (const key of ["full", "src", "url", "source_url", "mobile", "thumb", "thumbnail"]) {
+      const before = images.length;
+      add(value[key]);
+      if (images.length > before) {
+        break;
+      }
+    }
+  };
+
+  for (const key of ["images", "media", "photos", "gallery"]) {
+    const value = entry[key];
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === "string") {
+          add(item);
+        } else if (isJsonObject(item)) {
+          fromObject(item);
+        }
+      }
+    } else if (isJsonObject(value)) {
+      fromObject(value);
+    } else if (typeof value === "string") {
+      add(value);
+    }
+  }
+  add(entry["image_url"]);
+  add(entry["imageUrl"]);
+  add(entry["image"]);
+  add(entry["thumbnail"]);
+  add(entry["featured_image"]);
+
+  return images.slice(0, 30);
+}
+
+function stripLayerSuffix(name: string): string {
+  return cleanText(name.replace(/\s*\(\d+(?:st|nd|rd|th)\s+layer\)$/i, ""));
+}
+
+function genericCategoryPath(entry: JsonObject): string[] {
+  const categories = asArray(entry["categories"]);
+  const named = categories
+    .map((category) => {
+      if (typeof category === "string") {
+        return { name: category, parentName: null as string | null };
+      }
+      if (isJsonObject(category)) {
+        const name = asString(category["name"]) ?? asString(category["title"]);
+        const parent = category["parent"];
+        const parentName = isJsonObject(parent)
+          ? asString(parent["name"]) ?? asString(parent["title"])
+          : asString(parent);
+        return { name, parentName };
+      }
+      return { name: null, parentName: null };
+    })
+    .filter(
+      (category): category is { name: string; parentName: string | null } =>
+        Boolean(category.name),
+    );
+
+  if (named.length > 0) {
+    const leaf =
+      [...named].reverse().find((category) => category.parentName) ??
+      named[named.length - 1];
+    if (leaf) {
+      const path = leaf.parentName
+        ? [stripLayerSuffix(leaf.parentName), stripLayerSuffix(leaf.name)]
+        : [stripLayerSuffix(leaf.name)];
+      return path.filter((part, index, list) => part && list.indexOf(part) === index);
+    }
+  }
+
+  const singular = entry["category"];
+  if (typeof singular === "string" && singular.trim()) {
+    return [cleanText(singular)];
+  }
+  if (isJsonObject(singular)) {
+    const name = asString(singular["name"]) ?? asString(singular["title"]);
+    if (name) {
+      return [cleanText(name)];
+    }
+  }
+  const flat =
+    asString(entry["category_name"]) ??
+    asString(entry["categoryName"]) ??
+    asString(entry["category_title"]);
+  return flat ? [cleanText(flat)] : [];
+}
+
+/**
+ * Generic JSON catalogue parser for custom JS storefront APIs
+ * (e.g. DeliveryHobe's `/v2/web/products`). Field aliases cover the
+ * common shapes; `v2` style uses the storefront's `{origin}/product/{id}`
+ * product URL pattern, other styles prefer an explicit entry URL.
+ */
+export function parseGenericApiProducts(
+  data: unknown,
+  options: {
+    apiBaseUrl: string;
+    sourceOrigin: string;
+    style: "v2" | "generic";
+    defaultCurrency: string;
+  },
+): ExtractedProduct[] {
+  const products: ExtractedProduct[] = [];
+  const apiOrigin = new URL(options.apiBaseUrl).origin;
+  const sourceOrigin = new URL(options.sourceOrigin).origin;
+
+  for (const entry of findProductList(data)) {
+    if (!isJsonObject(entry)) {
+      continue;
+    }
+    const name =
+      asString(entry["name"]) ??
+      asString(entry["title"]) ??
+      asString(entry["product_name"]) ??
+      asString(entry["productName"]);
+    if (!name) {
+      continue;
+    }
+
+    const idValue = entry["id"];
+    const id =
+      typeof idValue === "number" || typeof idValue === "string"
+        ? String(idValue)
+        : null;
+    const slug = asString(entry["slug"]);
+
+    const explicitUrl =
+      asString(entry["url"]) ??
+      asString(entry["link"]) ??
+      asString(entry["permalink"]) ??
+      asString(entry["href"]);
+    let sourceUrl: string | null = explicitUrl
+      ? resolveHttpUrl(explicitUrl, sourceOrigin)
+      : null;
+    if (!sourceUrl && options.style === "v2" && id) {
+      sourceUrl = resolveHttpUrl(`/product/${id}`, sourceOrigin);
+    }
+    if (!sourceUrl && slug) {
+      sourceUrl = resolveHttpUrl(`/products/${slug}`, sourceOrigin);
+    }
+    if (!sourceUrl && id) {
+      sourceUrl = resolveHttpUrl(`/product/${id}`, sourceOrigin);
+    }
+    if (!sourceUrl) {
+      continue;
+    }
+
+    const selling = parsePriceValue(entry["selling_price"]);
+    const discounted = parsePriceValue(entry["discounted_price"]);
+    const current =
+      discounted !== null && discounted > 0
+        ? discounted
+        : selling ??
+          parsePriceValue(entry["sale_price"]) ??
+          parsePriceValue(entry["price"]) ??
+          parsePriceValue(entry["final_price"]) ??
+          parsePriceValue(entry["current_price"]) ??
+          parsePriceValue(entry["amount"]) ??
+          0;
+    const compareCandidate =
+      parsePriceValue(entry["mrp"]) ??
+      parsePriceValue(entry["compare_at_price"]) ??
+      parsePriceValue(entry["regular_price"]) ??
+      parsePriceValue(entry["comparePrice"]) ??
+      parsePriceValue(entry["original_price"]);
+    const compareAtPrice =
+      compareCandidate !== null && compareCandidate > current
+        ? Math.round(compareCandidate * 100) / 100
+        : null;
+
+    const descriptionRaw =
+      asString(entry["long_description"]) ??
+      asString(entry["description"]) ??
+      asString(entry["short_description"]);
+    const description = descriptionRaw
+      ? htmlToPlainText(descriptionRaw).slice(0, 4000) || null
+      : null;
+
+    const tagsRaw = entry["tags"];
+    const tags = Array.isArray(tagsRaw)
+      ? tagsRaw.map((tag) =>
+          typeof tag === "string"
+            ? tag
+            : isJsonObject(tag)
+              ? asString(tag["name"])
+              : null,
+        )
+      : typeof tagsRaw === "string"
+        ? tagsRaw.split(",")
+        : [];
+
+    let availability =
+      parseAvailabilityValue(asString(entry["stock_status"]) ?? "") ??
+      parseAvailabilityValue(asString(entry["availability"]) ?? "") ??
+      parseAvailabilityValue(entry["product_status"]);
+    if (entry["is_available_now"] === false) {
+      availability = "out_of_stock";
+    } else if (entry["is_available_now"] === true && !availability) {
+      availability = "in_stock";
+    } else if (entry["in_stock"] === false) {
+      availability = "out_of_stock";
+    }
+
+    const categoryPath = genericCategoryPath(entry);
+    const images = genericImageUrls(entry, apiOrigin);
+    const currencyRaw =
+      asString(entry["currency"]) ??
+      asString(entry["currency_code"]) ??
+      asString(entry["currencyCode"]);
+    const sku = asString(entry["sku"]) ?? asString(entry["code"]);
+
+    products.push({
+      sourceUrl,
+      externalId: id ? `api:${id}` : sku ? `api-sku:${sku}` : null,
+      primaryCategoryExternalId: null,
+      name: name.slice(0, 240),
+      description,
+      brand: asString(entry["brand"])?.slice(0, 120) ?? null,
+      sku: sku ? sku.slice(0, 160) : null,
+      price: Math.round(current * 100) / 100,
+      compareAtPrice,
+      currency: (currencyRaw ?? options.defaultCurrency ?? "BDT")
+        .toUpperCase()
+        .slice(0, 8),
+      availability,
+      tags: normaliseTags(
+        tags.filter((tag): tag is string => Boolean(tag)),
+      ),
+      collections: normaliseTags(categoryPath),
+      categoryPath,
+      images,
+      attributes: [],
+      variations: [],
+      sourceHash: hashSource([
+        name,
+        description,
+        current,
+        compareAtPrice,
         availability,
         images.map((image) => image.url).join(","),
       ]),

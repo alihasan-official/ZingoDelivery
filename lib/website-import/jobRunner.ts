@@ -25,6 +25,8 @@ import { WebsiteFetcher, WebsiteFetchError } from "./fetch";
 import { hashSource, isJsonObject } from "./html";
 import {
   detectPlatform,
+  findApiBaseCandidates,
+  parseGenericApiProducts,
   parseShopifyCollections,
   parseShopifyProducts,
   parseWooCategories,
@@ -38,6 +40,7 @@ import {
   humanizeSegment,
   isLikelyCategoryUrl,
   isLikelyProductUrl,
+  isSameRegistrableDomain,
   isUtilityPath,
   normaliseTags,
 } from "./urlSafety";
@@ -64,6 +67,14 @@ const DEFAULT_BUDGET_MS = 25_000;
 const STALE_PAGE_MS = 120_000;
 const MAX_EVENTS_PER_JOB = 500;
 const MAX_IMAGES_PER_PRODUCT = 30;
+const API_PAGE_LIMIT = 50;
+const API_PROBES: Array<{ path: string; style: "v2" | "generic" }> = [
+  { path: `/v2/web/products?limit=${API_PAGE_LIMIT}&page=1`, style: "v2" },
+  { path: `/api/products?limit=${API_PAGE_LIMIT}&page=1`, style: "generic" },
+  { path: `/api/v1/products?limit=${API_PAGE_LIMIT}&page=1`, style: "generic" },
+  { path: `/api/store/products?limit=${API_PAGE_LIMIT}&page=1`, style: "generic" },
+  { path: `/api/v2/web/products?limit=${API_PAGE_LIMIT}&page=1`, style: "v2" },
+];
 
 type RunTrigger = "admin" | "cron";
 
@@ -1031,8 +1042,22 @@ class WebsiteJobRunner {
 
       await this.log(
         "warn",
-        "No public Shopify/WooCommerce catalogue feed was found. Falling back to page discovery.",
+        "No public Shopify/WooCommerce catalogue feed was found. Checking for a store JSON API and falling back to page discovery.",
       );
+    }
+
+    // JS storefronts with no server-rendered catalogue: discover the
+    // site's own JSON API (embedded in its JS bundles) and read it.
+    if (await this.tryApiDiscovery(html, fetched.finalUrl)) {
+      await this.patchJob({
+        platform: "api",
+        stage: "Reading the store catalogue API feed",
+      });
+      await this.log(
+        "success",
+        "Store JSON API detected in the site's JavaScript. Reading products directly from the API feed.",
+      );
+      return;
     }
 
     const parsed = parseCataloguePage(html, fetched.finalUrl, this.source.source_url);
@@ -1150,6 +1175,134 @@ class WebsiteJobRunner {
       ]);
     }
     return products.length;
+  }
+
+  private async processApiProductsPage(
+    data: unknown,
+    pageUrl: string,
+  ): Promise<number> {
+    if (!isSameRegistrableDomain(pageUrl, this.source.source_url)) {
+      return 0;
+    }
+    const style = pageUrl.includes("/v2/web/products") ? "v2" : "generic";
+    const products = parseGenericApiProducts(data, {
+      apiBaseUrl: new URL(pageUrl).origin,
+      sourceOrigin: new URL(this.source.source_url).origin,
+      style,
+      defaultCurrency: this.source.currency,
+    });
+
+    for (const product of products) {
+      if (this.job.products_found >= this.source.max_products) {
+        break;
+      }
+      await this.storeExtractedProduct(product, null);
+    }
+
+    if (
+      products.length >= API_PAGE_LIMIT &&
+      this.job.products_found < this.source.max_products
+    ) {
+      const next = new URL(pageUrl);
+      const page = Number.parseInt(next.searchParams.get("page") ?? "1", 10);
+      next.searchParams.set("page", String(page + 1));
+      await this.enqueuePages([
+        { url: next.toString(), kind: "api_products", depth: 1 },
+      ]);
+    }
+    return products.length;
+  }
+
+  /**
+   * JS storefronts (Next.js SPAs) often render nothing server-side and
+   * load the catalogue from a JSON API on an api.* subdomain whose base
+   * URL is embedded in the JS bundles. Discover that base from the page
+   * and its script chunks, probe the known product-list endpoints, and
+   * read the first feed that returns product-shaped records.
+   */
+  private async tryApiDiscovery(
+    html: string,
+    finalUrl: string,
+  ): Promise<boolean> {
+    if (!this.fetcher) {
+      return false;
+    }
+
+    const probed = new Set<string>();
+    const attemptCandidate = async (origin: string): Promise<boolean> => {
+      if (probed.has(origin)) {
+        return false;
+      }
+      probed.add(origin);
+      if (!this.fetcher) {
+        return false;
+      }
+      for (const probe of API_PROBES) {
+        const url = `${origin}${probe.path}`;
+        try {
+          const data = await this.fetcher.fetchJsonExternal(url);
+          const count = await this.processApiProductsPage(data, url);
+          if (count > 0) {
+            return true;
+          }
+        } catch {
+          // Not the right endpoint/host combination; try the next probe.
+        }
+      }
+      return false;
+    };
+
+    // 1) API base embedded directly in the page HTML.
+    for (const candidate of findApiBaseCandidates(html, this.source.source_url)) {
+      if (await attemptCandidate(candidate)) {
+        return true;
+      }
+    }
+
+    // 2) API base embedded in the JS bundles the page loads. App/layout
+    // chunks configure the API client, so check those first.
+    const scriptUrls: string[] = [];
+    for (
+      const match of html.matchAll(
+        /<script[^>]+src=["']([^"']+\.js[^"']*)["']/gi,
+      )
+    ) {
+      try {
+        const resolved = new URL(match[1] ?? "", finalUrl).toString();
+        if (!scriptUrls.includes(resolved)) {
+          scriptUrls.push(resolved);
+        }
+      } catch {
+        continue;
+      }
+    }
+    scriptUrls.sort((a, b) => {
+      const aApp = a.includes("/app/") ? 0 : 1;
+      const bApp = b.includes("/app/") ? 0 : 1;
+      return aApp - bApp;
+    });
+
+    for (const scriptUrl of scriptUrls.slice(0, 30)) {
+      if (Date.now() > this.deadline - 8_000) {
+        break;
+      }
+      let chunkText: string;
+      try {
+        chunkText = await this.fetcher.fetchScriptText(scriptUrl);
+      } catch {
+        continue;
+      }
+      for (const candidate of findApiBaseCandidates(
+        chunkText,
+        this.source.source_url,
+      )) {
+        if (await attemptCandidate(candidate)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
   }
 
   private async processShopifyProducts(
@@ -1501,6 +1654,15 @@ class WebsiteJobRunner {
     if (!this.fetcher) {
       throw new Error("The website fetcher is unavailable.");
     }
+
+    // Store API feeds live on an api.* subdomain, which the same-site
+    // fetcher refuses — use the validated external JSON fetch instead.
+    if (page.kind === "api_products") {
+      const data = await this.fetcher.fetchJsonExternal(page.url);
+      await this.processApiProductsPage(data, page.url);
+      return;
+    }
+
     const data = await this.fetcher.fetchJson(page.url);
 
     switch (page.kind) {
@@ -1634,6 +1796,7 @@ class WebsiteJobRunner {
         case "shopify_collections":
         case "woo_products":
         case "woo_categories":
+        case "api_products":
           await this.processPlatformPage(page);
           break;
       }

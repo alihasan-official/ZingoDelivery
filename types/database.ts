@@ -782,7 +782,8 @@ export type WebsiteImportPageKind =
   | "shopify_products"
   | "shopify_collections"
   | "woo_products"
-  | "woo_categories";
+  | "woo_categories"
+  | "api_products";
 
 export type WebsiteImportSourceRow = {
   id: string;

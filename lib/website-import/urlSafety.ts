@@ -259,6 +259,31 @@ export function isSameSite(candidate: string | URL, source: string | URL): boole
   }
 }
 
+/**
+ * True when both hosts share the same registrable domain (last two
+ * labels), e.g. www.shop.com and api.shop.com. Used to allow the
+ * fetcher to call a source's own API subdomain (common for JS shops)
+ * without opening arbitrary external hosts.
+ */
+export function isSameRegistrableDomain(
+  candidate: string | URL,
+  source: string | URL,
+): boolean {
+  try {
+    const candidateUrl = candidate instanceof URL ? candidate : new URL(candidate);
+    const sourceUrl = source instanceof URL ? source : new URL(source);
+    const domainOf = (hostname: string): string => {
+      const parts = normaliseHostname(hostname).split(".").filter(Boolean);
+      return parts.slice(-2).join(".");
+    };
+    const a = domainOf(candidateUrl.hostname);
+    const b = domainOf(sourceUrl.hostname);
+    return a.length > 0 && a === b;
+  } catch {
+    return false;
+  }
+}
+
 export function stripTrackingParams(url: URL): URL {
   const clean = new URL(url.toString());
   for (const key of [...clean.searchParams.keys()]) {
