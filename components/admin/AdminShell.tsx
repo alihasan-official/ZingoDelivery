@@ -5,6 +5,7 @@ import {
   Bike,
   ClipboardList,
   FolderTree,
+  Globe2,
   LayoutDashboard,
   LayoutTemplate,
   LifeBuoy,
@@ -22,21 +23,42 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
-const NAV_ITEMS = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/orders", label: "Orders", icon: ClipboardList },
-  { href: "/admin/categories", label: "Category management", icon: FolderTree },
-  { href: "/admin/products", label: "Product management", icon: Package },
-  { href: "/admin/import-studio", label: "AI Bulk Import Studio", icon: Sparkles },
-  { href: "/admin/storefront", label: "Storefront management", icon: LayoutTemplate },
-  { href: "/admin/suppliers", label: "Suppliers", icon: Store },
-  { href: "/admin/zones", label: "Zones", icon: MapPin },
-  { href: "/admin/riders", label: "Riders", icon: Bike },
-  { href: "/admin/dispatch", label: "Trip dispatch", icon: Route },
-  { href: "/admin/cod", label: "COD desk", icon: Wallet },
-  { href: "/admin/returns", label: "Returns", icon: RotateCcw },
-  { href: "/admin/support", label: "Support", icon: LifeBuoy },
-  { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+const NAV_GROUPS = [
+  {
+    label: null,
+    items: [
+      { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/admin/orders", label: "Orders", icon: ClipboardList },
+    ],
+  },
+  {
+    label: "Catalogue management",
+    items: [
+      { href: "/admin/categories", label: "Category management", icon: FolderTree },
+      { href: "/admin/products", label: "Product management", icon: Package },
+      { href: "/admin/import-studio", label: "AI Bulk Import Studio", icon: Sparkles },
+      { href: "/admin/catalogue/website-importer", label: "Website Importer", icon: Globe2 },
+    ],
+  },
+  {
+    label: "Storefront & network",
+    items: [
+      { href: "/admin/storefront", label: "Storefront management", icon: LayoutTemplate },
+      { href: "/admin/suppliers", label: "Suppliers", icon: Store },
+      { href: "/admin/zones", label: "Zones", icon: MapPin },
+      { href: "/admin/riders", label: "Riders", icon: Bike },
+    ],
+  },
+  {
+    label: "Operations & finance",
+    items: [
+      { href: "/admin/dispatch", label: "Trip dispatch", icon: Route },
+      { href: "/admin/cod", label: "COD desk", icon: Wallet },
+      { href: "/admin/returns", label: "Returns", icon: RotateCcw },
+      { href: "/admin/support", label: "Support", icon: LifeBuoy },
+      { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+    ],
+  },
 ] as const;
 
 function isActive(pathname: string, href: string): boolean {
@@ -47,27 +69,38 @@ function isActive(pathname: string, href: string): boolean {
 
 function NavItems({ pathname }: { pathname: string }) {
   return (
-    <nav className="space-y-1" aria-label="Admin sections">
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-        const active = isActive(pathname, href);
+    <div className="space-y-3 overflow-y-auto" aria-label="Admin sections">
+      {NAV_GROUPS.map((group, groupIndex) => (
+        <nav key={group.label ?? `group-${groupIndex}`} aria-label={group.label ?? "Admin"}>
+          {group.label && (
+            <p className="mb-1 px-3 text-[10px] font-black uppercase tracking-[0.16em] text-subtle">
+              {group.label}
+            </p>
+          )}
+          <div className="space-y-1">
+            {group.items.map(({ href, label, icon: Icon }) => {
+              const active = isActive(pathname, href);
 
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition ${
-              active
-                ? "bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
-                : "text-muted hover:bg-surface-2 hover:text-content"
-            }`}
-          >
-            <Icon size={17} aria-hidden="true" />
-            {label}
-          </Link>
-        );
-      })}
-    </nav>
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                    active
+                      ? "bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
+                      : "text-muted hover:bg-surface-2 hover:text-content"
+                  }`}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                  {label}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      ))}
+    </div>
   );
 }
 

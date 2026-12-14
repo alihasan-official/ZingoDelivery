@@ -746,6 +746,480 @@ export type CatalogImportEntryInsert = {
 
 export type CatalogImportEntryUpdate = Partial<CatalogImportEntryRow>;
 
+export type WebsiteImportJobType = "scan" | "import" | "sync";
+
+export type WebsiteImportJobStatus =
+  | "queued"
+  | "discovering"
+  | "extracting"
+  | "review"
+  | "importing"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export type WebsiteImportDiscoveryMode =
+  | "auto"
+  | "shopify"
+  | "woocommerce"
+  | "generic";
+
+export type WebsiteImportAuthType = "none" | "basic" | "bearer" | "header";
+
+export type WebsiteImportProductStatus =
+  | "ready"
+  | "importing"
+  | "imported"
+  | "failed"
+  | "skipped"
+  | "missing";
+
+export type WebsiteImportPageKind =
+  | "home"
+  | "category"
+  | "product"
+  | "sitemap"
+  | "shopify_products"
+  | "shopify_collections"
+  | "woo_products"
+  | "woo_categories";
+
+export type WebsiteImportSourceRow = {
+  id: string;
+  created_by: string | null;
+  label: string | null;
+  source_url: string;
+  source_host: string;
+  discovery_mode: WebsiteImportDiscoveryMode;
+  auth_type: WebsiteImportAuthType;
+  auth_username: string | null;
+  auth_header_name: string | null;
+  auth_secret_encrypted: string | null;
+  user_agent: string | null;
+  authorization_confirmed_at: string | null;
+  authorization_confirmed_by: string | null;
+  respect_robots: boolean;
+  include_out_of_stock: boolean;
+  download_images: boolean;
+  max_images_per_product: number;
+  max_categories: number;
+  max_products: number;
+  max_pages: number;
+  request_delay_ms: number;
+  default_product_status: "draft" | "published";
+  currency: string;
+  currency_rate: number;
+  price_markup_percent: number;
+  default_category_id: string | null;
+  auto_sync_enabled: boolean;
+  sync_interval_hours: number;
+  sync_create_new: boolean;
+  sync_update_price: boolean;
+  sync_update_details: boolean;
+  sync_update_images: boolean;
+  next_sync_at: string | null;
+  last_scan_at: string | null;
+  last_sync_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WebsiteImportSourceInsert = {
+  id?: string;
+  created_by?: string | null;
+  label?: string | null;
+  source_url: string;
+  source_host: string;
+  discovery_mode?: WebsiteImportDiscoveryMode;
+  auth_type?: WebsiteImportAuthType;
+  auth_username?: string | null;
+  auth_header_name?: string | null;
+  auth_secret_encrypted?: string | null;
+  user_agent?: string | null;
+  authorization_confirmed_at?: string | null;
+  authorization_confirmed_by?: string | null;
+  respect_robots?: boolean;
+  include_out_of_stock?: boolean;
+  download_images?: boolean;
+  max_images_per_product?: number;
+  max_categories?: number;
+  max_products?: number;
+  max_pages?: number;
+  request_delay_ms?: number;
+  default_product_status?: "draft" | "published";
+  currency?: string;
+  currency_rate?: number;
+  price_markup_percent?: number;
+  default_category_id?: string | null;
+  auto_sync_enabled?: boolean;
+  sync_interval_hours?: number;
+  sync_create_new?: boolean;
+  sync_update_price?: boolean;
+  sync_update_details?: boolean;
+  sync_update_images?: boolean;
+  next_sync_at?: string | null;
+  last_scan_at?: string | null;
+  last_sync_at?: string | null;
+  last_error?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type WebsiteImportSourceUpdate = Partial<WebsiteImportSourceRow>;
+
+export type WebsiteImportSettingsRow = {
+  id: number;
+  cron_secret: string;
+  site_url: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WebsiteImportSettingsInsert = {
+  id?: number;
+  cron_secret?: string;
+  site_url?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type WebsiteImportSettingsUpdate =
+  Partial<WebsiteImportSettingsRow>;
+
+export type WebsiteImportJobRow = {
+  id: string;
+  source_id: string;
+  created_by: string | null;
+  job_type: WebsiteImportJobType;
+  parent_job_id: string | null;
+  status: WebsiteImportJobStatus;
+  stage: string | null;
+  platform: string | null;
+  progress: number;
+  pages_fetched: number;
+  pages_failed: number;
+  categories_found: number;
+  products_found: number;
+  images_found: number;
+  total_products: number;
+  processed_products: number;
+  imported_products: number;
+  updated_products: number;
+  failed_products: number;
+  skipped_products: number;
+  error: string | null;
+  summary: string | null;
+  settings: Json;
+  lease_token: string | null;
+  lease_expires_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WebsiteImportJobInsert = {
+  id?: string;
+  source_id: string;
+  created_by?: string | null;
+  job_type?: WebsiteImportJobType;
+  parent_job_id?: string | null;
+  status?: WebsiteImportJobStatus;
+  stage?: string | null;
+  platform?: string | null;
+  progress?: number;
+  pages_fetched?: number;
+  pages_failed?: number;
+  categories_found?: number;
+  products_found?: number;
+  images_found?: number;
+  total_products?: number;
+  processed_products?: number;
+  imported_products?: number;
+  updated_products?: number;
+  failed_products?: number;
+  skipped_products?: number;
+  error?: string | null;
+  summary?: string | null;
+  settings?: Json;
+  lease_token?: string | null;
+  lease_expires_at?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type WebsiteImportJobUpdate = Partial<WebsiteImportJobRow>;
+
+export type WebsiteImportCategoryRow = {
+  id: string;
+  job_id: string;
+  parent_id: string | null;
+  external_id: string | null;
+  source_path: string;
+  name: string;
+  source_url: string | null;
+  image_url: string | null;
+  description: string | null;
+  depth: number;
+  product_count: number;
+  selected: boolean;
+  zingo_category_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WebsiteImportCategoryInsert = {
+  id?: string;
+  job_id: string;
+  parent_id?: string | null;
+  external_id?: string | null;
+  source_path: string;
+  name: string;
+  source_url?: string | null;
+  image_url?: string | null;
+  description?: string | null;
+  depth?: number;
+  product_count?: number;
+  selected?: boolean;
+  zingo_category_id?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type WebsiteImportCategoryUpdate = Partial<WebsiteImportCategoryRow>;
+
+export type WebsiteImportPageRow = {
+  id: string;
+  job_id: string;
+  category_id: string | null;
+  url: string;
+  kind: WebsiteImportPageKind;
+  status: "pending" | "processing" | "done" | "failed" | "skipped";
+  depth: number;
+  attempts: number;
+  http_status: number | null;
+  error: string | null;
+  fetched_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WebsiteImportPageInsert = {
+  id?: string;
+  job_id: string;
+  category_id?: string | null;
+  url: string;
+  kind?: WebsiteImportPageKind;
+  status?: "pending" | "processing" | "done" | "failed" | "skipped";
+  depth?: number;
+  attempts?: number;
+  http_status?: number | null;
+  error?: string | null;
+  fetched_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type WebsiteImportPageUpdate = Partial<WebsiteImportPageRow>;
+
+export type WebsiteImportProductRow = {
+  id: string;
+  job_id: string;
+  category_id: string | null;
+  source_url: string;
+  external_id: string | null;
+  name: string;
+  description: string | null;
+  brand: string | null;
+  sku: string | null;
+  price: number;
+  compare_at_price: number | null;
+  currency: string;
+  availability: string | null;
+  tags: string[];
+  source_collections: string[];
+  images: Json;
+  attributes: Json;
+  variations: Json;
+  selected: boolean;
+  status: WebsiteImportProductStatus;
+  imported_product_id: string | null;
+  importing_job_id: string | null;
+  source_hash: string | null;
+  error: string | null;
+  discovered_at: string;
+  imported_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WebsiteImportProductInsert = {
+  id?: string;
+  job_id: string;
+  category_id?: string | null;
+  source_url: string;
+  external_id?: string | null;
+  name: string;
+  description?: string | null;
+  brand?: string | null;
+  sku?: string | null;
+  price?: number;
+  compare_at_price?: number | null;
+  currency?: string;
+  availability?: string | null;
+  tags?: string[];
+  source_collections?: string[];
+  images?: Json;
+  attributes?: Json;
+  variations?: Json;
+  selected?: boolean;
+  status?: WebsiteImportProductStatus;
+  imported_product_id?: string | null;
+  importing_job_id?: string | null;
+  source_hash?: string | null;
+  error?: string | null;
+  discovered_at?: string;
+  imported_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type WebsiteImportProductUpdate = Partial<WebsiteImportProductRow>;
+
+export type WebsiteImportProductLinkRow = {
+  id: string;
+  source_id: string;
+  external_key: string;
+  source_url: string;
+  product_id: string;
+  last_seen_at: string;
+  last_synced_at: string | null;
+  last_hash: string | null;
+  last_price: number | null;
+  sync_status: "active" | "missing" | "error";
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WebsiteImportProductLinkInsert = {
+  id?: string;
+  source_id: string;
+  external_key: string;
+  source_url: string;
+  product_id: string;
+  last_seen_at?: string;
+  last_synced_at?: string | null;
+  last_hash?: string | null;
+  last_price?: number | null;
+  sync_status?: "active" | "missing" | "error";
+  error?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type WebsiteImportProductLinkUpdate =
+  Partial<WebsiteImportProductLinkRow>;
+
+export type WebsiteImportEventRow = {
+  id: number;
+  job_id: string;
+  level: "info" | "success" | "warn" | "error";
+  message: string;
+  created_at: string;
+};
+
+export type WebsiteImportEventInsert = {
+  id?: number;
+  job_id: string;
+  level?: "info" | "success" | "warn" | "error";
+  message: string;
+  created_at?: string;
+};
+
+export type WebsiteImportEventUpdate = Partial<WebsiteImportEventRow>;
+
+export type ProductGalleryImageRow = {
+  id: string;
+  product_id: string;
+  image_url: string;
+  source_url: string | null;
+  alt: string | null;
+  sort_order: number;
+  is_primary: boolean;
+  created_at: string;
+};
+
+export type ProductGalleryImageInsert = {
+  id?: string;
+  product_id: string;
+  image_url: string;
+  source_url?: string | null;
+  alt?: string | null;
+  sort_order?: number;
+  is_primary?: boolean;
+  created_at?: string;
+};
+
+export type ProductGalleryImageUpdate = Partial<ProductGalleryImageRow>;
+
+export type ProductVariantRow = {
+  id: string;
+  product_id: string;
+  source_variant_id: string | null;
+  name: string;
+  sku: string | null;
+  price: number | null;
+  compare_at_price: number | null;
+  attributes: Json;
+  image_url: string | null;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProductVariantInsert = {
+  id?: string;
+  product_id: string;
+  source_variant_id?: string | null;
+  name: string;
+  sku?: string | null;
+  price?: number | null;
+  compare_at_price?: number | null;
+  attributes?: Json;
+  image_url?: string | null;
+  is_active?: boolean;
+  sort_order?: number;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type ProductVariantUpdate = Partial<ProductVariantRow>;
+
+export type ProductAttributeRow = {
+  id: string;
+  product_id: string;
+  name: string;
+  value: string;
+  sort_order: number;
+  created_at: string;
+};
+
+export type ProductAttributeInsert = {
+  id?: string;
+  product_id: string;
+  name: string;
+  value: string;
+  sort_order?: number;
+  created_at?: string;
+};
+
+export type ProductAttributeUpdate = Partial<ProductAttributeRow>;
+
 export type StorefrontSectionType =
   | "banner_carousel"
   | "featured_categories"
@@ -1325,6 +1799,72 @@ export type Database = {
         Update: CatalogImportEntryUpdate;
         Relationships: [];
       };
+      website_import_sources: {
+        Row: WebsiteImportSourceRow;
+        Insert: WebsiteImportSourceInsert;
+        Update: WebsiteImportSourceUpdate;
+        Relationships: [];
+      };
+      website_import_settings: {
+        Row: WebsiteImportSettingsRow;
+        Insert: WebsiteImportSettingsInsert;
+        Update: WebsiteImportSettingsUpdate;
+        Relationships: [];
+      };
+      website_import_jobs: {
+        Row: WebsiteImportJobRow;
+        Insert: WebsiteImportJobInsert;
+        Update: WebsiteImportJobUpdate;
+        Relationships: [];
+      };
+      website_import_categories: {
+        Row: WebsiteImportCategoryRow;
+        Insert: WebsiteImportCategoryInsert;
+        Update: WebsiteImportCategoryUpdate;
+        Relationships: [];
+      };
+      website_import_pages: {
+        Row: WebsiteImportPageRow;
+        Insert: WebsiteImportPageInsert;
+        Update: WebsiteImportPageUpdate;
+        Relationships: [];
+      };
+      website_import_products: {
+        Row: WebsiteImportProductRow;
+        Insert: WebsiteImportProductInsert;
+        Update: WebsiteImportProductUpdate;
+        Relationships: [];
+      };
+      website_import_product_links: {
+        Row: WebsiteImportProductLinkRow;
+        Insert: WebsiteImportProductLinkInsert;
+        Update: WebsiteImportProductLinkUpdate;
+        Relationships: [];
+      };
+      website_import_events: {
+        Row: WebsiteImportEventRow;
+        Insert: WebsiteImportEventInsert;
+        Update: WebsiteImportEventUpdate;
+        Relationships: [];
+      };
+      product_gallery_images: {
+        Row: ProductGalleryImageRow;
+        Insert: ProductGalleryImageInsert;
+        Update: ProductGalleryImageUpdate;
+        Relationships: [];
+      };
+      product_variants: {
+        Row: ProductVariantRow;
+        Insert: ProductVariantInsert;
+        Update: ProductVariantUpdate;
+        Relationships: [];
+      };
+      product_attributes: {
+        Row: ProductAttributeRow;
+        Insert: ProductAttributeInsert;
+        Update: ProductAttributeUpdate;
+        Relationships: [];
+      };
       storefront_banners: {
         Row: StorefrontBannerRow;
         Insert: StorefrontBannerInsert;
@@ -1836,6 +2376,18 @@ export type Database = {
       retry_failed_catalog_import_entries: {
         Args: { p_batch_id: string };
         Returns: Json;
+      };
+      refresh_website_import_job_counts: {
+        Args: { p_job_id: string };
+        Returns: Json;
+      };
+      claim_website_import_job: {
+        Args: { p_job_id: string; p_lease_seconds?: number };
+        Returns: Json;
+      };
+      release_website_import_job: {
+        Args: { p_job_id: string; p_lease_token: string };
+        Returns: boolean;
       };
     };
     Enums: Record<string, never>;

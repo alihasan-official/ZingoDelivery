@@ -161,8 +161,9 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
 39. `supabase/migrations/039_audit_hardening.sql` — post-audit hardening: `auto_dispatch_outbox.attempt_count`/`next_attempt_at` (+ due index) so no-rider alerts back off instead of starving newer ones, and `save_push_subscription()` (SECURITY DEFINER) which reassigns a browser push endpoint from a previous account on a shared phone. The web code falls back gracefully before `039` is applied
 40. `supabase/migrations/040_rider_stats.sql` — `get_rider_stats()`: rider-only lifetime delivery count and own rating average for the rider panel, without exposing another rider's reviews
 41. `supabase/migrations/041_catalog_management.sql` — advanced catalog: unlimited nested categories (`parent_id`, cycle guard, sibling-name uniqueness), category images/descriptions/featured flags, product `brand`/`tags`/image fingerprint/import batch fields, ZIP import batch + per-image entry tables with resumable progress RPCs, admin-managed storefront banners/sections, category-count RPCs, and the storefront product view recreation. Additive; existing product IDs, prices, stock, checkout, and orders are unchanged
+42. `supabase/migrations/042_website_importer.sql` — website catalogue importer: source websites with optional encrypted authorized-access credentials, resumable scan/import/sync jobs with lease-based background processing, discovered category tree, products, images, attributes and variations, review selections, source → Zingo product links for safe synchronization, product gallery / variants / attributes destination tables. All admin-only with RLS; never touches customer UI. Uses `cheerio` for server-side HTML parsing, with fast paths for Shopify (`/products.json`, `/collections.json`) and WooCommerce Store API, falling back to generic sitemap/navigation crawl with JSON-LD / OpenGraph / DOM extraction. Cron entry point at `/api/cron/website-imports` protected by `CRON_SECRET`.
 
-After applying `029`–`041`, run `supabase/smoke_checks.sql` in the SQL Editor
+After applying `029`–`042`, run `supabase/smoke_checks.sql` in the SQL Editor
 (read-only SELECTs) to verify constraints, RPC signatures, the single
 `auto-dispatch-db` cron job, indexes, and telemetry wiring.
 
@@ -196,14 +197,15 @@ orders in one zone (max 3 orders, delivery pins within 6 km), claimed
 atomically by a rider with no other active orders, and completed stop by
 stop with server-side COD amounts.
 
-Run migrations `029`–`041` **before** deploying the matching web build, in
+Run migrations `029`–`042` **before** deploying the matching web build, in
 order. Without `030`/`031`/`033` the admin transitions, trip settlement, and
 rider stop-exception actions fail with try-again messages (legacy manual
 flows are unchanged); without `034` GPS ordering falls back to
 sequence-only; without `036` the TypeScript HTTP pass can still create trips
 on its own (the dual-engine behavior `036` removes — creation code is gone
 from TS, so the route will report the missing grant until `036` is applied);
-`040` adds rider stats and `041` adds the catalog tools described below.
+`040` adds rider stats, `041` adds the catalog tools described below, and
+`042` adds the website catalogue importer described below.
 
 **Auto-dispatch (fully automatic trips):** after `019`–`021`, set two
 **server-only** environment variables in the deployment (never in client
@@ -441,6 +443,68 @@ are never touched by the migration.
   warnings, never invented data.
 - Import batches close when their last draft is published or deleted; batch
   history remains available.
+
+### Website catalogue importer (`/admin/catalogue/website-importer`)
+
+Apply migrations `042` + `043` **before** using the website importer.
+Without them, the importer page shows a setup banner instead of failing.
+
+**Zero-manual setup:** run `npm run setup:website-importer` once. It
+generates the local secrets, stores them as GitHub repo secrets, and
+applies pending migrations. The only thing it ever asks you for is a
+Supabase personal access token (created at
+supabase.com/dashboard/account/tokens) — paste it once when prompted
+(or press Enter to skip and do it later); the script then stores it as
+the `SUPABASE_ACCESS_TOKEN` GitHub secret, and the
+`apply-supabase-migrations` GitHub Action applies every future migration
+automatically on push to `main`. Nothing else is ever entered by hand:
+production needs no new env vars (see below).
+
+- Enter an authorized source website URL and configure optional authorized
+  access (HTTP Basic, Bearer token, or custom header). Credentials are
+  encrypted with AES-256-GCM server-side. The encryption key uses
+  `WEBSITE_IMPORT_SECRET_KEY` when set (minimum 32 characters), and is
+  otherwise derived automatically from the already-configured
+  `SUPABASE_SERVICE_ROLE_KEY` — so no new env var is needed in
+  production. `npm run setup:website-importer` generates a pinned key
+  into `.env.local` / GitHub secrets if you want one. Never exposed to
+  the browser.
+- Start a **Scan** to discover the full catalogue: nested categories, every
+  product page, all product images, names, descriptions, prices, variations,
+  and attributes. The scan runs in short resumable background passes; the
+  admin tab polls live progress, but closing the tab does not lose progress.
+- **Platform fast paths:** Shopify `/products.json` + `/collections.json`,
+  WooCommerce Store API. Other sites use sitemap/navigation crawl with
+  JSON-LD, OpenGraph, and DOM extraction.
+- Review the discovered catalogue: tick/untick entire categories or
+  individual products, map source categories to existing Zingo categories
+  (or auto-create), and preview images via the SSRF-safe admin proxy.
+- **Import** selected products into the database. Products land as `draft`
+  by default (or `published` if price > 0 and the setting allows). Gallery
+  images are copied into the `product-images` bucket; variants and
+  attributes populate the new `product_variants` and `product_attributes`
+  tables. Customer UI is unaffected.
+- **Automatic sync:** enable per-source auto-sync with a configurable
+  interval. The protected cron worker (`/api/cron/website-imports`,
+  triggered automatically every minute — see Cron setup below) checks
+  for due sources, runs a fast scan, and
+  applies changes (new products, updated prices, details, images per
+  settings). Every sync run creates a full history job with event log,
+  errors, and counts.
+- **Cron setup (automatic):** migration `043` generates the cron secret
+  inside the database (`website_import_settings`, service-role only — no
+  policies, never exposed) and schedules `pg_cron` + `pg_net` to call
+  `GET /api/cron/website-imports` every minute with that secret. Nothing
+  to configure, no external cron service needed. If the deployed domain
+  ever changes, update `site_url` in that table (default:
+  `https://zingodelivery.vercel.app`). The endpoint also accepts the
+  `CRON_SECRET` env var, so an external cron
+  (`Authorization: Bearer <CRON_SECRET>`, every minute) keeps working as
+  an alternative or fallback.
+- **History & errors:** every scan, import, and sync job is listed with
+  status, progress, summary, and a live event log. Failed products can be
+  retried individually or in bulk.
+
 
 ### Storefront management (`/admin/storefront`)
 
