@@ -17,6 +17,7 @@ import type {
   WebsiteImportJobUpdate,
   WebsiteImportPageRow,
   WebsiteImportProductRow,
+  WebsiteImportProductStatus,
   WebsiteImportSourceRow,
 } from "@/types/database";
 
@@ -26,6 +27,8 @@ import { hashSource, isJsonObject } from "./html";
 import {
   detectPlatform,
   findApiBaseCandidates,
+  genericApiRawProductCount,
+  genericApiTotalCount,
   parseGenericApiProducts,
   parseShopifyCollections,
   parseShopifyProducts,
@@ -75,6 +78,18 @@ const API_PROBES: Array<{ path: string; style: "v2" | "generic" }> = [
   { path: `/api/store/products?limit=${API_PAGE_LIMIT}&page=1`, style: "generic" },
   { path: `/api/v2/web/products?limit=${API_PAGE_LIMIT}&page=1`, style: "v2" },
 ];
+const MAX_PRODUCT_ATTEMPTS = 3;
+const PRODUCT_RETRY_BASE_MS = 30_000;
+const PRODUCT_RETRY_MAX_MS = 5 * 60_000;
+
+/** Exponential backoff before a failed product import is attempted again. */
+function productRetryDelayMs(attempts: number): number {
+  const exponent = Math.max(0, attempts - 1);
+  return Math.min(
+    PRODUCT_RETRY_MAX_MS,
+    PRODUCT_RETRY_BASE_MS * 2 ** exponent,
+  );
+}
 
 type RunTrigger = "admin" | "cron";
 
@@ -401,7 +416,14 @@ class WebsiteJobRunner {
       this.job.progress,
       progressForJob(this.job, this.source),
     );
-    await this.patchJob({ stage, progress });
+    // Persist products_found too: it is only tracked in memory while a
+    // page batch runs, and a lost lease would otherwise rebase the cap
+    // checks (max_products) and the admin progress from a stale zero.
+    await this.patchJob({
+      stage,
+      progress,
+      products_found: this.job.products_found,
+    });
   }
 
   private async loadPages(): Promise<void> {
@@ -486,6 +508,66 @@ class WebsiteJobRunner {
     }
   }
 
+  /**
+   * A previous pass may have claimed a product and died before recording
+   * the outcome. Return those rows to the ready queue for another attempt,
+   * unless their attempt budget is already spent — those become terminal
+   * failures so completion reconciliation can account for them.
+   */
+  private async resetStaleImportingProducts(): Promise<void> {
+    if (this.job.job_type !== "import" && this.job.job_type !== "sync") {
+      return;
+    }
+
+    const { data: stale, error } = await this.supabase
+      .from("website_import_products")
+      .select("id, attempts, name")
+      .eq("importing_job_id", this.job.id)
+      .eq("status", "importing")
+      .limit(500);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    if (!stale || stale.length === 0) {
+      return;
+    }
+
+    let terminalFailures = 0;
+    for (const row of stale) {
+      const exhausted = (row.attempts ?? 0) >= MAX_PRODUCT_ATTEMPTS;
+      const { error: updateError } = await this.supabase
+        .from("website_import_products")
+        .update({
+          status: exhausted ? "failed" : "ready",
+          importing_job_id: null,
+          error: exhausted
+            ? "Import did not finish after three attempts."
+            : null,
+          next_retry_at: null,
+        })
+        .eq("id", row.id)
+        .eq("status", "importing");
+      if (updateError) {
+        throw new Error(updateError.message);
+      }
+      if (exhausted) {
+        terminalFailures += 1;
+      }
+    }
+
+    if (terminalFailures > 0) {
+      await this.patchJob({
+        processed_products: this.job.processed_products + terminalFailures,
+        failed_products: this.job.failed_products + terminalFailures,
+      });
+      await this.log(
+        "error",
+        `${terminalFailures} product${terminalFailures === 1 ? "" : "s"} failed after three attempts in an interrupted pass.`,
+      );
+    }
+  }
+
   private async buildFetcher(): Promise<WebsiteFetcher> {
     let secret: string | null = null;
 
@@ -524,13 +606,12 @@ class WebsiteJobRunner {
     await this.loadPages();
     await this.loadCategories();
     await this.resetStalePages();
+    await this.resetStaleImportingProducts();
 
-    if (this.job.job_type === "import") {
-      await this.supabase
-        .from("website_import_products")
-        .update({ status: "ready", importing_job_id: null, error: null })
-        .eq("importing_job_id", this.job.id)
-        .eq("status", "importing");
+    // Rebase in-memory scan counters from the database: a previous pass
+    // may have stored products past the last persisted products_found.
+    if (this.job.job_type !== "import") {
+      await this.refreshCounts();
     }
 
     this.fetcher = await this.buildFetcher();
@@ -947,6 +1028,15 @@ class WebsiteJobRunner {
     };
 
     if (this.job.products_found % 25 === 0) {
+      // Persist periodically so a resumed pass rebases from the database
+      // instead of recounting from a stale in-memory value.
+      try {
+        await this.patchJob({
+          products_found: this.job.products_found,
+        });
+      } catch {
+        // The next milestone (or finishScan's refreshCounts) persists it.
+      }
       await this.log(
         "info",
         `${this.job.products_found} products discovered so far.`,
@@ -1199,13 +1289,30 @@ class WebsiteJobRunner {
       await this.storeExtractedProduct(product, null);
     }
 
+    // Decide pagination from the RAW upstream page, not the parsed count:
+    // a full page of 50 rows where a few fail validation still means the
+    // next page exists. APIs reporting a total (meta.count) are honoured
+    // the same way.
+    const rawCount = genericApiRawProductCount(data);
+    const pageUrlObject = new URL(pageUrl);
+    const currentPage =
+      Number.parseInt(pageUrlObject.searchParams.get("page") ?? "1", 10) || 1;
+    const requestedLimit =
+      Number.parseInt(
+        pageUrlObject.searchParams.get("limit") ?? String(API_PAGE_LIMIT),
+        10,
+      ) || API_PAGE_LIMIT;
+    const totalCount = genericApiTotalCount(data);
+    const hasNextPage =
+      rawCount >= requestedLimit ||
+      (totalCount !== null && currentPage * requestedLimit < totalCount);
     if (
-      products.length >= API_PAGE_LIMIT &&
+      (rawCount > 0 || hasNextPage) &&
+      hasNextPage &&
       this.job.products_found < this.source.max_products
     ) {
       const next = new URL(pageUrl);
-      const page = Number.parseInt(next.searchParams.get("page") ?? "1", 10);
-      next.searchParams.set("page", String(page + 1));
+      next.searchParams.set("page", String(currentPage + 1));
       await this.enqueuePages([
         { url: next.toString(), kind: "api_products", depth: 1 },
       ]);
@@ -1880,6 +1987,48 @@ class WebsiteJobRunner {
   }
 
   private async finishSync(): Promise<void> {
+    const sinceIso = new Date(
+      new Date(this.job.created_at).getTime() - 60_000,
+    ).toISOString();
+    const counts = await this.countProductRowsByStatus(this.job.id, {
+      sinceIso,
+    });
+    const pending = counts.ready + counts.importing;
+    const processed = counts.imported + counts.failed + counts.skipped;
+
+    if (pending > 0) {
+      // Products are waiting out their retry backoff; do not mark links
+      // missing or complete the sync until their outcome is known.
+      await this.patchJob({
+        status: "importing",
+        imported_products: counts.imported,
+        failed_products: counts.failed,
+        processed_products: processed,
+        progress: progressForJob(
+          {
+            ...this.job,
+            status: "importing",
+            processed_products: processed,
+          },
+          this.source,
+        ),
+        stage: `${pending} product${pending === 1 ? "" : "s"} waiting to retry after a transient failure`,
+      });
+      return;
+    }
+
+    const newLinks = Math.min(
+      counts.imported,
+      await this.countNewLinksSince(sinceIso),
+    );
+    const updated = Math.max(0, counts.imported - newLinks);
+    await this.patchJob({
+      imported_products: newLinks,
+      updated_products: updated,
+      failed_products: counts.failed,
+      processed_products: processed,
+    });
+
     const startedAt = this.job.started_at ?? this.job.created_at;
     const { data: missingRows } = await this.supabase
       .from("website_import_product_links")
@@ -1901,7 +2050,7 @@ class WebsiteJobRunner {
         .lt("last_seen_at", startedAt);
     }
 
-    const summary = `${this.job.updated_products} updated · ${this.job.imported_products} new · ${this.job.failed_products} failed · ${missing} no longer listed`;
+    const summary = `${updated} updated · ${newLinks} new · ${counts.failed} failed · ${missing} no longer listed`;
     await this.patchJob({
       status: "completed",
       stage: "Synchronization complete",
@@ -1930,12 +2079,126 @@ class WebsiteJobRunner {
     await trimEvents(this.supabase, this.job.id);
   }
 
-  private async finishImport(): Promise<void> {
-    const imported = this.job.imported_products;
-    const updated = this.job.updated_products;
-    const failed = this.job.failed_products;
+  /**
+   * Reconcile product outcomes from the database rows themselves instead
+   * of trusting in-memory counters, which drift when passes are
+   * interrupted or a product is retried. `sinceIso` scopes imported/failed
+   * counts to work performed by this job (a scan can be imported by
+   * several jobs over its lifetime).
+   */
+  private async countProductRowsByStatus(
+    jobId: string,
+    options: { selectedOnly?: boolean; sinceIso?: string | null } = {},
+  ): Promise<{
+    imported: number;
+    failed: number;
+    skipped: number;
+    ready: number;
+    importing: number;
+  }> {
+    const base = () => {
+      let query = this.supabase
+        .from("website_import_products")
+        .select("id", { count: "exact", head: true })
+        .eq("job_id", jobId);
+      if (options.selectedOnly) {
+        query = query.eq("selected", true);
+      }
+      return query;
+    };
 
-    if (imported + updated === 0) {
+    const countStatus = async (
+      status: WebsiteImportProductStatus,
+      sinceColumn: "imported_at" | "updated_at" | null,
+    ): Promise<number> => {
+      let query = base().eq("status", status);
+      if (sinceColumn && options.sinceIso) {
+        query = query.gte(sinceColumn, options.sinceIso);
+      }
+      const { count, error } = await query;
+      if (error) {
+        throw new Error(error.message);
+      }
+      return count ?? 0;
+    };
+
+    const [imported, failed, skipped, ready, importing] = await Promise.all([
+      countStatus("imported", "imported_at"),
+      countStatus("failed", "updated_at"),
+      countStatus("skipped", "updated_at"),
+      countStatus("ready", null),
+      countStatus("importing", null),
+    ]);
+    return { imported, failed, skipped, ready, importing };
+  }
+
+  /** Links first created by this job — the "new product" outcome count. */
+  private async countNewLinksSince(sinceIso: string): Promise<number> {
+    const { count, error } = await this.supabase
+      .from("website_import_product_links")
+      .select("id", { count: "exact", head: true })
+      .eq("source_id", this.source.id)
+      .gte("created_at", sinceIso);
+    if (error) {
+      throw new Error(error.message);
+    }
+    return count ?? 0;
+  }
+
+  private async finishImport(): Promise<void> {
+    if (!this.job.parent_job_id) {
+      await this.failJob("This import job is not linked to a scan.");
+      return;
+    }
+
+    const sinceIso = new Date(
+      new Date(this.job.created_at).getTime() - 60_000,
+    ).toISOString();
+    const counts = await this.countProductRowsByStatus(
+      this.job.parent_job_id,
+      { selectedOnly: true, sinceIso },
+    );
+    const pending = counts.ready + counts.importing;
+    const processed =
+      counts.imported + counts.failed + counts.skipped;
+
+    if (pending > 0) {
+      // Retryable failures are waiting out their backoff. Stay in the
+      // active "importing" state so the next cron/admin pass resumes
+      // them instead of declaring the job complete with products undone.
+      await this.patchJob({
+        status: "importing",
+        imported_products: counts.imported,
+        failed_products: counts.failed,
+        processed_products: processed,
+        progress: progressForJob(
+          {
+            ...this.job,
+            status: "importing",
+            processed_products: processed,
+          },
+          this.source,
+        ),
+        stage: `${pending} product${pending === 1 ? "" : "s"} waiting to retry after a transient failure`,
+      });
+      return;
+    }
+
+    const newLinks = Math.min(
+      counts.imported,
+      await this.countNewLinksSince(sinceIso),
+    );
+    const updated = Math.max(0, counts.imported - newLinks);
+    const failed = counts.failed;
+
+    await this.patchJob({
+      imported_products: newLinks,
+      updated_products: updated,
+      failed_products: failed,
+      processed_products: processed,
+    });
+
+    if (counts.imported === 0) {
       await this.failJob(
         failed > 0
           ? "No products could be imported. Open the failed products below and review the errors."
@@ -1949,7 +2212,7 @@ class WebsiteJobRunner {
       stage: "Import complete",
       progress: 100,
       completed_at: new Date().toISOString(),
-      summary: `${imported} new product${imported === 1 ? "" : "s"} imported, ${updated} existing product${updated === 1 ? "" : "s"} updated${failed > 0 ? `, ${failed} failed` : ""}.`,
+      summary: `${newLinks} new product${newLinks === 1 ? "" : "s"} imported, ${updated} existing product${updated === 1 ? "" : "s"} updated${failed > 0 ? `, ${failed} failed` : ""}.`,
       error: null,
     });
 
@@ -1960,7 +2223,7 @@ class WebsiteJobRunner {
 
     await this.log(
       failed > 0 ? "warn" : "success",
-      `Import finished: ${imported} new, ${updated} updated, ${failed} failed.`,
+      `Import finished: ${newLinks} new, ${updated} updated, ${failed} failed.`,
     );
     await trimEvents(this.supabase, this.job.id);
   }
@@ -2460,6 +2723,7 @@ class WebsiteJobRunner {
         importing_job_id: null,
         imported_at: new Date().toISOString(),
         error: null,
+        next_retry_at: null,
       })
       .eq("id", productRow.id);
     if (error) {
@@ -2467,18 +2731,33 @@ class WebsiteJobRunner {
     }
   }
 
+  /**
+   * Record a failed attempt. While the attempt budget remains, the row
+   * returns to the ready queue with a backoff timestamp instead of being
+   * lost permanently on the first transient error. Returns true when the
+   * failure is terminal (budget exhausted).
+   */
   private async markProductFailure(
     productRow: WebsiteImportProductRow,
     message: string,
-  ): Promise<void> {
-    await this.supabase
+  ): Promise<boolean> {
+    const attempts = productRow.attempts ?? 1;
+    const retryable = attempts < MAX_PRODUCT_ATTEMPTS;
+    const { error } = await this.supabase
       .from("website_import_products")
       .update({
-        status: "failed",
+        status: retryable ? "ready" : "failed",
         importing_job_id: null,
         error: message.slice(0, 1000),
+        next_retry_at: retryable
+          ? new Date(Date.now() + productRetryDelayMs(attempts)).toISOString()
+          : null,
       })
       .eq("id", productRow.id);
+    if (error) {
+      throw new Error(error.message);
+    }
+    return !retryable;
   }
 
   private async createLinkedProduct(
@@ -2516,6 +2795,12 @@ class WebsiteJobRunner {
       throw new Error(error?.message ?? "The product could not be created.");
     }
 
+    // Link FIRST, before building the image/variant graph: if anything
+    // below fails and the attempt is retried, the retry finds this link
+    // and repairs the existing product instead of creating a duplicate
+    // orphan next to it.
+    await this.linkProduct(productRow, product.id, price);
+
     await this.replaceProductGraph(product.id, productRow, images, true, true);
 
     const { data: stock } = await this.supabase
@@ -2540,7 +2825,6 @@ class WebsiteJobRunner {
       }
     }
 
-    await this.linkProduct(productRow, product.id, price);
     return product.id;
   }
 
@@ -2608,12 +2892,14 @@ class WebsiteJobRunner {
       return false;
     }
 
+    const nowIso = new Date().toISOString();
     const { data: next, error } = await this.supabase
       .from("website_import_products")
       .select("*")
       .eq("job_id", this.job.parent_job_id)
       .eq("selected", true)
       .eq("status", "ready")
+      .or(`next_retry_at.is.null,next_retry_at.lte.${nowIso}`)
       .order("id", { ascending: true })
       .limit(1)
       .maybeSingle();
@@ -2631,6 +2917,8 @@ class WebsiteJobRunner {
         status: "importing",
         importing_job_id: this.job.id,
         error: null,
+        attempts: (next.attempts ?? 0) + 1,
+        next_retry_at: null,
       })
       .eq("id", next.id)
       .eq("status", "ready")
@@ -2701,21 +2989,27 @@ class WebsiteJobRunner {
     } catch (caught) {
       const message =
         caught instanceof Error ? caught.message : "Product import failed.";
-      await this.markProductFailure(claimed, message);
-      await this.patchJob({
-        processed_products: this.job.processed_products + 1,
-        failed_products: this.job.failed_products + 1,
-        progress: progressForJob(
-          {
-            ...this.job,
-            processed_products: this.job.processed_products + 1,
-          },
-          this.source,
-        ),
-      });
+      const terminal = await this.markProductFailure(claimed, message);
+      if (terminal) {
+        await this.patchJob({
+          processed_products: this.job.processed_products + 1,
+          failed_products: this.job.failed_products + 1,
+          progress: progressForJob(
+            {
+              ...this.job,
+              processed_products: this.job.processed_products + 1,
+            },
+            this.source,
+          ),
+        });
+      }
       await this.log(
-        "error",
-        `Import failed for "${claimed.name.slice(0, 120)}": ${message}`,
+        terminal ? "error" : "warn",
+        `Import failed for "${claimed.name.slice(0, 120)}": ${message}${
+          terminal
+            ? ""
+            : ` — will retry (attempt ${claimed.attempts ?? 1}/${MAX_PRODUCT_ATTEMPTS}).`
+        }`,
       );
     }
 
@@ -2723,11 +3017,13 @@ class WebsiteJobRunner {
   }
 
   private async processSyncProduct(): Promise<boolean> {
+    const nowIso = new Date().toISOString();
     const { data: next, error } = await this.supabase
       .from("website_import_products")
       .select("*")
       .eq("job_id", this.job.id)
       .eq("status", "ready")
+      .or(`next_retry_at.is.null,next_retry_at.lte.${nowIso}`)
       .order("id", { ascending: true })
       .limit(1)
       .maybeSingle();
@@ -2745,6 +3041,8 @@ class WebsiteJobRunner {
         status: "importing",
         importing_job_id: this.job.id,
         error: null,
+        attempts: (next.attempts ?? 0) + 1,
+        next_retry_at: null,
       })
       .eq("id", next.id)
       .eq("status", "ready")
@@ -2804,6 +3102,7 @@ class WebsiteJobRunner {
             status: "skipped",
             importing_job_id: null,
             error: "New product is not linked. Enable “create new products” in sync settings to import it.",
+            next_retry_at: null,
           })
           .eq("id", claimed.id);
       }
@@ -2826,21 +3125,27 @@ class WebsiteJobRunner {
     } catch (caught) {
       const message =
         caught instanceof Error ? caught.message : "Synchronization failed.";
-      await this.markProductFailure(claimed, message);
-      await this.patchJob({
-        processed_products: this.job.processed_products + 1,
-        failed_products: this.job.failed_products + 1,
-        progress: progressForJob(
-          {
-            ...this.job,
-            processed_products: this.job.processed_products + 1,
-          },
-          this.source,
-        ),
-      });
+      const terminal = await this.markProductFailure(claimed, message);
+      if (terminal) {
+        await this.patchJob({
+          processed_products: this.job.processed_products + 1,
+          failed_products: this.job.failed_products + 1,
+          progress: progressForJob(
+            {
+              ...this.job,
+              processed_products: this.job.processed_products + 1,
+            },
+            this.source,
+          ),
+        });
+      }
       await this.log(
-        "error",
-        `Sync failed for "${claimed.name.slice(0, 120)}": ${message}`,
+        terminal ? "error" : "warn",
+        `Sync failed for "${claimed.name.slice(0, 120)}": ${message}${
+          terminal
+            ? ""
+            : ` — will retry (attempt ${claimed.attempts ?? 1}/${MAX_PRODUCT_ATTEMPTS}).`
+        }`,
       );
     }
 

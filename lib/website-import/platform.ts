@@ -709,6 +709,39 @@ function findProductList(data: unknown): unknown[] {
   return [];
 }
 
+/**
+ * Raw number of product records in a generic API payload, before any
+ * filtering. Pagination decisions must use this: a full upstream page
+ * whose rows partially fail validation still means another page exists.
+ */
+export function genericApiRawProductCount(data: unknown): number {
+  return findProductList(data).length;
+}
+
+/** Total catalogue size reported by APIs that expose one (meta.count etc.). */
+export function genericApiTotalCount(data: unknown): number | null {
+  if (!isJsonObject(data)) {
+    return null;
+  }
+  const readTotal = (record: JsonObject): number | null => {
+    for (const key of ["count", "total", "total_count", "totalCount"]) {
+      const value = record[key];
+      if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+        return value;
+      }
+    }
+    return null;
+  };
+  const meta = data["meta"];
+  if (isJsonObject(meta)) {
+    const total = readTotal(meta);
+    if (total !== null) {
+      return total;
+    }
+  }
+  return readTotal(data);
+}
+
 function genericImageUrls(entry: JsonObject, apiOrigin: string): ImportedImage[] {
   const images: ImportedImage[] = [];
   const seen = new Set<string>();

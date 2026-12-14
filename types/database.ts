@@ -1051,6 +1051,8 @@ export type WebsiteImportProductRow = {
   importing_job_id: string | null;
   source_hash: string | null;
   error: string | null;
+  attempts: number;
+  next_retry_at: string | null;
   discovered_at: string;
   imported_at: string | null;
   created_at: string;
@@ -1082,6 +1084,8 @@ export type WebsiteImportProductInsert = {
   importing_job_id?: string | null;
   source_hash?: string | null;
   error?: string | null;
+  attempts?: number;
+  next_retry_at?: string | null;
   discovered_at?: string;
   imported_at?: string | null;
   created_at?: string;

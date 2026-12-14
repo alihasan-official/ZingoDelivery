@@ -778,7 +778,13 @@ export async function retryFailedWebsiteProducts(
 
   const { data, error } = await supabase
     .from("website_import_products")
-    .update({ status: "ready", error: null, importing_job_id: null })
+    .update({
+      status: "ready",
+      error: null,
+      importing_job_id: null,
+      attempts: 0,
+      next_retry_at: null,
+    })
     .eq("job_id", scanJobId)
     .eq("status", "failed")
     .select("id");
