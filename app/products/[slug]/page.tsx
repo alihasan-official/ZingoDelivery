@@ -15,8 +15,10 @@ import FavoriteButton from "@/components/storefront/FavoriteButton";
 import ProductBuyBar from "@/components/storefront/ProductBuyBar";
 import ProductCard from "@/components/storefront/ProductCard";
 import SiteFooter from "@/components/storefront/SiteFooter";
+import { categoryPath } from "@/lib/catalog/categories";
 import { createClient } from "@/lib/supabase/server";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
+import type { CategoryRow } from "@/types/database";
 
 type Params = Promise<{ slug: string }>;
 
@@ -113,15 +115,29 @@ export default async function ProductPage({ params }: { params: Params }) {
   }
   const isFavorite = favoriteIds.has(product.id);
 
-  const { data: relatedRows, error: relatedError } = product.category_id
-    ? await supabase
-        .from("public_products_view")
-        .select("*")
-        .eq("category_id", product.category_id)
-        .neq("id", product.id)
-        .order("created_at", { ascending: false })
-        .limit(4)
-    : { data: [], error: null };
+  const [categoriesResult, relatedResult] = await Promise.all([
+    supabase
+      .from("categories")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true }),
+    product.category_id
+      ? supabase
+          .from("public_products_view")
+          .select("*")
+          .eq("category_id", product.category_id)
+          .neq("id", product.id)
+          .order("created_at", { ascending: false })
+          .limit(4)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  const categories = (categoriesResult.data ?? []) as CategoryRow[];
+  const categoryTrail = product.category_id
+    ? categoryPath(categories, product.category_id)
+    : [];
+  const relatedRows = relatedResult.data;
+  const relatedError = relatedResult.error;
 
   const related = relatedRows ?? [];
   const available = Math.max(0, product.available_stock);
@@ -150,21 +166,41 @@ export default async function ProductPage({ params }: { params: Params }) {
           >
             Shop
           </Link>
-          {product.category_name && product.category_slug && (
-            <>
-              <ChevronRight
-                size={13}
-                className="shrink-0 text-line"
-                aria-hidden="true"
-              />
-              <Link
-                href={`/?category=${encodeURIComponent(product.category_slug)}`}
-                className="transition hover:text-brand-700 dark:hover:text-brand-300"
-              >
-                {product.category_name}
-              </Link>
-            </>
-          )}
+          {categoryTrail.length > 0
+            ? categoryTrail.map((category) => (
+                <span
+                  key={category.id}
+                  className="inline-flex min-w-0 items-center gap-1.5"
+                >
+                  <ChevronRight
+                    size={13}
+                    className="shrink-0 text-line"
+                    aria-hidden="true"
+                  />
+                  <Link
+                    href={`/?category=${encodeURIComponent(category.slug)}`}
+                    className="truncate transition hover:text-brand-700 dark:hover:text-brand-300"
+                  >
+                    {category.name}
+                  </Link>
+                </span>
+              ))
+            : product.category_name &&
+              product.category_slug && (
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <ChevronRight
+                    size={13}
+                    className="shrink-0 text-line"
+                    aria-hidden="true"
+                  />
+                  <Link
+                    href={`/?category=${encodeURIComponent(product.category_slug)}`}
+                    className="truncate transition hover:text-brand-700 dark:hover:text-brand-300"
+                  >
+                    {product.category_name}
+                  </Link>
+                </span>
+              )}
           <ChevronRight
             size={13}
             className="shrink-0 text-line"

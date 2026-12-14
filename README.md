@@ -159,8 +159,12 @@ Run these in the Supabase SQL Editor in order. All are idempotent.
 37. `supabase/migrations/037_measured_performance_indexes.sql` — indexes tied to concrete hot predicates only: `orders(rider_id, status)`, `cod_ledger(rider_id) WHERE status='pending_deposit'`, and a widened open/claimed trips index (the audit found tracking-by-order-number, stop lookups, outbox drain, and eligible-rider scans already covered)
 38. `supabase/migrations/038_eta_telemetry.sql` — ETA telemetry: every route (re)computation is logged to `eta_computation_log` by a trigger on `delivery_trips.route_version`, and the `eta_prediction_accuracy` view compares each completed stop's stored cumulative ETA with actual elapsed minutes since trip start (positive `error_min` = prediction was optimistic). Ops-only, no API-role access
 39. `supabase/migrations/039_audit_hardening.sql` — post-audit hardening: `auto_dispatch_outbox.attempt_count`/`next_attempt_at` (+ due index) so no-rider alerts back off instead of starving newer ones, and `save_push_subscription()` (SECURITY DEFINER) which reassigns a browser push endpoint from a previous account on a shared phone. The web code falls back gracefully before `039` is applied
+40. `supabase/migrations/040_rider_stats.sql` — `get_rider_stats()`: rider-only lifetime delivery count and own rating average for the rider panel, without exposing another rider's reviews
+41. `supabase/migrations/041_catalog_management.sql` — advanced catalog: unlimited nested categories (`parent_id`, cycle guard, sibling-name uniqueness), category images/descriptions/featured flags, product `brand`/`tags`/image fingerprint/import batch fields, ZIP import batch + per-image entry tables with resumable progress RPCs, admin-managed storefront banners/sections, category-count RPCs, and the storefront product view recreation. Additive; existing product IDs, prices, stock, checkout, and orders are unchanged
 
-After applying `029`–`039`, run `supabase/smoke_checks.sql` in the SQL Editor (read-only SELECTs) to verify constraints, RPC signatures, the single `auto-dispatch-db` cron job, indexes, and telemetry wiring.
+After applying `029`–`041`, run `supabase/smoke_checks.sql` in the SQL Editor
+(read-only SELECTs) to verify constraints, RPC signatures, the single
+`auto-dispatch-db` cron job, indexes, and telemetry wiring.
 
 Run migration `009` **before** deploying the matching web build so delivery
 notes and rider earnings appear immediately. The order detail page tolerates a
@@ -192,13 +196,14 @@ orders in one zone (max 3 orders, delivery pins within 6 km), claimed
 atomically by a rider with no other active orders, and completed stop by
 stop with server-side COD amounts.
 
-Run migrations `029`–`039` **before** deploying the matching web build, in
+Run migrations `029`–`041` **before** deploying the matching web build, in
 order. Without `030`/`031`/`033` the admin transitions, trip settlement, and
 rider stop-exception actions fail with try-again messages (legacy manual
 flows are unchanged); without `034` GPS ordering falls back to
 sequence-only; without `036` the TypeScript HTTP pass can still create trips
 on its own (the dual-engine behavior `036` removes — creation code is gone
-from TS, so the route will report the missing grant until `036` is applied).
+from TS, so the route will report the missing grant until `036` is applied);
+`040` adds rider stats and `041` adds the catalog tools described below.
 
 **Auto-dispatch (fully automatic trips):** after `019`–`021`, set two
 **server-only** environment variables in the deployment (never in client
@@ -371,6 +376,97 @@ Stock changes (adding, editing, or deleting inventory sources) keep a published
 product's status in sync: zero available switches it to `out_of_stock`, and new
 stock switches it back to `published`. The admin catalog shows the effective
 status with filters and counts, so a zero-stock product never reads as live.
+
+## Catalog management & bulk import
+
+Apply migration `041` **before** using the new catalog screens. Without it,
+the storefront keeps its previous flat layout, and the admin category,
+import-studio, bulk-editor, and storefront screens show a setup banner
+instead of failing. Existing products, prices, stock, checkout, and orders
+are never touched by the migration.
+
+### Category management (`/admin/categories`)
+
+- Categories nest to any depth through `parent_id`; a database trigger and
+  the server action both reject circular moves.
+- Names are unique among siblings while slugs stay globally unique. Editing a
+  category keeps its existing slug so storefront links do not break.
+- Create, rename, move, reorder, hide, feature, and delete categories. Delete
+  is blocked while a category has children or products, so products cannot be
+  orphaned silently.
+- Optional image uploads use the existing public `product-images` bucket under
+  a `categories/` prefix.
+
+### AI Bulk Import Studio (`/admin/import-studio`)
+
+- Upload one or more ZIPs (up to 150 MB each). The ZIP filename becomes the
+  default root category; nested folders map to nested categories. Matching is
+  case-insensitive and can be remapped before processing.
+- Files are validated by extension, ZIP structure, size, and image magic
+  bytes. The private `catalog-imports` bucket is created by migration `041`;
+  uploads are admin-only and never public.
+- The exact ZIP SHA-256 is stored, so re-uploading the same archive is
+  rejected with a link to its import history.
+- Processing is resumable: an admin-authenticated worker route claims a small
+  chunk at a time, persists progress in the database, retries failed images,
+  and the open admin tab polls until the batch stops. A closed tab does not
+  lose progress; reopening the batch resumes it.
+- Each valid image becomes one **draft** product. Duplicate photos are marked
+  as duplicates instead of creating another product. SKUs use the existing
+  catalog convention, and stock starts at zero with price at `৳0` as explicit
+  “not set” placeholders.
+- AI recognition is optional and server-only. Configure `CATALOG_AI_API_KEY`
+  (required to enable it), and optionally `CATALOG_AI_BASE_URL`,
+  `CATALOG_AI_MODEL` (default `gpt-4o-mini`), and `CATALOG_AI_TIMEOUT_MS`.
+  Never expose these as `NEXT_PUBLIC_*`. Without a key, filenames and folder
+  names still produce useful drafts; AI failures fall back the same way.
+- Nothing is published automatically. Imports always stop at reviewable
+  drafts.
+
+### Bulk editor & publishing (`/admin/products/bulk`)
+
+- Spreadsheet-style inline editing for draft name, SKU, price, description,
+  stock, category, brand, tags, and image; `?batch=<id>` narrows the view to
+  one import.
+- Multi-select bulk price/category/stock updates and draft deletion. Stock
+  edits use the existing inventory-source convention: one source is updated in
+  place, zero sources get an own-warehouse source with a flagged `৳0` cost
+  placeholder, and products with multiple sources are reported rather than
+  guessed.
+- Search, status filters, sorting, and pagination keep large catalogs usable.
+- Publishing is a separate, explicitly confirmed action. Drafts are validated
+  for positive price, SKU conflicts, and missing fields; each product reports
+  its own success/failure and failures can be retried. Zero-stock products may
+  publish as **Out of stock**; missing images/descriptions/categories are
+  warnings, never invented data.
+- Import batches close when their last draft is published or deleted; batch
+  history remains available.
+
+### Storefront management (`/admin/storefront`)
+
+- Promo banners: image, headline, optional CTA/link, active window, and order.
+- Homepage sections: banner carousel, featured category spotlight, nested
+  category grid, and the product catalog marker, each with visibility, title,
+  subtitle, and order.
+- Featured categories power the spotlight using their category image and full
+  nested path. Hidden categories stay off the storefront even when featured.
+- The customer homepage renders these sections in order; if none are
+  configured it falls back to banners (when present), featured categories,
+  the nested category grid, and the catalog. Category filtering includes every
+  descendant aisle, and breadcrumbs follow the live hierarchy on the homepage
+  and product pages.
+
+### Catalog operations notes
+
+- Server actions and API routes authenticate admins with `requireAdmin()` and
+  rely on RLS; no service-role key is used or exposed.
+- Images uploaded from admin forms are resized to max 800px WebP (JPEG
+  fallback) in the browser, and banner uploads to max 1600px. ZIP imports
+  validate magic bytes, pixel count, and file size before storing the original
+  photo; the importer intentionally avoids `sharp`, which is not usable on the
+  Termux/android-arm64 build environment.
+- If migration `041` is missing, the storefront and existing product flows
+  continue working; only the new catalog controls are gated.
 
 ## Returns & refunds
 

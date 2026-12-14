@@ -13,10 +13,22 @@ export default function ImageUploader({
   value,
   onChange,
   onUploadingChange,
+  label = "Product image",
+  previewAlt = "Product preview",
+  inputId = "product-image",
+  pathPrefix = "products",
+  helpText = "Photos are resized to max 800px in WebP (JPEG fallback) before uploading, so gallery photos stay fast.",
+  maxDimension = 800,
 }: {
   value: string;
   onChange: (url: string) => void;
   onUploadingChange: (uploading: boolean) => void;
+  label?: string;
+  previewAlt?: string;
+  inputId?: string;
+  pathPrefix?: string;
+  helpText?: string;
+  maxDimension?: number;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -34,9 +46,12 @@ export default function ImageUploader({
     onUploadingChange(true);
 
     try {
-      const { blob, extension, contentType } = await resizeImage(file);
+      const { blob, extension, contentType } = await resizeImage(
+        file,
+        maxDimension,
+      );
       const supabase = createClient();
-      const path = `products/${crypto.randomUUID()}.${extension}`;
+      const path = `${pathPrefix}/${crypto.randomUUID()}.${extension}`;
 
       const { error: uploadError } = await supabase.storage
         .from(BUCKET)
@@ -66,14 +81,14 @@ export default function ImageUploader({
 
   return (
     <div>
-      <span className={adminLabel}>Product image</span>
+      <span className={adminLabel}>{label}</span>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-line bg-surface-2">
           {value ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={value}
-              alt="Product preview"
+              alt={previewAlt}
               className="h-full w-full object-cover"
             />
           ) : (
@@ -88,7 +103,7 @@ export default function ImageUploader({
         <div className="min-w-0">
           <input
             ref={fileInputRef}
-            id="product-image"
+            id={inputId}
             type="file"
             accept="image/*"
             className="sr-only"
@@ -133,10 +148,7 @@ export default function ImageUploader({
             )}
           </div>
 
-          <p className="mt-2 max-w-sm text-xs text-muted">
-            Photos are resized to max 800px in WebP (JPEG fallback) before
-            uploading, so gallery photos stay fast.
-          </p>
+          <p className="mt-2 max-w-sm text-xs text-muted">{helpText}</p>
 
           {error && (
             <p role="alert" className="mt-1 text-xs font-medium text-red-600">

@@ -126,16 +126,26 @@ export type CategoryRow = {
   id: string;
   name: string;
   slug: string;
+  parent_id: string | null;
+  description: string | null;
+  image_url: string | null;
+  is_featured: boolean;
   sort_order: number;
   is_active: boolean;
+  updated_at: string;
 };
 
 export type CategoryInsert = {
   id?: string;
   name: string;
   slug: string;
+  parent_id?: string | null;
+  description?: string | null;
+  image_url?: string | null;
+  is_featured?: boolean;
   sort_order?: number;
   is_active?: boolean;
+  updated_at?: string;
 };
 
 export type CategoryUpdate = Partial<CategoryRow>;
@@ -152,6 +162,10 @@ export type ProductRow = {
   selling_price: number;
   status: ProductStatus;
   low_stock_threshold: number;
+  brand: string | null;
+  tags: string[];
+  image_sha256: string | null;
+  import_batch_id: string | null;
   created_at: string;
 };
 
@@ -167,6 +181,10 @@ export type ProductInsert = {
   selling_price: number;
   status?: ProductStatus;
   low_stock_threshold?: number;
+  brand?: string | null;
+  tags?: string[];
+  image_sha256?: string | null;
+  import_batch_id?: string | null;
   created_at?: string;
 };
 
@@ -619,6 +637,184 @@ export type PublicProductViewRow = {
   low_stock_threshold: number;
   created_at: string;
   available_stock: number;
+};
+
+export type CatalogImportBatchStatus =
+  | "mapping"
+  | "queued"
+  | "processing"
+  | "review"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export type CatalogImportEntryStatus =
+  | "pending"
+  | "processing"
+  | "draft_ready"
+  | "duplicate"
+  | "failed"
+  | "skipped";
+
+export type CatalogImportBatchRow = {
+  id: string;
+  created_by: string | null;
+  archive_name: string;
+  archive_path: string;
+  archive_size: number;
+  archive_sha256: string;
+  status: CatalogImportBatchStatus;
+  source_category_name: string;
+  ai_enabled: boolean;
+  total_entries: number;
+  processed_images: number;
+  failed_images: number;
+  duplicate_images: number;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+};
+
+export type CatalogImportBatchInsert = {
+  id?: string;
+  created_by?: string | null;
+  archive_name: string;
+  archive_path: string;
+  archive_size: number;
+  archive_sha256: string;
+  status?: CatalogImportBatchStatus;
+  source_category_name: string;
+  ai_enabled?: boolean;
+  total_entries?: number;
+  processed_images?: number;
+  failed_images?: number;
+  duplicate_images?: number;
+  error?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  completed_at?: string | null;
+};
+
+export type CatalogImportBatchUpdate = Partial<CatalogImportBatchRow>;
+
+export type CatalogImportEntryRow = {
+  id: string;
+  batch_id: string;
+  file_path: string;
+  zip_entry_path: string;
+  file_name: string;
+  category_path: string;
+  category_id: string | null;
+  file_size: number;
+  mime_type: string | null;
+  image_width: number | null;
+  image_height: number | null;
+  source_sha256: string | null;
+  public_url: string | null;
+  product_id: string | null;
+  status: CatalogImportEntryStatus;
+  attempts: number;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+  processed_at: string | null;
+};
+
+export type CatalogImportEntryInsert = {
+  id?: string;
+  batch_id: string;
+  file_path: string;
+  zip_entry_path: string;
+  file_name: string;
+  category_path: string;
+  category_id?: string | null;
+  file_size?: number;
+  mime_type?: string | null;
+  image_width?: number | null;
+  image_height?: number | null;
+  source_sha256?: string | null;
+  public_url?: string | null;
+  product_id?: string | null;
+  status?: CatalogImportEntryStatus;
+  attempts?: number;
+  error?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  processed_at?: string | null;
+};
+
+export type CatalogImportEntryUpdate = Partial<CatalogImportEntryRow>;
+
+export type StorefrontSectionType =
+  | "banner_carousel"
+  | "featured_categories"
+  | "category_grid"
+  | "product_rail";
+
+export type StorefrontBannerRow = {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  cta_label: string | null;
+  image_url: string;
+  link_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type StorefrontBannerInsert = {
+  id?: string;
+  title: string;
+  subtitle?: string | null;
+  cta_label?: string | null;
+  image_url: string;
+  link_url?: string | null;
+  sort_order?: number;
+  is_active?: boolean;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type StorefrontBannerUpdate = Partial<StorefrontBannerRow>;
+
+export type StorefrontSectionRow = {
+  id: string;
+  section_key: string;
+  title: string;
+  subtitle: string | null;
+  section_type: StorefrontSectionType;
+  config: Json;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type StorefrontSectionInsert = {
+  id?: string;
+  section_key: string;
+  title: string;
+  subtitle?: string | null;
+  section_type: StorefrontSectionType;
+  config?: Json;
+  sort_order?: number;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type StorefrontSectionUpdate = Partial<StorefrontSectionRow>;
+
+export type CategoryProductCount = {
+  category_id: string;
+  product_count: number;
 };
 
 export type AdminUserRow = {
@@ -1117,6 +1313,30 @@ export type Database = {
         Update: CategoryUpdate;
         Relationships: [];
       };
+      catalog_import_batches: {
+        Row: CatalogImportBatchRow;
+        Insert: CatalogImportBatchInsert;
+        Update: CatalogImportBatchUpdate;
+        Relationships: [];
+      };
+      catalog_import_entries: {
+        Row: CatalogImportEntryRow;
+        Insert: CatalogImportEntryInsert;
+        Update: CatalogImportEntryUpdate;
+        Relationships: [];
+      };
+      storefront_banners: {
+        Row: StorefrontBannerRow;
+        Insert: StorefrontBannerInsert;
+        Update: StorefrontBannerUpdate;
+        Relationships: [];
+      };
+      storefront_sections: {
+        Row: StorefrontSectionRow;
+        Insert: StorefrontSectionInsert;
+        Update: StorefrontSectionUpdate;
+        Relationships: [];
+      };
       products: {
         Row: ProductRow;
         Insert: ProductInsert;
@@ -1569,6 +1789,53 @@ export type Database = {
           p_lng2: number;
         };
         Returns: number;
+      };
+      get_storefront_category_counts: {
+        Args: Record<string, never>;
+        Returns: CategoryProductCount[];
+      };
+      get_admin_category_product_counts: {
+        Args: Record<string, never>;
+        Returns: CategoryProductCount[];
+      };
+      claim_catalog_import_entries: {
+        Args: {
+          p_batch_id: string;
+          p_limit?: number;
+          p_max_attempts?: number;
+        };
+        Returns: Json;
+      };
+      refresh_catalog_import_batch: {
+        Args: { p_batch_id: string };
+        Returns: Json;
+      };
+      fail_catalog_import_entry: {
+        Args: {
+          p_entry_id: string;
+          p_status: "failed" | "duplicate" | "skipped";
+          p_error: string;
+        };
+        Returns: Json;
+      };
+      create_catalog_import_draft: {
+        Args: {
+          p_entry_id: string;
+          p_name: string;
+          p_category_id: string | null;
+          p_image_url: string;
+          p_image_sha256: string;
+          p_brand: string | null;
+          p_description: string | null;
+          p_tags: string[];
+          p_sku_prefix: string;
+          p_unit_label?: string;
+        };
+        Returns: Json;
+      };
+      retry_failed_catalog_import_entries: {
+        Args: { p_batch_id: string };
+        Returns: Json;
       };
     };
     Enums: Record<string, never>;

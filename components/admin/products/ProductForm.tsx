@@ -9,6 +9,7 @@ import FormFeedback from "@/components/admin/FormFeedback";
 import ImageUploader from "@/components/admin/products/ImageUploader";
 import SubmitButton from "@/components/admin/SubmitButton";
 import { emptyFormState } from "@/lib/forms/types";
+import { flattenCategories } from "@/lib/catalog/categories";
 import {
   manualStatusFor,
   type ManualProductStatus,
@@ -42,9 +43,9 @@ export default function ProductForm({
   const [state, formAction] = useActionState(saveProduct, emptyFormState);
 
   const [categoryOptions, setCategoryOptions] = useState(() =>
-    categories.map((category) => ({
+    flattenCategories(categories).map(({ category, pathLabel }) => ({
       id: category.id,
-      name: category.name,
+      name: pathLabel,
     })),
   );
   const [categoryId, setCategoryId] = useState(product?.category_id ?? "");
@@ -66,7 +67,7 @@ export default function ProductForm({
     setIsAddingCategory(true);
 
     try {
-      const result = await createCategory(name);
+      const result = await createCategory(name, categoryId || null);
       const created = result.category;
 
       if (!created) {
@@ -74,11 +75,23 @@ export default function ProductForm({
         return;
       }
 
-      setCategoryOptions((previous) =>
-        previous.some((option) => option.id === created.id)
-          ? previous
-          : [...previous, created],
-      );
+      setCategoryOptions((previous) => {
+        if (previous.some((option) => option.id === created.id)) {
+          return previous;
+        }
+        const parentPath = previous.find(
+          (option) => option.id === categoryId,
+        )?.name;
+        return [
+          ...previous,
+          {
+            id: created.id,
+            name: parentPath
+              ? `${parentPath} / ${created.name}`
+              : created.name,
+          },
+        ];
+      });
       setCategoryId(created.id);
       setNewCategory("");
     } catch {
@@ -195,6 +208,36 @@ export default function ProductForm({
               placeholder="e.g. 1 kg, 500 ml, 1 pc"
               className={adminInput}
             />
+          </div>
+
+          <div>
+            <label htmlFor="product-brand" className={adminLabel}>
+              Brand
+            </label>
+            <input
+              id="product-brand"
+              name="brand"
+              maxLength={120}
+              defaultValue={product?.brand ?? ""}
+              placeholder="Only if visible on the pack"
+              className={adminInput}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="product-tags" className={adminLabel}>
+              Tags
+            </label>
+            <input
+              id="product-tags"
+              name="tags"
+              defaultValue={(product?.tags ?? []).join(", ")}
+              placeholder="fresh, vegetables, local"
+              className={adminInput}
+            />
+            <p className="mt-1 text-[11px] leading-snug text-muted">
+              Comma-separated, lowercase, up to 12 tags.
+            </p>
           </div>
         </div>
       </section>

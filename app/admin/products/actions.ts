@@ -172,10 +172,46 @@ export async function saveProduct(
     return { error: "Image URL must start with http or https.", success: null };
   }
 
+  const brand = readOptionalString(formData, "brand");
+  if (brand && brand.length > 120) {
+    return { error: "Brand must be 120 characters or fewer.", success: null };
+  }
+
+  const tags: string[] = [];
+  for (const rawTag of (readOptionalString(formData, "tags") ?? "").split(",")) {
+    const tag = rawTag.trim().toLowerCase().slice(0, 40);
+    if (tag.length >= 2 && !tags.includes(tag)) {
+      tags.push(tag);
+    }
+    if (tags.length >= 12) {
+      break;
+    }
+  }
+
   const existingSlug = readOptionalString(formData, "slug");
   const slug = existingSlug || (await buildUniqueSlug(supabase, name, id));
 
-  const values = {
+  // Migration 041 fields are additive. Probe once so saving a product keeps
+  // working on projects that have not run it yet.
+  const catalogFieldsProbe = await supabase
+    .from("products")
+    .select("brand, tags")
+    .limit(1);
+
+  const values: {
+    name: string;
+    sku: string | null;
+    slug: string;
+    description: string | null;
+    category_id: string | null;
+    image_url: string | null;
+    unit_label: string;
+    selling_price: number;
+    status: ProductStatus;
+    low_stock_threshold: number;
+    brand?: string | null;
+    tags?: string[];
+  } = {
     name,
     sku: skuInput,
     slug,
@@ -187,6 +223,11 @@ export async function saveProduct(
     status,
     low_stock_threshold: lowStockThreshold,
   };
+
+  if (!catalogFieldsProbe.error) {
+    values.brand = brand || null;
+    values.tags = tags;
+  }
 
   if (id) {
     const { data: current } = await supabase
@@ -244,6 +285,7 @@ export async function saveProduct(
 
 export async function createCategory(
   name: string,
+  parentId: string | null = null,
 ): Promise<{
   error: string | null;
   category: { id: string; name: string } | null;
@@ -258,42 +300,97 @@ export async function createCategory(
     };
   }
 
-  const slug = slugify(trimmed);
-  if (!slug) {
+  let parentName = "";
+  if (parentId) {
+    if (!isUuid(parentId)) {
+      return { error: "Choose a valid parent category.", category: null };
+    }
+    const { data: parent } = await supabase
+      .from("categories")
+      .select("id, name")
+      .eq("id", parentId)
+      .maybeSingle();
+    if (!parent) {
+      return {
+        error: "The parent category no longer exists.",
+        category: null,
+      };
+    }
+    parentName = parent.name;
+  }
+
+  const baseSlug =
+    slugify([parentName, trimmed].filter(Boolean).join("-")) ||
+    slugify(trimmed);
+  if (!baseSlug) {
     return {
       error: "Use letters or numbers in the category name.",
       category: null,
     };
   }
 
-  const { data: existing } = await supabase
-    .from("categories")
-    .select("id")
-    .eq("slug", slug)
-    .maybeSingle();
+  let slug = baseSlug;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const { data: existing } = await supabase
+      .from("categories")
+      .select("id")
+      .eq("slug", slug)
+      .maybeSingle();
 
-  if (existing) {
-    return { error: "That category already exists.", category: null };
+    if (!existing) {
+      break;
+    }
+
+    slug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
   }
 
-  const { data: last } = await supabase
+  let sortQuery = supabase
     .from("categories")
     .select("sort_order")
     .order("sort_order", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(1);
+
+  if (parentId) {
+    sortQuery = sortQuery.eq("parent_id", parentId);
+  }
+
+  const { data: last } = await sortQuery.maybeSingle();
+
+  const insertValues: {
+    name: string;
+    slug: string;
+    sort_order: number;
+    parent_id?: string;
+  } = {
+    name: trimmed,
+    slug,
+    sort_order: (last?.sort_order ?? 0) + 10,
+  };
+
+  // Only send parent_id when nesting so quick-add keeps working on projects
+  // that have not applied migration 041 yet.
+  if (parentId) {
+    insertValues.parent_id = parentId;
+  }
 
   const { data, error } = await supabase
     .from("categories")
-    .insert({
-      name: trimmed,
-      slug,
-      sort_order: (last?.sort_order ?? 0) + 10,
-    })
+    .insert(insertValues)
     .select("id, name")
     .single();
 
   if (error) {
+    if (
+      parentId &&
+      (error.code === "42703" || error.code === "PGRST204")
+    ) {
+      return {
+        error:
+          "Nested categories need migration 041. Apply it, or clear the parent selection to add a top-level category.",
+        category: null,
+      };
+    }
+
     if (error.code === "23505") {
       return {
         error: "A category with that name already exists.",

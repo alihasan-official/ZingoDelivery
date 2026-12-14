@@ -2,6 +2,7 @@ import {
   ArrowDownWideNarrow,
   ArrowRight,
   ArrowUpNarrowWide,
+  ChevronRight,
   Clock3,
   ShoppingBasket,
 } from "lucide-react";
@@ -9,6 +10,10 @@ import Link from "next/link";
 
 import ProductCard from "@/components/storefront/ProductCard";
 import SectionHeader from "@/components/storefront/SectionHeader";
+import {
+  categoryLineageIds,
+  categoryPath,
+} from "@/lib/catalog/categories";
 import { createClient } from "@/lib/supabase/server";
 import {
   buildCatalogHref,
@@ -45,9 +50,13 @@ const PREVIEW_SIZE = 6;
 export default async function Catalog({
   categories,
   query,
+  titleOverride,
+  subtitle,
 }: {
   categories: CategoryRow[];
   query: CatalogQuery;
+  titleOverride?: string;
+  subtitle?: string | null;
 }) {
   const supabase = await createClient();
   // Start the auth lookup alongside the product query instead of after it.
@@ -60,6 +69,15 @@ export default async function Catalog({
   const activeCategory = categories.find(
     (item) => item.slug === query.category,
   );
+  // Include every descendant category so selecting a parent aisle shows its
+  // whole subtree. Unknown/deleted slugs intentionally resolve to no rows.
+  const activeCategoryIds = activeCategory
+    ? categoryLineageIds(categories, activeCategory.id)
+    : [];
+  const activeCategoryPath = activeCategory
+    ? categoryPath(categories, activeCategory.id)
+    : [];
+  const EMPTY_CATEGORY_ID = "00000000-0000-0000-0000-000000000000";
   // The default home view is a short "Popular products" preview; filters,
   // sorting, page 2+, or an explicit ?view=all switch to the full catalog.
   const isPopularSection =
@@ -74,7 +92,9 @@ export default async function Catalog({
     .from("public_products_view")
     .select("*", { count: "exact" });
   if (query.category) {
-    productsQuery = productsQuery.eq("category_slug", query.category);
+    productsQuery = activeCategory
+      ? productsQuery.in("category_id", activeCategoryIds)
+      : productsQuery.eq("category_id", EMPTY_CATEGORY_ID);
   }
   if (safeNeedle) {
     productsQuery = productsQuery.or(
@@ -108,7 +128,9 @@ export default async function Catalog({
       .from("public_products_view")
       .select("*", { count: "exact", head: true });
     if (query.category) {
-      countQuery = countQuery.eq("category_slug", query.category);
+      countQuery = activeCategory
+        ? countQuery.in("category_id", activeCategoryIds)
+        : countQuery.eq("category_id", EMPTY_CATEGORY_ID);
     }
     if (safeNeedle) {
       countQuery = countQuery.or(
@@ -145,9 +167,11 @@ export default async function Catalog({
     ? "Search results"
     : activeCategory
       ? activeCategory.name
-      : query.view === "all"
-        ? "All products"
-        : "Popular products";
+      : titleOverride?.trim()
+        ? titleOverride
+        : query.view === "all"
+          ? "All products"
+          : "Popular products";
   const seeAllHref =
     isPopularSection && resultTotal > 0
       ? `${buildCatalogHref(query, { view: "all", page: 1 })}#catalog`
@@ -156,8 +180,56 @@ export default async function Catalog({
   return (
     <>
       <div className="pt-6 sm:pt-7">
+        {activeCategory && activeCategoryPath.length > 0 && (
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-2 flex min-w-0 flex-wrap items-center gap-1 text-xs text-subtle"
+          >
+            <Link
+              href={`${buildCatalogHref(query, { category: "" })}#catalog`}
+              className="font-semibold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+            >
+              Shop
+            </Link>
+            {activeCategoryPath.map((category, index) => {
+              const isLast = index === activeCategoryPath.length - 1;
+              return (
+                <span
+                  key={category.id}
+                  className="inline-flex min-w-0 items-center gap-1"
+                >
+                  <ChevronRight
+                    size={12}
+                    className="shrink-0 text-line"
+                    aria-hidden="true"
+                  />
+                  {isLast ? (
+                    <span className="truncate text-muted">
+                      {category.name}
+                    </span>
+                  ) : (
+                    <Link
+                      href={`${buildCatalogHref(query, { category: category.slug })}#catalog`}
+                      className="truncate transition hover:text-brand-700 dark:hover:text-brand-300"
+                    >
+                      {category.name}
+                    </Link>
+                  )}
+                </span>
+              );
+            })}
+          </nav>
+        )}
+
         <SectionHeader
           title={sectionTitle}
+          subtitle={
+            activeCategory
+              ? activeCategory.description
+              : query.q
+                ? null
+                : subtitle
+          }
           actionHref={seeAllHref}
           actionLabel="See all"
         />
@@ -168,7 +240,7 @@ export default async function Catalog({
               {formatNumber(resultTotal)} item
               {resultTotal === 1 ? "" : "s"}
               {query.q ? ` matching “${query.q}”` : ""}
-              {!query.q && activeCategory ? " in this category" : ""}
+              {!query.q && activeCategory ? " in this aisle" : ""}
             </p>
 
             <div
