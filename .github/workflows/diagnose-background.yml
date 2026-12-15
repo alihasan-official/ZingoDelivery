@@ -133,7 +133,11 @@ jobs:
           )));
 
           console.log("recent stock:", JSON.stringify(await q(
-            "SELECT count(*) AS recent_products, count(*) FILTER (WHERE s.stock_qty > 0) AS with_stock, count(*) FILTER (WHERE p.status = 'published') AS published FROM public.products p LEFT JOIN public.inventory_sources s ON s.product_id = p.id AND s.source_type = 'own' WHERE p.created_at > now() - interval '2 hours';"
+            "SELECT count(*) AS recent_products, count(*) FILTER (WHERE s.stock_qty > 0) AS with_stock, count(*) FILTER (WHERE p.status = 'published') AS published, " +
+            "count(*) FILTER (WHERE p.image_url IS NULL) AS missing_image, " +
+            "count(*) FILTER (WHERE p.image_url ILIKE '%deliveryhobe%') AS source_hosted, " +
+            "count(*) FILTER (WHERE p.image_url ILIKE '%supabase%') AS bucket_hosted " +
+            "FROM public.products p LEFT JOIN public.inventory_sources s ON s.product_id = p.id AND s.source_type = 'own' WHERE p.created_at > now() - interval '2 hours';"
           )));
 
           console.log("service_role select:", JSON.stringify(await q(
