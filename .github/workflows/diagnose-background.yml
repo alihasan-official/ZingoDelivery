@@ -121,7 +121,7 @@ jobs:
           )));
 
           console.log("job products:", JSON.stringify(await q(
-            "SELECT job_id, count(*) AS products, count(*) FILTER (WHERE product_id IS NOT NULL) AS imported FROM public.website_import_products GROUP BY job_id ORDER BY imported DESC LIMIT 8;"
+            "SELECT job_id, count(*) AS products, count(*) FILTER (WHERE imported_product_id IS NOT NULL) AS imported, count(*) FILTER (WHERE status = 'failed') AS failed FROM public.website_import_products WHERE job_id IN (SELECT id FROM public.website_import_jobs WHERE status = 'importing') GROUP BY job_id ORDER BY products DESC LIMIT 8;"
           )));
 
           console.log("unkeyed samples:", JSON.stringify(await q(

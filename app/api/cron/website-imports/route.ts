@@ -163,7 +163,9 @@ async function handleCron(request: Request) {
     .from("website_import_jobs")
     .select("id")
     .in("status", ["queued", "discovering", "extracting", "importing"])
-    .order("created_at", { ascending: true })
+    // Least-recently-advanced first: with more than three active jobs a
+    // created_at order would starve the newest one forever.
+    .order("updated_at", { ascending: true })
     .limit(3);
 
   if (activeError) {
