@@ -74,6 +74,14 @@ const ENTRY_STATUS_LABELS: Record<CatalogImportEntryStatus, string> = {
   skipped: "Skipped",
 };
 
+const MATCH_KIND_LABELS: Record<string, string> = {
+  explicit: "Matched by file name",
+  filename: "Matched by product ID",
+  folder: "Matched by folder",
+  hash: "Photo fingerprint match",
+  name: "Matched by product name",
+};
+
 function StatusBadge({ status }: { status: string }) {
   const style =
     status === "review" || status === "completed"
@@ -359,12 +367,20 @@ export default function ImportBatchDetail({
   entries,
   categories,
   products,
+  sources,
   aiConfigured,
 }: {
   batch: CatalogImportBatchRow;
   entries: CatalogImportEntryRow[];
   categories: CategoryRow[];
   products: ProductRow[];
+  sources: Array<{
+    id: string;
+    source_url: string;
+    name: string;
+    price: number;
+    available: boolean;
+  }>;
   aiConfigured: boolean;
 }) {
   const router = useRouter();
@@ -419,6 +435,11 @@ export default function ImportBatchDetail({
   const productById = useMemo(
     () => new Map(products.map((product) => [product.id, product])),
     [products],
+  );
+
+  const sourceById = useMemo(
+    () => new Map(sources.map((source) => [source.id, source])),
+    [sources],
   );
 
   const countByStatus = useMemo(() => {
@@ -592,11 +613,20 @@ export default function ImportBatchDetail({
                 AI assisted
               </span>
             )}
+            {batch.source_provider === "deliveryhobe" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900">
+                DeliveryHobe · {formatNumber(batch.source_links_count)} links
+              </span>
+            )}
           </div>
           <p className="mt-1 text-xs text-muted">
             Uploaded {formatDhakaDateTime(batch.created_at)} · root category{" "}
             <strong>{batch.source_category_name}</strong> ·{" "}
             {formatNumber(batch.archive_size / 1024 / 1024)} MB
+            {batch.source_provider === "deliveryhobe" &&
+            batch.source_match_stage === "indexing"
+              ? " · indexing product photos…"
+              : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -968,6 +998,29 @@ export default function ImportBatchDetail({
                           ? ` · ${entry.image_width}×${entry.image_height}`
                           : ""}
                       </p>
+                      {entry.source_product_id &&
+                        sourceById.get(entry.source_product_id) && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="rounded-full bg-brand-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-950/40 dark:text-brand-300 dark:ring-brand-900">
+                              {MATCH_KIND_LABELS[entry.match_kind ?? ""] ??
+                                "Matched"}
+                              {entry.match_score !== null
+                                ? ` · ${Math.round(entry.match_score)}%`
+                                : ""}
+                            </span>
+                            <a
+                              href={
+                                sourceById.get(entry.source_product_id)!
+                                  .source_url
+                              }
+                              target="_blank"
+                              rel="noreferrer"
+                              className="min-w-0 truncate font-semibold text-brand-700 hover:underline dark:text-brand-300"
+                            >
+                              {sourceById.get(entry.source_product_id)!.name}
+                            </a>
+                          </div>
+                        )}
                       {entry.error && (
                         <p className="mt-1 line-clamp-2 text-[11px] text-red-600 dark:text-red-300">
                           {entry.error}

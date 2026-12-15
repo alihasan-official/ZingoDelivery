@@ -671,6 +671,9 @@ export type CatalogImportBatchRow = {
   failed_images: number;
   duplicate_images: number;
   error: string | null;
+  source_provider: string | null;
+  source_links_count: number;
+  source_match_stage: string | null;
   created_at: string;
   updated_at: string;
   completed_at: string | null;
@@ -691,10 +694,56 @@ export type CatalogImportBatchInsert = {
   failed_images?: number;
   duplicate_images?: number;
   error?: string | null;
+  source_provider?: string | null;
+  source_links_count?: number;
+  source_match_stage?: string | null;
   created_at?: string;
   updated_at?: string;
   completed_at?: string | null;
 };
+
+export type CatalogImportSourceProductRow = {
+  id: string;
+  batch_id: string;
+  external_id: string;
+  source_url: string;
+  name: string;
+  price: number;
+  compare_at_price: number | null;
+  currency: string;
+  description: string | null;
+  tags: string[];
+  category_path: string | null;
+  images: Json;
+  image_hashes: Json | null;
+  available: boolean;
+  explicit_entry_path: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CatalogImportSourceProductInsert = {
+  id?: string;
+  batch_id: string;
+  external_id: string;
+  source_url: string;
+  name: string;
+  price?: number;
+  compare_at_price?: number | null;
+  currency?: string;
+  description?: string | null;
+  tags?: string[];
+  category_path?: string | null;
+  images?: Json;
+  image_hashes?: Json | null;
+  available?: boolean;
+  explicit_entry_path?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type CatalogImportSourceProductUpdate =
+  Partial<CatalogImportSourceProductRow>;
 
 export type CatalogImportBatchUpdate = Partial<CatalogImportBatchRow>;
 
@@ -713,6 +762,9 @@ export type CatalogImportEntryRow = {
   source_sha256: string | null;
   public_url: string | null;
   product_id: string | null;
+  source_product_id: string | null;
+  match_kind: string | null;
+  match_score: number | null;
   status: CatalogImportEntryStatus;
   attempts: number;
   error: string | null;
@@ -736,6 +788,9 @@ export type CatalogImportEntryInsert = {
   source_sha256?: string | null;
   public_url?: string | null;
   product_id?: string | null;
+  source_product_id?: string | null;
+  match_kind?: string | null;
+  match_score?: number | null;
   status?: CatalogImportEntryStatus;
   attempts?: number;
   error?: string | null;
@@ -1804,6 +1859,12 @@ export type Database = {
         Update: CatalogImportEntryUpdate;
         Relationships: [];
       };
+      catalog_import_source_products: {
+        Row: CatalogImportSourceProductRow;
+        Insert: CatalogImportSourceProductInsert;
+        Update: CatalogImportSourceProductUpdate;
+        Relationships: [];
+      };
       website_import_sources: {
         Row: WebsiteImportSourceRow;
         Insert: WebsiteImportSourceInsert;
@@ -2375,6 +2436,16 @@ export type Database = {
           p_tags: string[];
           p_sku_prefix: string;
           p_unit_label?: string;
+        };
+        Returns: Json;
+      };
+      create_catalog_import_draft_from_source: {
+        Args: {
+          p_entry_id: string;
+          p_source_product_id: string;
+          p_image_url: string;
+          p_image_sha256: string;
+          p_price_override?: number | null;
         };
         Returns: Json;
       };

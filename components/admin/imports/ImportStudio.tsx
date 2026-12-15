@@ -41,6 +41,10 @@ type UploadResult = {
   archiveName: string;
   images: number;
   ignoredFiles: number;
+  sourceLinks: number;
+  explicitMatches: number;
+  unresolvedLinks: number;
+  invalidLinkLines: number;
 };
 
 type UploadState = {
@@ -199,7 +203,9 @@ export default function ImportStudio({
 }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const linksInputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [linksFile, setLinksFile] = useState<File | null>(null);
   const [useAi, setUseAi] = useState(false);
   const [uploading, setUploading] = useState<UploadState | null>(null);
   const [uploadQueue, setUploadQueue] = useState("");
@@ -274,6 +280,14 @@ export default function ImportStudio({
             archiveName: String(body.archiveName ?? file.name),
             images: Number(body.images ?? 0),
             ignoredFiles: Number(body.ignoredFiles ?? 0),
+            sourceLinks: Number(body.sourceLinks ?? 0),
+            explicitMatches: Number(body.explicitMatches ?? 0),
+            unresolvedLinks: Array.isArray(body.unresolvedLinks)
+              ? body.unresolvedLinks.length
+              : 0,
+            invalidLinkLines: Array.isArray(body.invalidLinkLines)
+              ? body.invalidLinkLines.length
+              : 0,
           });
           return;
         }
@@ -293,12 +307,19 @@ export default function ImportStudio({
       const data = new FormData();
       data.append("file", file);
       data.append("ai", useAi && aiConfigured ? "true" : "false");
+      data.append("links", linksFile ?? "");
       xhr.send(data);
     });
   }
 
   async function handleUpload() {
     if (files.length === 0 || uploading) {
+      return;
+    }
+    if (linksFile && files.length > 1) {
+      setError(
+        "Upload one ZIP at a time when a DeliveryHobe links file is attached — the links belong to that single batch.",
+      );
       return;
     }
     setError(null);
@@ -316,6 +337,7 @@ export default function ImportStudio({
         setFiles((previous) =>
           previous.filter((candidate) => candidate.name !== file.name),
         );
+        setLinksFile(null);
       } catch (caught) {
         setError(
           caught instanceof Error
@@ -364,8 +386,9 @@ export default function ImportStudio({
                 <p className="mt-1 text-sm text-muted">
                   One ZIP can contain up to 500 JPG, PNG or WebP photos. The
                   ZIP filename becomes the top category; each folder becomes a
-                  nested subcategory. Nothing is published until you approve
-                  the drafts.
+                  nested subcategory. Attach a DeliveryHobe links file and
+                  names, prices, descriptions, tags and stock fill themselves
+                  in. Nothing is published until you approve the drafts.
                 </p>
               </div>
             </div>
@@ -413,6 +436,65 @@ export default function ImportStudio({
                 <FileArchive size={15} aria-hidden="true" />
                 Choose ZIP files
               </button>
+            </div>
+
+            <div className="mt-3 rounded-2xl border border-line bg-surface px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-content">
+                    DeliveryHobe product links{" "}
+                    <span className="font-semibold text-subtle">(optional)</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                    A .txt of product links (one per line) or a .csv with{" "}
+                    <code>link</code>, optional <code>image</code> and{" "}
+                    <code>price</code> columns. Names, prices, descriptions,
+                    tags and stock are filled from DeliveryHobe automatically.
+                  </p>
+                </div>
+                <input
+                  ref={linksInputRef}
+                  type="file"
+                  accept=".txt,.csv,text/plain,text/csv"
+                  className="sr-only"
+                  id="import-links-file"
+                  onChange={(event) => {
+                    const selected = event.target.files?.[0] ?? null;
+                    if (selected && selected.size > 2 * 1024 * 1024) {
+                      setError("The links file is larger than 2 MB.");
+                      event.target.value = "";
+                      return;
+                    }
+                    setError(null);
+                    setLinksFile(selected);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => linksInputRef.current?.click()}
+                  className={`${adminButtonSecondary} shrink-0`}
+                  disabled={Boolean(uploading)}
+                >
+                  <FileArchive size={14} aria-hidden="true" />
+                  {linksFile ? "Change" : "Choose file"}
+                </button>
+              </div>
+              {linksFile && (
+                <div className="mt-2 flex items-center gap-2 rounded-xl bg-brand-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-brand-800 dark:bg-brand-950/30 dark:text-brand-200">
+                  <FileArchive size={13} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {linksFile.name}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Remove links file"
+                    onClick={() => setLinksFile(null)}
+                    className="rounded p-0.5 hover:opacity-70"
+                  >
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </div>
 
             {files.length > 0 && (
@@ -493,6 +575,21 @@ export default function ImportStudio({
                       {result.images === 1 ? "" : "s"} mapped
                       {result.ignoredFiles > 0
                         ? ` · ${result.ignoredFiles} ignored`
+                        : ""}
+                      {result.sourceLinks > 0
+                        ? ` · ${result.sourceLinks} DeliveryHobe link${
+                            result.sourceLinks === 1 ? "" : "s"
+                          } loaded`
+                        : ""}
+                      {result.explicitMatches > 0
+                        ? ` · ${result.explicitMatches} photo${
+                            result.explicitMatches === 1 ? "" : "s"
+                          } matched by file name`
+                        : ""}
+                      {result.unresolvedLinks > 0
+                        ? ` · ${result.unresolvedLinks} link${
+                            result.unresolvedLinks === 1 ? "" : "s"
+                          } unreadable`
                         : ""}
                     </span>
                     <ArrowRight size={13} aria-hidden="true" />

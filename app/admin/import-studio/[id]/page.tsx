@@ -24,7 +24,7 @@ export default async function ImportBatchPage({
 
   const { supabase } = await requireAdmin();
 
-  const [batchResult, entriesResult, categoriesResult, productsResult] =
+  const [batchResult, entriesResult, categoriesResult, productsResult, sourcesResult] =
     await Promise.all([
       supabase
         .from("catalog_import_batches")
@@ -46,6 +46,11 @@ export default async function ImportBatchPage({
         .select("*")
         .eq("import_batch_id", id)
         .order("created_at", { ascending: true }),
+      supabase
+        .from("catalog_import_source_products")
+        .select("id, source_url, name, price, available")
+        .eq("batch_id", id)
+        .order("name", { ascending: true }),
     ]);
 
   if (batchResult.error) {
@@ -95,6 +100,7 @@ export default async function ImportBatchPage({
       entries={entriesResult.data ?? []}
       categories={categories}
       products={productsResult.data ?? []}
+      sources={sourcesResult.data ?? []}
       aiConfigured={isCatalogAiConfigured()}
     />
   );
