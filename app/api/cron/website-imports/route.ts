@@ -169,10 +169,12 @@ async function handleCron(request: Request) {
 
   // Heartbeat first, so the admin screens can see that background runs are
   // reaching the app even if a pass is later cut short by the time budget.
+  // Keep the previous pass's ok/detail instead of blanking it: passes can
+  // overlap the next minute, so a null would be the only state ever seen.
   const startedAt = Date.now();
   await supabase
     .from("website_import_settings")
-    .update({ last_cron_at: new Date().toISOString(), last_cron_ok: null })
+    .update({ last_cron_at: new Date().toISOString() })
     .eq("id", 1);
 
   const enqueued = await enqueueDueSyncJobs(supabase, 5);
