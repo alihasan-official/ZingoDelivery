@@ -53,9 +53,13 @@ jobs:
           const ref = process.env.SUPABASE_PROJECT_REF;
           const secret = process.env.CRON_SECRET;
           const tag = "s" + Math.random().toString(36).slice(2, 10);
-          const sql = `UPDATE public.website_import_settings
-            SET cron_secret = ${tag}$${secret}${tag}$, updated_at = now()
-            WHERE id = 1;`;
+          const quote = "$" + tag + "$";
+          const sql =
+            "UPDATE public.website_import_settings SET cron_secret = " +
+            quote +
+            secret +
+            quote +
+            ", updated_at = now() WHERE id = 1;";
           const response = await fetch(
             `https://api.supabase.com/v1/projects/${ref}/database/query`,
             {
