@@ -124,6 +124,10 @@ jobs:
             "SELECT p.id, left(p.name, 60) AS name, p.status, p.created_at, EXISTS (SELECT 1 FROM public.website_import_product_links l WHERE l.product_id = p.id) AS has_link FROM public.products p WHERE p.source_key IS NULL AND p.created_at > now() - interval '3 hours' ORDER BY p.created_at DESC LIMIT 8;"
           )));
 
+          console.log("keying cutoff:", JSON.stringify(await q(
+            "SELECT max(created_at) FILTER (WHERE source_key IS NOT NULL) AS newest_keyed, max(created_at) FILTER (WHERE source_key IS NULL) AS newest_unkeyed, count(*) FILTER (WHERE source_key IS NULL AND created_at > now() - interval '20 minutes') AS unkeyed_last_20m FROM public.products;"
+          )));
+
           console.log("recent stock:", JSON.stringify(await q(
             "SELECT count(*) AS recent_products, count(*) FILTER (WHERE s.stock_qty > 0) AS with_stock, count(*) FILTER (WHERE p.status = 'published') AS published FROM public.products p LEFT JOIN public.inventory_sources s ON s.product_id = p.id AND s.source_type = 'own' WHERE p.created_at > now() - interval '2 hours';"
           )));
