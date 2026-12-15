@@ -83,6 +83,25 @@ async function handleCron(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // A protected status read for the calling scheduler: proves the endpoint
+  // is reached and whether the in-database scheduler has run recently.
+  if (new URL(request.url).searchParams.get("status") === "1") {
+    const { data: settings } = await supabase
+      .from("website_import_settings")
+      .select("last_cron_at, last_cron_ok, last_cron_detail, site_url")
+      .eq("id", 1)
+      .maybeSingle();
+    return NextResponse.json({
+      ok: true,
+      background: {
+        last_cron_at: settings?.last_cron_at ?? null,
+        last_cron_ok: settings?.last_cron_ok ?? null,
+        last_cron_detail: settings?.last_cron_detail ?? null,
+        site_url: settings?.site_url ?? null,
+      },
+    });
+  }
+
   // Heartbeat first, so the admin screens can see that background runs are
   // reaching the app even if a pass is later cut short by the time budget.
   const startedAt = Date.now();
