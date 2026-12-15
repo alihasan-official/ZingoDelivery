@@ -80,6 +80,22 @@ jobs:
             "SELECT status, count(*) AS n FROM public.products GROUP BY status ORDER BY n DESC;"
           )));
 
+          console.log("link samples:", JSON.stringify(await q(
+            "SELECT external_key, left(source_url, 90) AS source_url, product_id IS NOT NULL AS has_product, created_at FROM public.website_import_product_links ORDER BY created_at DESC LIMIT 5;"
+          )));
+
+          console.log("link hosts:", JSON.stringify(await q(
+            "SELECT coalesce(split_part(split_part(source_url, '//', 2), '/', 1), '(relative)') AS host, count(*) AS n FROM public.website_import_product_links GROUP BY 1 ORDER BY n DESC LIMIT 5;"
+          )));
+
+          console.log("duplicate names:", JSON.stringify(await q(
+            "SELECT count(*) AS duplicate_groups, coalesce(sum(n - 1), 0) AS extra_rows FROM (SELECT name, count(*) AS n FROM public.products GROUP BY name HAVING count(*) > 1) AS d;"
+          )));
+
+          console.log("recent products:", JSON.stringify(await q(
+            "SELECT count(*) FILTER (WHERE created_at > now() - interval '2 hours') AS last_2h, count(*) FILTER (WHERE created_at > now() - interval '2 hours' AND source_key IS NOT NULL) AS last_2h_keyed FROM public.products;"
+          )));
+
           console.log("service_role select:", JSON.stringify(await q(
             "SELECT has_table_privilege('service_role', 'public.website_import_settings', 'SELECT') AS settings_select, has_function_privilege('service_role', 'public.refresh_catalog_import_batch(uuid)', 'EXECUTE') AS refresh_exec;"
           )));
