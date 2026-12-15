@@ -117,7 +117,11 @@ jobs:
           )));
 
           console.log("latest jobs:", JSON.stringify(await q(
-            "SELECT id, status, stage, progress, error, updated_at FROM public.website_import_jobs ORDER BY created_at DESC LIMIT 3;"
+            "SELECT id, job_type, status, stage, progress, error, created_at, updated_at FROM public.website_import_jobs WHERE status IN ('queued','discovering','extracting','importing') ORDER BY updated_at DESC LIMIT 8;"
+          )));
+
+          console.log("job products:", JSON.stringify(await q(
+            "SELECT job_id, count(*) AS products, count(*) FILTER (WHERE product_id IS NOT NULL) AS imported FROM public.website_import_products GROUP BY job_id ORDER BY imported DESC LIMIT 8;"
           )));
 
           console.log("unkeyed samples:", JSON.stringify(await q(
