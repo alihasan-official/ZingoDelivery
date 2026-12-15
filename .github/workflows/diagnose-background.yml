@@ -68,7 +68,7 @@ jobs:
 
           console.log("import traffic:", JSON.stringify(await q(
             "SELECT (SELECT count(*) FROM public.website_import_product_links) AS links, " +
-            "(SELECT count(*) FROM public.website_import_product_links WHERE external_key ~ '^[0-9]+$' AND source_url ILIKE '%deliveryhobe.com%') AS deliveryhobe_links, " +
+            "(SELECT count(*) FROM public.website_import_product_links WHERE external_key ~* '^(api:)?[0-9]+$' AND source_url ILIKE '%deliveryhobe.com%') AS deliveryhobe_links, " +
             "(SELECT count(*) FROM public.catalog_import_source_products) AS zip_source_products, " +
             "(SELECT count(*) FROM public.catalog_import_entries) AS zip_entries, " +
             "(SELECT count(*) FROM public.catalog_import_entries WHERE product_id IS NOT NULL) AS zip_entries_with_product, " +
@@ -110,6 +110,18 @@ jobs:
 
           console.log("recent products:", JSON.stringify(await q(
             "SELECT count(*) FILTER (WHERE created_at > now() - interval '2 hours') AS last_2h, count(*) FILTER (WHERE created_at > now() - interval '2 hours' AND source_key IS NOT NULL) AS last_2h_keyed FROM public.products;"
+          )));
+
+          console.log("jobs:", JSON.stringify(await q(
+            "SELECT status, count(*) AS n FROM public.website_import_jobs GROUP BY status ORDER BY n DESC;"
+          )));
+
+          console.log("latest jobs:", JSON.stringify(await q(
+            "SELECT id, status, stage, progress, error, updated_at FROM public.website_import_jobs ORDER BY created_at DESC LIMIT 3;"
+          )));
+
+          console.log("recent stock:", JSON.stringify(await q(
+            "SELECT count(*) AS recent_products, count(*) FILTER (WHERE s.stock_qty > 0) AS with_stock, count(*) FILTER (WHERE p.status = 'published') AS published FROM public.products p LEFT JOIN public.inventory_sources s ON s.product_id = p.id AND s.source_type = 'own' WHERE p.created_at > now() - interval '2 hours';"
           )));
 
           console.log("service_role select:", JSON.stringify(await q(
