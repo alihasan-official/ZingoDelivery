@@ -41,10 +41,14 @@ export function isDeliveryHobeUrl(candidate: string | URL): boolean {
 export function deliveryHobeSourceKey(
   externalId: string | number | null | undefined,
 ): string | null {
-  const id =
+  // The website importer stores API ids as "api:10359" (see platform.ts),
+  // while the Import Studio stores the bare number. Both identify the same
+  // supplier product, so normalise the prefix before validating.
+  const raw =
     typeof externalId === "number"
       ? String(externalId)
       : (externalId ?? "").trim();
+  const id = raw.replace(/^api:/i, "").trim();
   return /^\d{1,12}$/.test(id) ? `deliveryhobe:${id}` : null;
 }
 

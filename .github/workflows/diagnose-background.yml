@@ -92,6 +92,22 @@ jobs:
             "SELECT count(*) AS duplicate_groups, coalesce(sum(n - 1), 0) AS extra_rows FROM (SELECT name, count(*) AS n FROM public.products GROUP BY name HAVING count(*) > 1) AS d;"
           )));
 
+          console.log("duplicate supplier ids:", JSON.stringify(await q(
+            "WITH d AS (" +
+            "  SELECT 'deliveryhobe:' || regexp_replace(l.external_key, '^api:', '') AS k, l.product_id, min(l.created_at) AS first_seen" +
+            "  FROM public.website_import_product_links l" +
+            "  WHERE l.product_id IS NOT NULL AND l.external_key ~* '^(api:)?[0-9]{1,12}$'" +
+            "    AND l.source_url ILIKE '%deliveryhobe.com%'" +
+            "  GROUP BY 1, 2" +
+            "), ranked AS (" +
+            "  SELECT k, product_id, row_number() OVER (PARTITION BY k ORDER BY first_seen, product_id) AS rn FROM d" +
+            ")" +
+            " SELECT count(DISTINCT k) FILTER (WHERE rn > 1) AS dup_keys," +
+            "   count(*) FILTER (WHERE rn > 1) AS extra_products," +
+            "   count(*) FILTER (WHERE rn > 1 AND EXISTS (SELECT 1 FROM public.order_items oi WHERE oi.product_id = ranked.product_id)) AS extra_with_orders" +
+            " FROM ranked;"
+          )));
+
           console.log("recent products:", JSON.stringify(await q(
             "SELECT count(*) FILTER (WHERE created_at > now() - interval '2 hours') AS last_2h, count(*) FILTER (WHERE created_at > now() - interval '2 hours' AND source_key IS NOT NULL) AS last_2h_keyed FROM public.products;"
           )));
