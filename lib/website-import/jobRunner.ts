@@ -23,9 +23,11 @@ import type {
 
 import { extractProduct, parseCataloguePage, parseSitemapXml } from "./extract";
 import { WebsiteFetcher, WebsiteFetchError } from "./fetch";
+import { createImportJob } from "./jobs";
 import {
   DELIVERYHOBE_DEFAULT_STOCK,
   deliveryHobeCategoryFeedUrl,
+  deliveryHobeSourceKey,
   isDeliveryHobeUrl,
   type DeliveryHobeCategoryRef,
 } from "./deliveryhobe";
@@ -2039,8 +2041,52 @@ class WebsiteJobRunner {
 
     await this.log(
       "success",
-      `Scan complete: ${this.job.products_found} products, ${this.job.categories_found} categories and ${this.job.images_found} images ready for review.`,
+      `Scan complete: ${this.job.products_found} products, ${this.job.categories_found} categories and ${this.job.images_found} images discovered.`,
     );
+
+    // DeliveryHobe category imports are hands-off: the scan queues its own
+    // import job, which the background worker (cron) then publishes with
+    // stock. Nothing to click, nothing to keep open. Generic website scans
+    // still stop here for review.
+    if (
+      isDeliveryHobeUrl(this.source.source_url) &&
+      deliveryHobeCategoriesFromSettings(this.job.settings) !== null
+    ) {
+      try {
+        const created = await createImportJob(
+          this.supabase,
+          this.job,
+          this.source,
+          this.job.created_by,
+        );
+        if (created.jobId) {
+          await this.patchJob({
+            status: "completed",
+            progress: 100,
+            stage: "Importing products automatically",
+            summary: `Scan complete: ${this.job.products_found} products. Their import is queued and publishes with stock in the background.`,
+            completed_at: new Date().toISOString(),
+          });
+          await this.log(
+            "info",
+            "Auto-import queued — products publish with stock as the background worker imports them. You can close this tab.",
+          );
+        } else {
+          await this.log(
+            "warn",
+            `Auto-import could not start: ${created.error} Review the products below and import manually.`,
+          );
+        }
+      } catch (caught) {
+        await this.log(
+          "warn",
+          `Auto-import could not start: ${
+            caught instanceof Error ? caught.message : "unknown error"
+          }. Review the products below and import manually.`,
+        );
+      }
+    }
+
     await trimEvents(this.supabase, this.job.id);
   }
 
@@ -2906,6 +2952,24 @@ class WebsiteJobRunner {
     const primaryImage = images[0]?.url ?? null;
     const sku = await this.uniqueSku(productRow.sku);
     const slug = await this.uniqueSlug(productRow.name);
+    const sourceKey = isDeliveryHobeUrl(this.source.source_url)
+      ? deliveryHobeSourceKey(productRow.external_id)
+      : null;
+
+    // One catalogue row per supplier product: if this DeliveryHobe product
+    // already exists (an earlier scan, a second source, or the Import
+    // Studio), refresh that product instead of creating a twin.
+    if (sourceKey) {
+      const { data: existing } = await this.supabase
+        .from("products")
+        .select("id")
+        .eq("source_key", sourceKey)
+        .maybeSingle();
+      if (existing?.id) {
+        await this.updateLinkedProduct(productRow, existing.id, "import");
+        return existing.id;
+      }
+    }
 
     const { data: product, error } = await this.supabase
       .from("products")
@@ -2922,11 +2986,25 @@ class WebsiteJobRunner {
         low_stock_threshold: 5,
         brand: productRow.brand?.slice(0, 120) ?? null,
         tags: normaliseTags(productRow.tags),
+        source_key: sourceKey,
       })
       .select("id")
       .single();
 
     if (error || !product) {
+      // A concurrent pass may have inserted the same supplier product
+      // between our lookup and this insert; adopt it instead of failing.
+      if (sourceKey && error?.code === "23505") {
+        const { data: existing } = await this.supabase
+          .from("products")
+          .select("id")
+          .eq("source_key", sourceKey)
+          .maybeSingle();
+        if (existing?.id) {
+          await this.updateLinkedProduct(productRow, existing.id, "import");
+          return existing.id;
+        }
+      }
       throw new Error(error?.message ?? "The product could not be created.");
     }
 

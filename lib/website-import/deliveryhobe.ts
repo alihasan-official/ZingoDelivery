@@ -33,6 +33,22 @@ export function isDeliveryHobeUrl(candidate: string | URL): boolean {
 }
 
 /**
+ * Stable supplier identity for a DeliveryHobe product. Both the website
+ * importer and the Import Studio write this to public.products.source_key
+ * (unique when set), so the same supplier product can never be imported
+ * twice.
+ */
+export function deliveryHobeSourceKey(
+  externalId: string | number | null | undefined,
+): string | null {
+  const id =
+    typeof externalId === "number"
+      ? String(externalId)
+      : (externalId ?? "").trim();
+  return /^\d{1,12}$/.test(id) ? `deliveryhobe:${id}` : null;
+}
+
+/**
  * Extract the category slug from whatever the admin pasted: a full
  * DeliveryHobe category URL, a /category/{slug} path, or a bare slug.
  * Returns null for anything else (including other websites' links).

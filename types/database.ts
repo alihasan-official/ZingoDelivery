@@ -166,6 +166,7 @@ export type ProductRow = {
   tags: string[];
   image_sha256: string | null;
   import_batch_id: string | null;
+  source_key: string | null;
   created_at: string;
 };
 
@@ -185,6 +186,7 @@ export type ProductInsert = {
   tags?: string[];
   image_sha256?: string | null;
   import_batch_id?: string | null;
+  source_key?: string | null;
   created_at?: string;
 };
 
@@ -928,6 +930,9 @@ export type WebsiteImportSettingsRow = {
   id: number;
   cron_secret: string;
   site_url: string | null;
+  last_cron_at: string | null;
+  last_cron_ok: boolean | null;
+  last_cron_detail: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -936,6 +941,9 @@ export type WebsiteImportSettingsInsert = {
   id?: number;
   cron_secret?: string;
   site_url?: string | null;
+  last_cron_at?: string | null;
+  last_cron_ok?: boolean | null;
+  last_cron_detail?: string | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -2447,6 +2455,10 @@ export type Database = {
           p_image_sha256: string;
           p_price_override?: number | null;
         };
+        Returns: Json;
+      };
+      importer_background_status: {
+        Args: Record<string, never>;
         Returns: Json;
       };
       retry_failed_catalog_import_entries: {

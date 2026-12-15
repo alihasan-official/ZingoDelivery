@@ -1,0 +1,43 @@
+name: Run catalogue background workers
+
+# Redundant scheduler for the unattended importers.
+#
+# The primary scheduler lives in the database (pg_cron job
+# "website-imports-auto-sync", every minute, created by migration 043).
+# This workflow is a second heartbeat from outside: if the database
+# scheduler is ever paused or an extension is unavailable, GitHub still
+# pokes the same protected endpoint every five minutes, so scans, imports,
+# ZIP batches and auto-sync continue without anybody keeping a tab open.
+#
+# Needs one repository secret: CRON_SECRET (already stored by
+# `npm run setup:website-importer`). Without it this workflow exits with a
+# warning instead of failing.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: catalogue-background-workers
+  cancel-in-progress: false
+
+jobs:
+  kick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the protected cron endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://zingodelivery.vercel.app' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::CRON_SECRET is not set — skipping. Run 'npm run setup:website-importer' once to store it."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 110 \
+            --retry 1 --retry-delay 5 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/cron/website-imports"

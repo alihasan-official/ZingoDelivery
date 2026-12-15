@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { AlertTriangle, Database } from "lucide-react";
 
 import PageHeader from "@/components/admin/PageHeader";
+import BackgroundWorkerStatusStrip from "@/components/admin/BackgroundWorkerStatus";
 import WebsiteImporter from "@/components/admin/website-import/WebsiteImporter";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { parseBackgroundWorkerStatus } from "@/lib/admin/backgroundStatus";
 import { buildCategoryTree } from "@/lib/catalog/categories";
 import {
   toWebsiteJobView,
@@ -19,23 +21,29 @@ export const metadata: Metadata = {
 export default async function WebsiteImporterPage() {
   const { supabase } = await requireAdmin();
 
-  const [sourcesResult, jobsResult, categoriesResult] = await Promise.all([
-    supabase
-      .from("website_import_sources")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(100),
-    supabase
-      .from("website_import_jobs")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(80),
-    supabase
-      .from("categories")
-      .select("*")
-      .order("sort_order", { ascending: true })
-      .order("name", { ascending: true }),
-  ]);
+  const [sourcesResult, jobsResult, categoriesResult, backgroundResult] =
+    await Promise.all([
+      supabase
+        .from("website_import_sources")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabase
+        .from("website_import_jobs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(80),
+      supabase
+        .from("categories")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+      supabase.rpc("importer_background_status"),
+    ]);
+
+  const backgroundStatus = parseBackgroundWorkerStatus(
+    backgroundResult.data ?? null,
+  );
 
   const setupError =
     sourcesResult.error?.message ??
@@ -84,6 +92,8 @@ export default async function WebsiteImporterPage() {
         title="Website Importer"
         description="Paste DeliveryHobe category links to fetch every product in them, or scan an authorized supplier website and bring its categories, products, images, attributes and variations into your catalogue. DeliveryHobe products publish immediately with stock shown once you import them."
       />
+
+      <BackgroundWorkerStatusStrip status={backgroundStatus} />
 
       <div className="mb-4 flex items-start gap-2 rounded-xl border border-line bg-surface-2/60 p-3 text-xs text-muted">
         <Database size={15} className="mt-0.5 shrink-0" aria-hidden="true" />

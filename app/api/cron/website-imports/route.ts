@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
+import { processImportBatch } from "@/lib/catalog/importWorker";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { runWebsiteImportJob } from "@/lib/website-import/jobRunner";
 import { enqueueDueSyncJobs } from "@/lib/website-import/jobs";
@@ -39,9 +40,12 @@ function cronAuthorized(request: Request): boolean {
 }
 
 /**
- * Unattended worker for website imports:
+ * Unattended worker for every catalogue importer:
  *   1. Queue any auto-sync source whose interval has elapsed.
- *   2. Claim and advance up to four active scan/import/sync jobs.
+ *   2. Advance up to three active website scan/import/sync jobs.
+ *   3. Advance Import Studio ZIP batches (queued or processing) — the ZIP
+ *      worker also runs through the service role, so admin tabs never need
+ *      to stay open.
  *
  * Every pass is bounded and resumable. The database lease prevents this cron
  * from racing an admin tab that is watching the same job.
@@ -79,6 +83,14 @@ async function handleCron(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Heartbeat first, so the admin screens can see that background runs are
+  // reaching the app even if a pass is later cut short by the time budget.
+  const startedAt = Date.now();
+  await supabase
+    .from("website_import_settings")
+    .update({ last_cron_at: new Date().toISOString(), last_cron_ok: null })
+    .eq("id", 1);
+
   const enqueued = await enqueueDueSyncJobs(supabase, 5);
 
   const { data: activeJobs, error: activeError } = await supabase
@@ -86,9 +98,19 @@ async function handleCron(request: Request) {
     .select("id")
     .in("status", ["queued", "discovering", "extracting", "importing"])
     .order("created_at", { ascending: true })
-    .limit(4);
+    .limit(3);
 
   if (activeError) {
+    await supabase
+      .from("website_import_settings")
+      .update({
+        last_cron_ok: false,
+        last_cron_detail: `Job lookup failed: ${activeError.message}`.slice(
+          0,
+          500,
+        ),
+      })
+      .eq("id", 1);
     return NextResponse.json(
       { error: activeError.message, enqueued },
       { status: 500 },
@@ -103,8 +125,11 @@ async function handleCron(request: Request) {
   }> = [];
 
   for (const job of activeJobs ?? []) {
+    if (Date.now() - startedAt > 75_000) {
+      break;
+    }
     const result = await runWebsiteImportJob(supabase, job.id, {
-      budgetMs: 20_000,
+      budgetMs: 16_000,
       trigger: "cron",
     });
     processed.push({
@@ -115,10 +140,57 @@ async function handleCron(request: Request) {
     });
   }
 
+  // Import Studio ZIP batches. They are heavy (archive download + image
+  // work), so only a couple progress per pass; the next minute continues.
+  const { data: activeBatches } = await supabase
+    .from("catalog_import_batches")
+    .select("id, archive_name")
+    .in("status", ["queued", "processing"])
+    .order("updated_at", { ascending: true })
+    .limit(2);
+
+  const processedBatches: Array<{
+    id: string;
+    archive: string | null;
+    error: string | null;
+  }> = [];
+
+  for (const batch of activeBatches ?? []) {
+    if (Date.now() - startedAt > 100_000) {
+      break;
+    }
+    const result = await processImportBatch(
+      supabase as unknown as Parameters<typeof processImportBatch>[0],
+      batch.id,
+      14_000,
+    );
+    processedBatches.push({
+      id: batch.id,
+      archive: batch.archive_name ?? null,
+      error: result.error,
+    });
+  }
+
   const failures = [
     ...enqueued.errors,
-    ...processed.map((entry) => entry.error).filter((value): value is string => Boolean(value)),
+    ...processed
+      .map((entry) => entry.error)
+      .filter((value): value is string => Boolean(value)),
+    ...processedBatches
+      .map((entry) => entry.error)
+      .filter((value): value is string => Boolean(value)),
   ];
+
+  await supabase
+    .from("website_import_settings")
+    .update({
+      last_cron_ok: failures.length === 0,
+      last_cron_detail: (
+        failures[0] ??
+        `Website jobs: ${processed.length}, ZIP batches: ${processedBatches.length}`
+      ).slice(0, 500),
+    })
+    .eq("id", 1);
 
   return NextResponse.json(
     {
@@ -127,9 +199,18 @@ async function handleCron(request: Request) {
       enqueued_job_ids: enqueued.jobIds,
       processed: processed.length,
       jobs: processed,
+      batches: processedBatches.length,
+      batchRuns: processedBatches,
       failures,
     },
-    { status: failures.length > 0 && processed.length === 0 ? 500 : 200 },
+    {
+      status:
+        failures.length > 0 &&
+        processed.length === 0 &&
+        processedBatches.length === 0
+          ? 500
+          : 200,
+    },
   );
 }
 
