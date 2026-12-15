@@ -50,7 +50,8 @@ jobs:
             "SELECT id, length(cron_secret) AS secret_len, cron_secret = " +
             quote + secret + quote +
             " AS matches_repo_secret, last_cron_at, last_cron_ok, " +
-            "last_cron_detail, site_url FROM public.website_import_settings ORDER BY id;"
+            "last_cron_detail, site_url, length(service_key) AS service_key_len, " +
+            "service_key_at FROM public.website_import_settings ORDER BY id;"
           )));
 
           console.log("cron job:", JSON.stringify(await q(
@@ -66,7 +67,13 @@ jobs:
           )));
 
           console.log("import traffic:", JSON.stringify(await q(
-            "SELECT (SELECT count(*) FROM public.website_import_product_links) AS links, (SELECT count(*) FROM public.catalog_import_source_products) AS zip_source_products, (SELECT count(*) FROM public.catalog_import_entries WHERE product_id IS NOT NULL) AS zip_entries_with_product, (SELECT count(*) FROM public.catalog_import_batches) AS zip_batches;"
+            "SELECT (SELECT count(*) FROM public.website_import_product_links) AS links, " +
+            "(SELECT count(*) FROM public.website_import_product_links WHERE external_key ~ '^[0-9]+$' AND source_url ILIKE '%deliveryhobe.com%') AS deliveryhobe_links, " +
+            "(SELECT count(*) FROM public.catalog_import_source_products) AS zip_source_products, " +
+            "(SELECT count(*) FROM public.catalog_import_entries) AS zip_entries, " +
+            "(SELECT count(*) FROM public.catalog_import_entries WHERE product_id IS NOT NULL) AS zip_entries_with_product, " +
+            "(SELECT count(*) FROM public.catalog_import_entries WHERE source_product_id IS NOT NULL) AS zip_entries_with_source, " +
+            "(SELECT count(*) FROM public.catalog_import_batches) AS zip_batches;"
           )));
 
           console.log("product statuses:", JSON.stringify(await q(

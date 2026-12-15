@@ -933,6 +933,9 @@ export type WebsiteImportSettingsRow = {
   last_cron_at: string | null;
   last_cron_ok: boolean | null;
   last_cron_detail: string | null;
+  /** Verified server key used by the unattended worker; never sent to clients. */
+  service_key: string | null;
+  service_key_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -944,6 +947,8 @@ export type WebsiteImportSettingsInsert = {
   last_cron_at?: string | null;
   last_cron_ok?: boolean | null;
   last_cron_detail?: string | null;
+  service_key?: string | null;
+  service_key_at?: string | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -2459,6 +2464,10 @@ export type Database = {
       };
       importer_background_status: {
         Args: Record<string, never>;
+        Returns: Json;
+      };
+      importer_runtime_config: {
+        Args: { p_secret: string };
         Returns: Json;
       };
       retry_failed_catalog_import_entries: {

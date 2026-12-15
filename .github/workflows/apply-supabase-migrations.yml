@@ -79,3 +79,12 @@ jobs:
             "Background worker secret aligned with the repository CRON_SECRET.",
           );
           NODE
+
+  # A broken SUPABASE_SERVICE_ROLE_KEY in the deploy environment used to stop
+  # every scheduled import. This reusable workflow fetches the project's real
+  # service key and stores it for the cron route's self-healing fallback.
+  repair-service-key:
+    needs: apply-migrations
+    if: needs.apply-migrations.result == 'success'
+    uses: ./.github/workflows/repair-service-key.yml
+    secrets: inherit
