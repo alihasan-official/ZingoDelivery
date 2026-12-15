@@ -4,6 +4,7 @@ import type { Database } from "@/types/database";
 
 import { getSupabaseEnv } from "./env";
 import type { createClient } from "./server";
+import { resolveServiceRoleKey } from "./serviceKey";
 
 /**
  * SERVER-ONLY Supabase client using the service-role key. The key bypasses
@@ -18,7 +19,7 @@ export function getServiceSupabase() {
   if (typeof window !== "undefined") {
     return null;
   }
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = resolveServiceRoleKey();
   if (!key) {
     return null;
   }

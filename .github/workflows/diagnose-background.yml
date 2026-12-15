@@ -61,6 +61,18 @@ jobs:
             "SELECT status_code, error_msg, timed_out, created FROM net._http_response ORDER BY created DESC LIMIT 5;"
           )));
 
+          console.log("last cron response:", JSON.stringify(await q(
+            "SELECT status_code, left(content, 700) AS content, created FROM net._http_response ORDER BY created DESC LIMIT 2;"
+          )));
+
+          console.log("import traffic:", JSON.stringify(await q(
+            "SELECT (SELECT count(*) FROM public.website_import_product_links) AS links, (SELECT count(*) FROM public.catalog_import_source_products) AS zip_source_products, (SELECT count(*) FROM public.catalog_import_entries WHERE product_id IS NOT NULL) AS zip_entries_with_product, (SELECT count(*) FROM public.catalog_import_batches) AS zip_batches;"
+          )));
+
+          console.log("product statuses:", JSON.stringify(await q(
+            "SELECT status, count(*) AS n FROM public.products GROUP BY status ORDER BY n DESC;"
+          )));
+
           console.log("service_role select:", JSON.stringify(await q(
             "SELECT has_table_privilege('service_role', 'public.website_import_settings', 'SELECT') AS settings_select, has_function_privilege('service_role', 'public.refresh_catalog_import_batch(uuid)', 'EXECUTE') AS refresh_exec;"
           )));

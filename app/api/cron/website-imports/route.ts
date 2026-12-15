@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { processImportBatch } from "@/lib/catalog/importWorker";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { describeServiceRoleKey } from "@/lib/supabase/serviceKey";
 import { runWebsiteImportJob } from "@/lib/website-import/jobRunner";
 import { enqueueDueSyncJobs } from "@/lib/website-import/jobs";
 
@@ -68,19 +69,43 @@ async function handleCron(request: Request) {
   // manual setup). The settings table has no RLS policies, so only this
   // service-role read can see the secret.
   let authorized = cronAuthorized(request);
+  let unauthorizedReason: Record<string, unknown> = { reason: "missing-token" };
   if (!authorized) {
-    const { data: settings } = await supabase
+    const token = bearerToken(request);
+    const { data: settings, error: settingsError } = await supabase
       .from("website_import_settings")
       .select("cron_secret")
       .eq("id", 1)
       .maybeSingle();
-    authorized = secretMatches(
-      bearerToken(request),
-      settings?.cron_secret ?? "",
-    );
+    authorized = secretMatches(token, settings?.cron_secret ?? "");
+    if (!authorized) {
+      unauthorizedReason = {
+        reason: settingsError
+          ? "settings-read-failed"
+          : settings
+            ? "secret-mismatch"
+            : "settings-row-missing",
+        settings_error: settingsError
+          ? `${settingsError.code ?? ""} ${settingsError.message}`.trim().slice(0, 200)
+          : null,
+        provided_length: token?.length ?? 0,
+        expected_length: settings?.cron_secret?.length ?? 0,
+        service: describeServiceRoleKey(),
+        supabase_host: (() => {
+          try {
+            return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").host;
+          } catch {
+            return null;
+          }
+        })(),
+      };
+    }
   }
   if (!authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Unauthorized", ...unauthorizedReason },
+      { status: 401 },
+    );
   }
 
   // A protected status read for the calling scheduler: proves the endpoint
