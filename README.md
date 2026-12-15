@@ -409,10 +409,16 @@ are never touched by the migration.
   uploads are admin-only and never public.
 - The exact ZIP SHA-256 is stored, so re-uploading the same archive is
   rejected with a link to its import history.
-- Processing is resumable: an admin-authenticated worker route claims a small
-  chunk at a time, persists progress in the database, retries failed images,
-  and the open admin tab polls until the batch stops. A closed tab does not
-  lose progress; reopening the batch resumes it.
+- Optionally drop a DeliveryHobe links file (`.txt`/`.csv`) next to the
+  photos. Photos are matched by the CSV `image` column, the product id in the
+  filename, the id in a folder name, an exact image fingerprint, or finally
+  the product name — and the matched product's name, prices, tags and gallery
+  are filled in for review. Unmatched photos fail with a clear message
+  instead of guessing.
+- Processing is resumable: the background cron worker (and an open admin tab,
+  if any) claims a small chunk at a time, persists progress in the database,
+  retries failed images, and retries resume automatically. A closed tab does
+  not lose progress and no longer slows the batch down.
 - Each valid image becomes one **draft** product. Duplicate photos are marked
   as duplicates instead of creating another product. SKUs use the existing
   catalog convention, and stock starts at zero with price at `৳0` as explicit
@@ -484,6 +490,23 @@ production needs no new env vars (see below).
   images are copied into the `product-images` bucket; variants and
   attributes populate the new `product_variants` and `product_attributes`
   tables. Customer UI is unaffected.
+- **Fully unattended DeliveryHobe:** paste a DeliveryHobe category (or
+  product) link, press Scan, and close the tab. The scan finishes in the
+  background, automatically queues its own import job, imports every product
+  with prices, tags, images and stock, and publishes it — no review step and
+  no open admin tab. Other websites still stop at review.
+- **One row per supplier product:** every imported DeliveryHobe product is
+  keyed (`products.source_key = deliveryhobe:<id>`, unique when set). A
+  second scan, a second source, or an Import Studio ZIP that resolves to the
+  same product refreshes that row (and adds the photo) instead of creating a
+  copy. The key is backfilled for existing imports, including legacy
+  `api:<id>` link ids.
+- **Self-healing worker key:** if `SUPABASE_SERVICE_ROLE_KEY` in the deploy
+  environment is missing, stale or misnamed, the worker loads a verified key
+  from `website_import_settings.service_key` through the secret-gated
+  `importer_runtime_config()` RPC. `.github/workflows/repair-service-key.yml`
+  refreshes that stored key after migrations and every six hours, so a bad
+  environment value cannot silently stop background imports again.
 - **Automatic sync:** enable per-source auto-sync with a configurable
   interval. The protected cron worker (`/api/cron/website-imports`,
   triggered automatically every minute — see Cron setup below) checks
