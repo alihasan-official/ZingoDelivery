@@ -119,6 +119,24 @@ async function handleCron(request: Request) {
       { status: 401 },
     );
   }
+
+  // Authorization can succeed through the environment CRON_SECRET without
+  // ever touching the database, so a broken service key would still slip
+  // through. Probe once and bootstrap the stored key when needed.
+  if (supabase && token) {
+    const probe = await supabase
+      .from("website_import_settings")
+      .select("id")
+      .eq("id", 1)
+      .maybeSingle();
+    if (probe.error) {
+      const bootstrap = await applyRuntimeServiceKey(token);
+      if (bootstrap.applied) {
+        supabase = getServiceSupabase();
+      }
+    }
+  }
+
   if (!supabase) {
     return NextResponse.json(
       {

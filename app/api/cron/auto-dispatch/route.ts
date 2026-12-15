@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { runAutoDispatch } from "@/lib/delivery/autoDispatch";
-import { getServiceSupabase } from "@/lib/supabase/service";
+import { getPrivilegedSupabase } from "@/lib/supabase/runtimeKey";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,12 +47,14 @@ async function handleAutoDispatch() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const supabase = getServiceSupabase();
+  // An invalid environment key still builds a client that fails on first
+  // use, so resolve a key that actually works (see runtimeKey.ts).
+  const supabase = await getPrivilegedSupabase(cronSecret);
   if (!supabase) {
     return NextResponse.json(
       {
         error:
-          "SUPABASE_SERVICE_ROLE_KEY is not configured on the server. Auto-dispatch cannot run.",
+          "No working Supabase server key is configured. Auto-dispatch cannot run.",
       },
       { status: 503 },
     );

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/types/database";
 
 import { getSupabaseEnv } from "./env";
+import { getServiceSupabase } from "./service";
 import { setRuntimeServiceKey } from "./serviceKey";
 
 type RuntimeConfig = {
@@ -88,4 +89,26 @@ export async function applyRuntimeServiceKey(
 
   setRuntimeServiceKey(config.serviceKey);
   return { applied: true, reason: "runtime-key" };
+}
+
+/**
+ * Service client for protected background routes: uses the environment key
+ * when it actually works, otherwise bootstraps the stored key. Always probe:
+ * an invalid key still produces a client object, so "configured" is not
+ * the same as "usable".
+ */
+export async function getPrivilegedSupabase(secret: string) {
+  const configured = getServiceSupabase();
+  if (configured) {
+    const probe = await configured
+      .from("website_import_settings")
+      .select("id")
+      .eq("id", 1)
+      .maybeSingle();
+    if (!probe.error && probe.data) {
+      return configured;
+    }
+  }
+  const bootstrap = await applyRuntimeServiceKey(secret);
+  return bootstrap.applied ? getServiceSupabase() : null;
 }
