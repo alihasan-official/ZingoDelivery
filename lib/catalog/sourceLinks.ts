@@ -283,6 +283,7 @@ async function fetchProductSnapshot(
 /** Fetch every link's live product data, with bounded concurrency. */
 export async function fetchSourceProductSnapshots(
   entries: SourceLinkEntry[],
+  budgetMs = 40_000,
 ): Promise<{
   snapshots: SourceProductSnapshot[];
   unresolvedIds: string[];
@@ -290,12 +291,17 @@ export async function fetchSourceProductSnapshots(
   const snapshots: SourceProductSnapshot[] = [];
   const unresolvedIds: string[] = [];
   const queue = [...entries];
+  const startedAt = Date.now();
 
   const worker = async (): Promise<void> => {
     for (;;) {
       const next = queue.shift();
       if (!next) {
         return;
+      }
+      if (Date.now() - startedAt > budgetMs) {
+        unresolvedIds.push(next.productId);
+        continue;
       }
       const snapshot = await fetchProductSnapshot(next.productId);
       if (snapshot) {

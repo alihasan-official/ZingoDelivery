@@ -288,7 +288,7 @@ async function hashRemoteImage(
     return null;
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10_000);
+  const timer = setTimeout(() => controller.abort(), 6_000);
   try {
     const response = await fetch(url, {
       signal: controller.signal,
@@ -371,6 +371,9 @@ async function indexSourceProductHashes(
       const urls = sourceImageVariantUrls(next.images);
       const hashes: Array<{ sha256: string; url: string }> = [];
       for (const url of urls) {
+        if (Date.now() - startedAt > budgetMs) {
+          break;
+        }
         const hash = await hashRemoteImage(url);
         if (hash) {
           hashes.push(hash);
