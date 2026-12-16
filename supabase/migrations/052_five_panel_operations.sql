@@ -53,27 +53,12 @@ AS $$
   );
 $$;
 
-CREATE OR REPLACE FUNCTION public.merchant_owns(p_merchant_id uuid)
-RETURNS boolean
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-  SELECT p_merchant_id IS NOT NULL AND EXISTS (
-    SELECT 1 FROM public.merchants AS m
-    WHERE m.id = p_merchant_id AND m.owner_id = auth.uid()
-  );
-$$;
-
 REVOKE ALL ON FUNCTION public.is_support() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.is_active_support(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.is_merchant() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.merchant_owns(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_support() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_active_support(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_merchant() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.merchant_owns(uuid) TO authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 2. Merchants, catalog ownership, order ownership
@@ -100,6 +85,22 @@ CREATE TABLE IF NOT EXISTS public.merchants (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE OR REPLACE FUNCTION public.merchant_owns(p_merchant_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT p_merchant_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.merchants AS m
+    WHERE m.id = p_merchant_id AND m.owner_id = auth.uid()
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.merchant_owns(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.merchant_owns(uuid) TO authenticated;
 
 CREATE INDEX IF NOT EXISTS idx_merchants_owner ON public.merchants (owner_id);
 CREATE INDEX IF NOT EXISTS idx_merchants_active ON public.merchants (is_active, is_suspended);
