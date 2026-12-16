@@ -399,6 +399,37 @@ are never touched by the migration.
 - Optional image uploads use the existing public `product-images` bucket under
   a `categories/` prefix.
 
+### Automatic catalog cleanup (`/admin/catalog-cleanup`)
+
+Supplier imports used to invent their own trees, so the same aisle could exist
+as `Groceries`, `Grocesseries`, `Beverages`, `Drinks`, a shop name and several
+root duplicates. The cleanup screen fixes that deterministically:
+
+- `lib/catalog/taxonomy.ts` is the single source of truth for the curated main
+  categories (Fruits & Vegetables, Beverages, Tobacco & Vape, …), including
+  English/Bangla aliases and keyword matching. It runs offline; no AI key or
+  network call is involved.
+- `lib/catalog/cleanup.ts` builds a pure preview: which root is adopted or
+  created per main aisle, which duplicate categories merge into it, which
+  products are misfiled, and which duplicate products are archived.
+- Applying the plan calls `adopt_main_category`, `ensure_main_category`,
+  `merge_catalog_categories` and `archive_duplicate_products` from migration
+  `051_catalog_taxonomy_cleanup.sql`. Every run is logged to
+  `catalog_cleanup_runs`.
+- Duplicate products are **archived**, not deleted: the row becomes
+  `discontinued`, points at the kept product through
+  `merged_into_product_id`, and its favourites, gallery images, attributes,
+  variants and importer links move to the keeper. Stock is never summed, so an
+  imported duplicate cannot double inventory.
+- Adopted roots keep their id and slug. Merged (deleted) category slugs stop
+  resolving, so run the cleanup once and then fix any external links.
+- ZIP imports and website imports now canonicalise a supplier root name that
+  confidently matches a main category (for example “Drinks & Beverages” →
+  “Beverages”), so new imports stop creating look-alike roots.
+
+Apply migration `051` before opening the cleanup screen; until then the page
+shows a setup notice instead of failing.
+
 ### AI Bulk Import Studio (`/admin/import-studio`)
 
 - Upload one or more ZIPs (up to 150 MB each). The ZIP filename becomes the
@@ -593,3 +624,16 @@ npm run dev     # development server
 npm run build   # production build + type validation
 npm run start   # serve the production build
 ```
+
+## Optional customer-facing settings
+
+- `NEXT_PUBLIC_SITE_URL` — canonical public origin used for `robots.txt`,
+  `sitemap.xml`, and absolute Open Graph/Twitter image URLs (falls back to the
+  request host/proto when unset).
+- `NEXT_PUBLIC_SUPPORT_PHONE` / `NEXT_PUBLIC_SUPPORT_EMAIL` — optional public
+  support channels shown in the footer and on `/support`. Leave unset to hide
+  phone/email and rely on in-app ticket support; nothing is invented.
+- Password recovery emails use Supabase Auth `resetPasswordForEmail` with the
+  redirect target `/auth/callback?next=/update-password`. Add
+  `<site-origin>/auth/callback` to the Supabase Auth redirect allow-list
+  before enabling recovery in production.

@@ -14,6 +14,7 @@ import {
   categoryLineageIds,
   categoryPath,
 } from "@/lib/catalog/categories";
+import { suggestCategories } from "@/lib/catalog/suggestions";
 import { createClient } from "@/lib/supabase/server";
 import {
   buildCatalogHref,
@@ -77,6 +78,10 @@ export default async function Catalog({
   const activeCategoryPath = activeCategory
     ? categoryPath(categories, activeCategory.id)
     : [];
+  const searchSuggestions = needle
+    ? suggestCategories(categories, needle)
+    : [];
+  const emptyCategorySuggestions = suggestCategories(categories, "");
   const EMPTY_CATEGORY_ID = "00000000-0000-0000-0000-000000000000";
   // The default home view is a short "Popular products" preview; filters,
   // sorting, page 2+, or an explicit ?view=all switch to the full catalog.
@@ -315,6 +320,32 @@ export default async function Catalog({
                   ? "This category is empty right now. Try another aisle."
                   : "The storefront is being stocked up. Check back shortly."}
             </p>
+            {(query.q
+              ? searchSuggestions
+              : query.category
+                ? emptyCategorySuggestions
+                : []
+            ).length > 0 && (
+              <div className="mx-auto mt-4 max-w-md">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-subtle">
+                  {query.q ? "Try a category" : "Browse a category"}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                  {(query.q
+                    ? searchSuggestions
+                    : emptyCategorySuggestions
+                  ).map((category) => (
+                    <Link
+                      key={category.id}
+                      href={`/?category=${encodeURIComponent(category.slug)}`}
+                      className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-3.5 text-xs font-bold text-content transition hover:border-brand-300 hover:text-brand-700 dark:hover:text-brand-300"
+                    >
+                      {category.name}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
             {hasFilters && (
               <Link href="/" className="btn btn-md btn-primary mt-5">
                 Clear filters

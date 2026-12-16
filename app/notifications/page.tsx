@@ -29,15 +29,27 @@ export default async function NotificationsPage() {
   const { supabase, user, profile } = await requireUser();
   const isAdmin = profile?.role === "admin";
 
-  const { data, error } = await supabase
-    .from("notifications")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(50);
+  const [listResult, unreadResult] = await Promise.all([
+    supabase
+      .from("notifications")
+      .select("*", { count: "exact" })
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("is_read", false),
+  ]);
 
+  const { data, error } = listResult;
   const notifications = data ?? [];
-  const unread = notifications.filter((item) => !item.is_read).length;
+  const unread = unreadResult.error
+    ? notifications.filter((item) => !item.is_read).length
+    : (unreadResult.count ?? 0);
+  const totalCount = listResult.count ?? notifications.length;
+  const isTruncated = totalCount > notifications.length;
 
   return (
     <main className="min-h-[calc(100dvh-4rem)] bg-canvas pb-16">
@@ -60,7 +72,7 @@ export default async function NotificationsPage() {
             <form action={markAllNotificationsRead}>
               <button
                 type="submit"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-content px-3.5 py-2 text-sm font-bold text-canvas shadow-sm transition hover:bg-content/90"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-content px-3.5 py-2 text-sm font-bold text-canvas shadow-sm transition hover:bg-content/90"
               >
                 <CheckCheck size={15} aria-hidden="true" />
                 Mark all read
@@ -68,6 +80,13 @@ export default async function NotificationsPage() {
             </form>
           )}
         </div>
+
+        {!error && isTruncated && (
+          <p className="mb-3 text-xs text-subtle">
+            Showing your latest {formatNumber(notifications.length)} of{" "}
+            {formatNumber(totalCount)} notifications.
+          </p>
+        )}
 
         {error ? (
           <div className="card px-5 py-10 text-center">
@@ -133,11 +152,11 @@ export default async function NotificationsPage() {
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 flex-col items-end gap-2">
+                  <div className="flex shrink-0 flex-col items-end">
                     {href && (
                       <Link
                         href={href}
-                        className="text-xs font-bold text-brand-700 transition hover:text-brand-800"
+                        className="inline-flex min-h-11 items-center px-2 text-xs font-bold text-brand-700 transition hover:text-brand-800 dark:text-brand-300"
                       >
                         View
                       </Link>
@@ -151,7 +170,7 @@ export default async function NotificationsPage() {
                         />
                         <button
                           type="submit"
-                          className="text-[11px] font-semibold text-subtle transition hover:text-content"
+                          className="inline-flex min-h-11 items-center px-2 text-[11px] font-semibold text-subtle transition hover:text-content"
                         >
                           Mark read
                         </button>

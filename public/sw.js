@@ -1,4 +1,6 @@
-/* ZingoDelivery service worker — Web Push only (no offline caching). */
+/* ZingoDelivery service worker — Web Push only (no offline caching).
+ * Push payloads should include a role-appropriate `url`; the root storefront
+ * is the safe fallback so a customer push never opens the rider app. */
 self.addEventListener("install", function () {
   self.skipWaiting();
 });
@@ -11,7 +13,7 @@ self.addEventListener("push", function (event) {
   var payload = {
     title: "ZingoDelivery",
     body: "You have a delivery update.",
-    url: "/rider",
+    url: "/",
     tag: "zingo",
   };
   try {
@@ -40,7 +42,7 @@ self.addEventListener("push", function (event) {
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
   var url =
-    (event.notification.data && event.notification.data.url) || "/rider";
+    (event.notification.data && event.notification.data.url) || "/";
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })

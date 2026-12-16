@@ -6,9 +6,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+
+import { createClient } from "@/lib/supabase/client";
 
 const STORAGE_KEY = "zingo-cart-v1";
 
@@ -39,6 +42,9 @@ type CartContextValue = {
   remove: (productId: string) => void;
   clear: () => void;
   quantityOf: (productId: string) => number;
+  priceNotice: string | null;
+  dismissPriceNotice: () => void;
+  refreshCart: () => Promise<void>;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -125,8 +131,126 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [priceNotice, setPriceNotice] = useState<string | null>(null);
+  const itemsRef = useRef<CartLine[]>([]);
+  const refreshSeqRef = useRef(0);
 
-  const openCart = useCallback(() => setIsCartOpen(true), []);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  const refreshCart = useCallback(async () => {
+    const current = itemsRef.current;
+    if (current.length === 0) {
+      setPriceNotice(null);
+      return;
+    }
+
+    const requestId = refreshSeqRef.current + 1;
+    refreshSeqRef.current = requestId;
+    const requestedIds = new Set(current.map((item) => item.id));
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("public_products_view")
+        .select(
+          "id, name, slug, selling_price, image_url, unit_label, available_stock",
+        )
+        .in("id", [...requestedIds]);
+
+      if (requestId !== refreshSeqRef.current || error || !data) {
+        return;
+      }
+
+      const byId = new Map(data.map((row) => [row.id, row]));
+      let priceChanged = 0;
+      let quantityAdjusted = 0;
+      let removed = 0;
+
+      for (const item of current) {
+        const row = byId.get(item.id);
+        if (!row) {
+          removed += 1;
+          continue;
+        }
+        const stock = Math.max(0, Number(row.available_stock));
+        if (!Number.isFinite(stock) || stock <= 0) {
+          removed += 1;
+          continue;
+        }
+        const nextPrice = Number(row.selling_price);
+        if (Number.isFinite(nextPrice) && nextPrice !== item.price) {
+          priceChanged += 1;
+        }
+        if (item.quantity > stock) {
+          quantityAdjusted += 1;
+        }
+      }
+
+      setItems((previous) =>
+        previous.flatMap((item) => {
+          if (!requestedIds.has(item.id)) {
+            return [item];
+          }
+          const row = byId.get(item.id);
+          if (!row) {
+            return [];
+          }
+          const stock = Math.max(0, Math.floor(Number(row.available_stock)));
+          if (!Number.isFinite(stock) || stock <= 0) {
+            return [];
+          }
+          const parsedPrice = Number(row.selling_price);
+          const price =
+            Number.isFinite(parsedPrice) && parsedPrice >= 0
+              ? parsedPrice
+              : item.price;
+          return [
+            {
+              ...item,
+              name: row.name || item.name,
+              slug: row.slug || item.slug,
+              price,
+              imageUrl: row.image_url,
+              unitLabel: row.unit_label || item.unitLabel,
+              maxStock: stock,
+              quantity: clampQuantity(item.quantity, stock),
+            },
+          ];
+        }),
+      );
+
+      const changes: string[] = [];
+      if (priceChanged > 0) {
+        changes.push(
+          `${priceChanged} price${priceChanged === 1 ? "" : "s"} updated`,
+        );
+      }
+      if (quantityAdjusted > 0) {
+        changes.push(
+          `${quantityAdjusted} ${quantityAdjusted === 1 ? "quantity" : "quantities"} adjusted to available stock`,
+        );
+      }
+      if (removed > 0) {
+        changes.push(
+          `${removed} unavailable item${removed === 1 ? "" : "s"} removed`,
+        );
+      }
+      setPriceNotice(
+        changes.length > 0 ? `Cart refreshed: ${changes.join(", ")}.` : null,
+      );
+    } catch {
+      // Offline or blocked storage/network: keep the saved cart as-is.
+    }
+  }, []);
+
+  const dismissPriceNotice = useCallback(() => setPriceNotice(null), []);
+
+  const openCart = useCallback(() => {
+    setIsCartOpen(true);
+    void refreshCart();
+  }, [refreshCart]);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
 
   useEffect(() => {
@@ -141,6 +265,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     setIsReady(true);
   }, []);
+
+  useEffect(() => {
+    if (isReady) {
+      void refreshCart();
+    }
+  }, [isReady, refreshCart]);
 
   useEffect(() => {
     if (!isReady) {
@@ -254,6 +384,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       clear,
       quantityOf: (productId) =>
         items.find((item) => item.id === productId)?.quantity ?? 0,
+      priceNotice,
+      dismissPriceNotice,
+      refreshCart,
     };
   }, [
     items,
@@ -267,6 +400,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setQuantity,
     remove,
     clear,
+    priceNotice,
+    dismissPriceNotice,
+    refreshCart,
   ]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

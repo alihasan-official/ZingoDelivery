@@ -52,7 +52,7 @@ export default async function SavedAddressesPage({
       <div className="container-page max-w-3xl py-6 sm:py-8">
         <Link
           href="/profile"
-          className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700"
+          className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700"
         >
           <ArrowLeft size={13} aria-hidden="true" />
           Profile
@@ -120,7 +120,7 @@ export default async function SavedAddressesPage({
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       <Link
                         href={`/profile/addresses?edit=${address.id}`}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-muted shadow-sm transition hover:bg-surface-2"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-muted shadow-sm transition hover:bg-surface-2"
                       >
                         <Pencil size={13} aria-hidden="true" />
                         Edit
@@ -158,7 +158,7 @@ export default async function SavedAddressesPage({
               {editing && (
                 <Link
                   href="/profile/addresses"
-                  className="mt-3 inline-flex text-xs font-bold text-brand-700 hover:text-brand-800"
+                  className="mt-3 inline-flex min-h-11 items-center text-xs font-bold text-brand-700 hover:text-brand-800"
                 >
                   Cancel editing
                 </Link>

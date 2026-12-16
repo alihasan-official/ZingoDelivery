@@ -4,63 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/auth/require-user";
+import { parseOrderItems } from "@/lib/checkout/items";
 import { getDrivingDistanceKm } from "@/lib/delivery/osrm";
 import { isUuid, readDecimal, readString } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
 import { friendlyDbError } from "@/lib/supabase/errors";
 import { normalizeBdPhone } from "@/lib/validation/phone";
 import type { Json } from "@/types/database";
-
-type OrderItemInput = { product_id: string; quantity: number };
-
-function parseItems(raw: string): OrderItemInput[] | null {
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-
-  if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 50) {
-    return null;
-  }
-
-  const items: OrderItemInput[] = [];
-
-  for (const entry of parsed) {
-    if (typeof entry !== "object" || entry === null) {
-      return null;
-    }
-
-    const record = entry as Record<string, unknown>;
-    const productId = record.product_id;
-    const quantity = record.quantity;
-
-    if (typeof productId !== "string" || !isUuid(productId)) {
-      return null;
-    }
-
-    if (
-      typeof quantity !== "number" ||
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      quantity > 999
-    ) {
-      return null;
-    }
-
-    const existing = items.find((item) => item.product_id === productId);
-
-    if (existing) {
-      existing.quantity = Math.min(999, existing.quantity + quantity);
-    } else {
-      items.push({ product_id: productId, quantity });
-    }
-  }
-
-  return items;
-}
 
 function orderErrorMessage(message: string | undefined): string {
   if (!message) {
@@ -111,8 +61,9 @@ export async function placeOrder(
   const phoneInput = readString(formData, "customer_phone");
   const address = readString(formData, "delivery_address");
   const deliveryNote = readString(formData, "delivery_note");
+  const promoInput = readString(formData, "promo_code").toUpperCase();
   const zoneId = readString(formData, "zone_id");
-  const items = parseItems(readString(formData, "items"));
+  const items = parseOrderItems(readString(formData, "items"));
 
   if (customerName.length < 2 || customerName.length > 120) {
     return { error: "Enter the recipient's full name.", success: null };
@@ -149,6 +100,73 @@ export async function placeOrder(
       error: "Your cart is empty or contains invalid quantities.",
       success: null,
     };
+  }
+
+  if (promoInput) {
+    const productIds = items.map((item) => item.product_id);
+    const { data: productRows, error: productsError } = await supabase
+      .from("public_products_view")
+      .select("id, selling_price, merchant_id")
+      .in("id", productIds);
+
+    if (productsError || !productRows) {
+      return {
+        error: "Could not validate the promo code right now. Try again.",
+        success: null,
+      };
+    }
+
+    const byId = new Map(productRows.map((row) => [row.id, row]));
+    let subtotal = 0;
+    const merchants = new Set<string>();
+    let hasPlatform = false;
+    for (const item of items) {
+      const row = byId.get(item.product_id);
+      if (!row) {
+        return {
+          error: "Some items are no longer available. Update your cart and try again.",
+          success: null,
+        };
+      }
+      subtotal += Number(row.selling_price) * item.quantity;
+      if (row.merchant_id) {
+        merchants.add(row.merchant_id);
+      } else {
+        hasPlatform = true;
+      }
+    }
+
+    if (merchants.size > 1 || (merchants.size === 1 && hasPlatform)) {
+      return {
+        error: "Order from one merchant at a time to use a promo code.",
+        success: null,
+      };
+    }
+
+    const merchantId = merchants.size === 1 ? [...merchants][0] : null;
+    const { data: preview, error: previewError } = await supabase.rpc(
+      "preview_promo",
+      {
+        p_code: promoInput,
+        p_subtotal: subtotal,
+        p_merchant_id: merchantId,
+      },
+    );
+
+    const previewRecord =
+      preview && typeof preview === "object" && !Array.isArray(preview)
+        ? preview
+        : null;
+    const previewOk = previewRecord?.ok === true;
+    if (previewError || !previewOk) {
+      const message =
+        previewError
+          ? "Promo codes are unavailable right now. Try again."
+          : typeof previewRecord?.error === "string"
+            ? previewRecord.error
+            : "That promo code is not valid.";
+      return { error: message, success: null };
+    }
   }
 
   const latRaw = readString(formData, "delivery_lat");
@@ -242,6 +260,15 @@ export async function placeOrder(
     };
   }
 
+  let promoApplied = true;
+  if (promoInput) {
+    const { error: promoError } = await supabase.rpc("apply_order_promo", {
+      p_order_id: orderId,
+      p_code: promoInput,
+    });
+    promoApplied = !promoError;
+  }
+
   let noteSaved = true;
   if (deliveryNote.length > 0) {
     // The note is attached after the stock/COD transaction so a missing
@@ -260,5 +287,7 @@ export async function placeOrder(
   revalidatePath("/orders");
   revalidatePath("/admin");
 
-  redirect(`/orders/${orderId}?placed=1${noteSaved ? "" : "&note=failed"}`);
+  redirect(
+    `/orders/${orderId}?placed=1${noteSaved ? "" : "&note=failed"}${promoApplied ? "" : "&promo=failed"}`,
+  );
 }

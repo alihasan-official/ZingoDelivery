@@ -1,22 +1,26 @@
 "use client";
 
 import { AlertCircle, Loader2, LogIn, Mail, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import PasswordField from "@/components/auth/PasswordField";
+import { friendlyAuthError } from "@/lib/auth/errors";
 import { resolveHomePath } from "@/lib/auth/resolve-home";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginForm({
   nextPath,
+  initialError,
 }: {
   nextPath?: string | null;
+  initialError?: string | null;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError ?? null);
   const [isPending, setIsPending] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -41,7 +45,7 @@ export default function LoginForm({
         });
 
       if (signInError) {
-        setError(signInError.message);
+        setError(friendlyAuthError(signInError.message));
         return;
       }
 
@@ -105,6 +109,15 @@ export default function LoginForm({
         autoComplete="current-password"
         placeholder="Your password"
       />
+
+      <div className="-mt-2 flex justify-end">
+        <Link
+          href="/forgot-password"
+          className="inline-flex min-h-11 items-center px-1 text-xs font-bold text-brand-700 transition hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
+        >
+          Forgot password?
+        </Link>
+      </div>
 
       <button
         type="submit"

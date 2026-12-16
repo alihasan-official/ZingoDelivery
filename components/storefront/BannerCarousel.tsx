@@ -126,7 +126,7 @@ export default function BannerCarousel({
               onClick={() => scrollTo(index - 1)}
               disabled={index === 0}
               aria-label="Previous promotion"
-              className="absolute left-2 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-900 shadow-sm backdrop-blur transition hover:bg-white disabled:opacity-0 sm:flex"
+              className="absolute left-2 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-900 shadow-sm backdrop-blur transition hover:bg-white disabled:opacity-0 sm:flex"
             >
               <ChevronLeft size={17} aria-hidden="true" />
             </button>
@@ -135,7 +135,7 @@ export default function BannerCarousel({
               onClick={() => scrollTo(index + 1)}
               disabled={index === banners.length - 1}
               aria-label="Next promotion"
-              className="absolute right-2 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-900 shadow-sm backdrop-blur transition hover:bg-white disabled:opacity-0 sm:flex"
+              className="absolute right-2 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-900 shadow-sm backdrop-blur transition hover:bg-white disabled:opacity-0 sm:flex"
             >
               <ChevronRight size={17} aria-hidden="true" />
             </button>
@@ -147,7 +147,7 @@ export default function BannerCarousel({
                   onClick={() => scrollTo(dotIndex)}
                   aria-label={`Go to promotion ${dotIndex + 1}`}
                   aria-current={dotIndex === index ? "true" : undefined}
-                  className={`h-2 rounded-full transition-all ${
+                  className={`hit-area h-2 rounded-full transition-all ${
                     dotIndex === index
                       ? "w-5 bg-white"
                       : "w-2 bg-white/55 hover:bg-white/80"

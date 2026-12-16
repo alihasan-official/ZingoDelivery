@@ -4,7 +4,21 @@ import { homePathForRole } from "@/lib/auth/roles";
 import { updateSession } from "@/lib/supabase/middleware";
 
 const AUTH_ROUTES = new Set(["/login", "/register"]);
-const AUTHENTICATED_PREFIXES = ["/checkout", "/orders", "/profile"];
+const AUTHENTICATED_PREFIXES = [
+  "/checkout",
+  "/orders",
+  "/profile",
+  "/support",
+  "/notifications",
+  "/favorites",
+];
+
+const ROLE_PREFIXES = [
+  { prefix: "/admin", role: "admin" },
+  { prefix: "/rider", role: "rider" },
+  { prefix: "/merchant", role: "merchant" },
+  { prefix: "/support-desk", role: "support" },
+] as const;
 
 function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -39,18 +53,25 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const isAuthRoute = AUTH_ROUTES.has(pathname);
-  const isAdminRoute = matchesPrefix(pathname, "/admin");
-  const isRiderRoute = matchesPrefix(pathname, "/rider");
+  const requiredRole =
+    ROLE_PREFIXES.find((entry) => matchesPrefix(pathname, entry.prefix))
+      ?.role ?? null;
   const needsAuthenticatedUser = AUTHENTICATED_PREFIXES.some((prefix) =>
     matchesPrefix(pathname, prefix),
   );
-  const needsRole = isAdminRoute || isRiderRoute;
+  // Only routes that branch on role need the profile lookup. Ordinary
+  // storefront requests skip this extra database round-trip.
+  const needsRole = isAuthRoute || requiredRole !== null;
 
   if (!user) {
-    if (needsRole || needsAuthenticatedUser) {
+    if (requiredRole || needsAuthenticatedUser) {
       return redirectWithCookies(request, response, "/login", true);
     }
 
+    return response;
+  }
+
+  if (!needsRole) {
     return response;
   }
 
@@ -67,10 +88,7 @@ export async function middleware(request: NextRequest) {
     return redirectWithCookies(request, response, home);
   }
 
-  if (
-    (isAdminRoute && role !== "admin") ||
-    (isRiderRoute && role !== "rider")
-  ) {
+  if (requiredRole && role !== requiredRole) {
     return redirectWithCookies(request, response, home);
   }
 

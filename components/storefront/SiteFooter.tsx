@@ -1,12 +1,23 @@
-import { MapPin, ShieldCheck, Wallet } from "lucide-react";
+import {
+  LifeBuoy,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 
 import BrandLogo, { BrandPill } from "@/components/brand/BrandLogo";
+import { getSupportContact } from "@/lib/support/contact";
 
 const linkClass =
   "inline-flex min-h-11 items-center text-muted transition hover:text-brand-700 dark:hover:text-brand-300";
 
 export default function SiteFooter() {
+  const supportContact = getSupportContact();
+  const hasContact = Boolean(supportContact.phone || supportContact.email);
+
   return (
     <footer className="mt-14 border-t border-line bg-surface">
       <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -37,6 +48,11 @@ export default function SiteFooter() {
                 My orders
               </Link>
             </li>
+            <li>
+              <Link href="/support" className={linkClass}>
+                Help &amp; support
+              </Link>
+            </li>
           </ul>
         </nav>
 
@@ -48,6 +64,11 @@ export default function SiteFooter() {
             <li>
               <Link href="/profile" className={linkClass}>
                 Profile
+              </Link>
+            </li>
+            <li>
+              <Link href="/favorites" className={linkClass}>
+                Saved items
               </Link>
             </li>
             <li>
@@ -92,6 +113,53 @@ export default function SiteFooter() {
               />
               Transparent BDT pricing
             </li>
+            <li className="flex items-center gap-2">
+              <LifeBuoy
+                size={15}
+                className="shrink-0 text-brand-600 dark:text-brand-400"
+                aria-hidden="true"
+              />
+              <Link
+                href="/support"
+                className="inline-flex min-h-11 items-center hover:text-brand-700 dark:hover:text-brand-300"
+              >
+                In-app support
+              </Link>
+            </li>
+            {hasContact && (
+              <>
+                {supportContact.phone && (
+                  <li>
+                    <a
+                      href={`tel:${supportContact.phone}`}
+                      className="inline-flex min-h-11 items-center gap-2 text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+                    >
+                      <Phone
+                        size={15}
+                        className="shrink-0 text-brand-600 dark:text-brand-400"
+                        aria-hidden="true"
+                      />
+                      {supportContact.phone}
+                    </a>
+                  </li>
+                )}
+                {supportContact.email && (
+                  <li>
+                    <a
+                      href={`mailto:${supportContact.email}`}
+                      className="inline-flex min-h-11 items-center gap-2 text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+                    >
+                      <Mail
+                        size={15}
+                        className="shrink-0 text-brand-600 dark:text-brand-400"
+                        aria-hidden="true"
+                      />
+                      {supportContact.email}
+                    </a>
+                  </li>
+                )}
+              </>
+            )}
           </ul>
         </div>
       </div>

@@ -50,11 +50,32 @@ export async function generateMetadata({
     return { title: "Product not found · ZingoDelivery" };
   }
 
+  const description =
+    product.description?.slice(0, 150) ??
+    `Order ${product.name} (${product.unit_label}) in Chittagong with cash on delivery.`;
+  const imageUrl = product.image_url ?? "/images/zingo-icon.png";
+
   return {
     title: `${product.name} · ZingoDelivery`,
-    description:
-      product.description?.slice(0, 150) ??
-      `Order ${product.name} (${product.unit_label}) in Chittagong with cash on delivery.`,
+    description,
+    openGraph: {
+      title: `${product.name} · ZingoDelivery`,
+      description,
+      siteName: "ZingoDelivery",
+      type: "website",
+      images: [
+        {
+          url: imageUrl,
+          alt: product.name,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} · ZingoDelivery`,
+      description,
+      images: [imageUrl],
+    },
   };
 }
 
@@ -72,7 +93,7 @@ const TRUST_POINTS = [
   {
     icon: ShieldCheck,
     title: "No hidden fees",
-    body: "Prices are locked at checkout.",
+    body: "You see the exact total before placing your order.",
   },
 ];
 
@@ -105,15 +126,6 @@ export default async function ProductPage({ params }: { params: Params }) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  let favoriteIds = new Set<string>();
-  if (user) {
-    const { data: favoriteRows } = await supabase
-      .from("product_favorites")
-      .select("product_id")
-      .eq("user_id", user.id);
-    favoriteIds = new Set((favoriteRows ?? []).map((row) => row.product_id));
-  }
-  const isFavorite = favoriteIds.has(product.id);
 
   const [categoriesResult, relatedResult] = await Promise.all([
     supabase
@@ -127,6 +139,7 @@ export default async function ProductPage({ params }: { params: Params }) {
           .select("*")
           .eq("category_id", product.category_id)
           .neq("id", product.id)
+          .gt("available_stock", 0)
           .order("created_at", { ascending: false })
           .limit(4)
       : Promise.resolve({ data: [], error: null }),
@@ -140,6 +153,21 @@ export default async function ProductPage({ params }: { params: Params }) {
   const relatedError = relatedResult.error;
 
   const related = relatedRows ?? [];
+
+  // Only read favorite flags for this product and its related rail instead of
+  // loading every favorite the customer has ever saved.
+  let favoriteIds = new Set<string>();
+  if (user) {
+    const favoriteProductIds = [product.id, ...related.map((item) => item.id)];
+    const { data: favoriteRows } = await supabase
+      .from("product_favorites")
+      .select("product_id")
+      .eq("user_id", user.id)
+      .in("product_id", favoriteProductIds);
+    favoriteIds = new Set((favoriteRows ?? []).map((row) => row.product_id));
+  }
+  const isFavorite = favoriteIds.has(product.id);
+
   const available = Math.max(0, product.available_stock);
   const outOfStock = available <= 0;
   const lowStock = !outOfStock && available <= product.low_stock_threshold;
@@ -162,7 +190,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         >
           <Link
             href="/"
-            className="inline-flex items-center font-semibold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+            className="inline-flex min-h-11 items-center font-semibold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
           >
             Shop
           </Link>
@@ -179,7 +207,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                   />
                   <Link
                     href={`/?category=${encodeURIComponent(category.slug)}`}
-                    className="truncate transition hover:text-brand-700 dark:hover:text-brand-300"
+                    className="inline-flex min-h-11 items-center truncate transition hover:text-brand-700 dark:hover:text-brand-300"
                   >
                     {category.name}
                   </Link>
@@ -195,7 +223,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                   />
                   <Link
                     href={`/?category=${encodeURIComponent(product.category_slug)}`}
-                    className="truncate transition hover:text-brand-700 dark:hover:text-brand-300"
+                    className="inline-flex min-h-11 items-center truncate transition hover:text-brand-700 dark:hover:text-brand-300"
                   >
                     {product.category_name}
                   </Link>
@@ -241,7 +269,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             <p className="mt-2 text-sm text-subtle">{product.unit_label}</p>
 
             <div className="mt-5 flex flex-wrap items-end gap-x-3 gap-y-2">
-              <p className="text-4xl font-black tracking-tighter text-content">
+              <p className="text-4xl font-black tabular-nums tracking-tighter text-content">
                 {formatBdt(Number(product.selling_price))}
               </p>
               <span

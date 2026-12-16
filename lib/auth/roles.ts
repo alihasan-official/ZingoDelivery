@@ -6,6 +6,10 @@ export function homePathForRole(role: UserRole | null | undefined): string {
       return "/admin";
     case "rider":
       return "/rider";
+    case "merchant":
+      return "/merchant";
+    case "support":
+      return "/support-desk";
     default:
       return "/";
   }

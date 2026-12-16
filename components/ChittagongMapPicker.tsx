@@ -549,7 +549,7 @@ export default function ChittagongMapPicker({
                 setResultsOpen(false);
                 setSearchError(null);
               }}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-surface hover:text-content"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-surface hover:text-content"
               aria-label="Clear search"
             >
               <X size={15} aria-hidden="true" />
@@ -626,7 +626,7 @@ export default function ChittagongMapPicker({
           href={`https://www.openstreetmap.org/?mlat=${mapLinkPoint.lat}&mlon=${mapLinkPoint.lng}#map=16/${mapLinkPoint.lat}/${mapLinkPoint.lng}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="absolute bottom-3 left-3 z-[550] inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-[11px] font-bold text-content shadow-md backdrop-blur transition hover:bg-surface"
+          className="absolute bottom-3 left-3 z-[550] inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-[11px] font-bold text-content shadow-md backdrop-blur transition hover:bg-surface"
         >
           <Maximize2 size={12} aria-hidden="true" />
           View Larger Map

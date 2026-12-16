@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -22,9 +23,11 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { placeOrder } from "@/app/checkout/actions";
+import { quoteOrder } from "@/app/checkout/quote";
 import type { MapPoint } from "@/components/map/mapConfig";
 import DeliveryMap from "@/components/maps/DeliveryMap";
 import { useCart } from "@/context/CartContext";
+import type { QuoteOrderResult } from "@/lib/checkout/quote";
 import { haversineKm } from "@/lib/delivery/geo";
 import { emptyFormState } from "@/lib/forms/types";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
@@ -38,7 +41,15 @@ type CheckoutDefaults = {
   point: MapPoint | null;
 };
 
-function CheckoutSubmitButton({ disabled }: { disabled: boolean }) {
+function CheckoutSubmitButton({
+  disabled,
+  describedBy,
+  totalLabel,
+}: {
+  disabled: boolean;
+  describedBy?: string;
+  totalLabel?: string | null;
+}) {
   const { pending } = useFormStatus();
   const busy = pending || disabled;
 
@@ -46,7 +57,8 @@ function CheckoutSubmitButton({ disabled }: { disabled: boolean }) {
     <button
       type="submit"
       disabled={busy}
-      className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-6 text-base font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+      aria-describedby={describedBy}
+      className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-6 text-base font-bold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
         busy
           ? "cursor-not-allowed bg-surface-2 text-subtle"
           : "bg-brand-700 text-white shadow-glow hover:bg-brand-800 active:scale-[0.99]"
@@ -55,7 +67,11 @@ function CheckoutSubmitButton({ disabled }: { disabled: boolean }) {
       {pending && (
         <Loader2 size={18} className="animate-spin" aria-hidden="true" />
       )}
-      {pending ? "Placing order…" : "Place order"}
+      {pending
+        ? "Placing order…"
+        : totalLabel
+          ? `Place order · ${totalLabel}`
+          : "Place order"}
     </button>
   );
 }
@@ -83,6 +99,8 @@ export default function CheckoutForm({
   const [selectedSavedId, setSelectedSavedId] = useState<string | null>(null);
   const [address, setAddress] = useState(defaults.address);
   const [deliveryNote, setDeliveryNote] = useState("");
+  const [promoDraft, setPromoDraft] = useState("");
+  const [promoCode, setPromoCode] = useState("");
   const [locating, setLocating] = useState(false);
   const [zoneSheetOpen, setZoneSheetOpen] = useState(false);
   const [zoneSearch, setZoneSearch] = useState("");
@@ -90,6 +108,12 @@ export default function CheckoutForm({
   const [draftPoint, setDraftPoint] = useState<MapPoint | null>(defaults.point);
   const [draftAddress, setDraftAddress] = useState(defaults.address);
   const [searchFocusSignal, setSearchFocusSignal] = useState(0);
+  const [quoteState, setQuoteState] = useState<{
+    key: string;
+    result: QuoteOrderResult;
+  } | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const zoneTriggerRef = useRef<HTMLButtonElement>(null);
   const locationTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -177,30 +201,99 @@ export default function CheckoutForm({
       ? haversineKm(hub.lat, hub.lng, point.lat, point.lng)
       : null;
 
+  const payload = JSON.stringify(
+    items.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+  );
+  const quoteLat = point ? Number(point.lat.toFixed(6)) : null;
+  const quoteLng = point ? Number(point.lng.toFixed(6)) : null;
+  const quoteKey =
+    zone && quoteLat !== null && quoteLng !== null
+      ? `${zone.id}|${quoteLat.toFixed(6)}|${quoteLng.toFixed(6)}|${subtotal}|${promoCode}|${payload}`
+      : null;
+
+  // Ask the server for the exact fee (same OSRM + SQL formula as order
+  // placement) whenever the zone, pin, cart or subtotal changes.
+  useEffect(() => {
+    if (
+      !zone ||
+      !quoteKey ||
+      quoteLat === null ||
+      quoteLng === null
+    ) {
+      setQuoteState(null);
+      setQuoteLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const key = quoteKey;
+    setQuoteLoading(true);
+
+    quoteOrder({
+      zoneId: zone.id,
+      lat: quoteLat,
+      lng: quoteLng,
+      items: payload,
+      promoCode,
+    })
+      .then((result) => {
+        if (!cancelled) {
+          setQuoteState({ key, result });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setQuoteState({
+            key,
+            result: {
+              ok: false,
+              error:
+                "Could not calculate the delivery fee. Check your connection and try again.",
+            },
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setQuoteLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [quoteKey, zone, quoteLat, quoteLng, payload, quoteRetry, promoCode]);
+
+  const activeQuote =
+    quoteKey && quoteState && quoteState.key === quoteKey
+      ? quoteState.result
+      : null;
+  const quoteData = activeQuote && activeQuote.ok ? activeQuote.quote : null;
+  const quoteError = activeQuote && !activeQuote.ok ? activeQuote.error : null;
+  const displaySubtotal = quoteData?.subtotal ?? subtotal;
   const freeDelivery =
     zone !== null &&
     zone.free_delivery_min !== null &&
-    subtotal >= Number(zone.free_delivery_min);
-
-  const deliveryFrom =
-    zone === null
-      ? null
-      : freeDelivery
-        ? 0
-        : Number(zone.base_fee) +
-          (straightKm ?? 0) * Number(zone.per_km_rate);
-
-  const totalFrom = deliveryFrom === null ? null : subtotal + deliveryFrom;
+    displaySubtotal >= Number(zone.free_delivery_min);
   // No minimum order: any amount above ৳0 can be placed.
   const emptyOrder = subtotal <= 0;
   const freeDeliveryRemaining =
     zone && zone.free_delivery_min !== null && !freeDelivery
-      ? Math.max(0, Number(zone.free_delivery_min) - subtotal)
+      ? Math.max(0, Number(zone.free_delivery_min) - displaySubtotal)
       : 0;
-
-  const payload = JSON.stringify(
-    items.map((item) => ({ product_id: item.id, quantity: item.quantity })),
-  );
+  const displayDistanceKm = quoteData?.distanceKm ?? straightKm;
+  const submitDisabled =
+    emptyOrder || locating || !point || quoteLoading || !quoteData;
+  const submitDescribedBy = !point
+    ? "checkout-pin-required"
+    : quoteError
+      ? "checkout-quote-error"
+      : quoteLoading
+        ? "checkout-quote-loading"
+        : undefined;
+  const submitTotalLabel = quoteData ? formatBdt(quoteData.total) : null;
+  const appliedPromoCode = quoteData?.promoCode ?? null;
+  const promoMessage = quoteData?.promoMessage ?? null;
 
   useEffect(() => {
     if (state.error) {
@@ -346,6 +439,7 @@ export default function CheckoutForm({
 
           <input type="hidden" name="items" value={payload} />
           <input type="hidden" name="zone_id" value={zoneId} />
+          <input type="hidden" name="promo_code" value={appliedPromoCode ?? ""} />
           <input
             type="hidden"
             name="delivery_lat"
@@ -573,8 +667,8 @@ export default function CheckoutForm({
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-700 dark:text-brand-300">
                     <CheckCircle2 size={13} aria-hidden="true" />
                     Location pinned
-                    {straightKm !== null
-                      ? ` · ~${formatNumber(straightKm)} km from hub`
+                    {displayDistanceKm !== null
+                      ? ` · ~${formatNumber(displayDistanceKm)} km from hub`
                       : ""}
                   </p>
                 ) : (
@@ -615,6 +709,57 @@ export default function CheckoutForm({
                   details.
                 </p>
               </details>
+
+              <div>
+                <label htmlFor="checkout-promo" className="checkout-line-label">
+                  Promo code
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="checkout-promo"
+                    type="text"
+                    value={promoDraft}
+                    onChange={(event) => setPromoDraft(event.target.value.toUpperCase())}
+                    maxLength={32}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    placeholder="e.g. WELCOME50"
+                    className="checkout-line-input min-w-0 flex-1"
+                  />
+                  {appliedPromoCode ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPromoDraft("");
+                        setPromoCode("");
+                      }}
+                      className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-line bg-surface px-3 text-xs font-bold text-muted transition hover:bg-surface-2"
+                    >
+                      Remove
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPromoCode(promoDraft.trim().toUpperCase())}
+                      disabled={promoDraft.trim().length < 3 || quoteLoading}
+                      className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-brand-300 bg-brand-50 px-3.5 text-xs font-bold text-brand-700 transition hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-brand-800 dark:bg-brand-950/40 dark:text-brand-300"
+                    >
+                      Apply
+                    </button>
+                  )}
+                </div>
+                {appliedPromoCode && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    {appliedPromoCode} applied — you save{" "}
+                    {formatBdt(quoteData?.discount ?? 0)}.
+                  </p>
+                )}
+                {promoMessage && (
+                  <p role="alert" className="mt-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                    {promoMessage}
+                  </p>
+                )}
+              </div>
             </div>
           </section>
 
@@ -649,8 +794,9 @@ export default function CheckoutForm({
                 className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400"
                 aria-hidden="true"
               />
-              Prices are locked when you place the order. The final delivery fee
-              is confirmed before it is accepted.
+              The total shown above is calculated from your pinned location and
+              current prices, then fixed when you place the order. The same
+              exact total appears on your order page.
             </p>
           </section>
 
@@ -706,7 +852,7 @@ export default function CheckoutForm({
                           {item.quantity} × {formatBdt(item.price)}
                         </span>
                       </span>
-                      <span className="shrink-0 font-bold text-content">
+                      <span className="shrink-0 font-bold tabular-nums text-content">
                         {formatBdt(item.price * item.quantity)}
                       </span>
                     </li>
@@ -716,17 +862,27 @@ export default function CheckoutForm({
                 <dl className="mt-3 space-y-2 border-t border-line pt-3 text-xs">
                   <div className="flex items-center justify-between">
                     <dt className="text-muted">Subtotal</dt>
-                    <dd className="font-bold text-content">
-                      {formatBdt(subtotal)}
+                    <dd className="font-bold tabular-nums text-content">
+                      {formatBdt(displaySubtotal)}
                     </dd>
                   </div>
+                  {quoteData && quoteData.discount > 0 && (
+                    <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-300">
+                      <dt>Promo {quoteData.promoCode}</dt>
+                      <dd className="font-bold tabular-nums">
+                        −{formatBdt(quoteData.discount)}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <dt className="text-muted">Delivery</dt>
-                    <dd className="font-bold text-content">
-                      {freeDelivery
-                        ? "Free"
-                        : deliveryFrom !== null
-                          ? `${formatBdt(deliveryFrom)}+`
+                    <dd className="font-bold tabular-nums text-content">
+                      {quoteLoading
+                        ? "Calculating…"
+                        : quoteData
+                          ? quoteData.freeDelivery
+                            ? "Free"
+                            : formatBdt(quoteData.deliveryFee)
                           : "—"}
                     </dd>
                   </div>
@@ -745,25 +901,82 @@ export default function CheckoutForm({
               <p className="text-lg font-black tracking-tight text-content">
                 Total payable
               </p>
-              <p className="text-lg font-black tracking-tight text-brand-700 dark:text-brand-300">
-                {totalFrom !== null ? `${formatBdt(totalFrom)}+` : "—"}
+              <p
+                aria-live="polite"
+                className="text-lg font-black tabular-nums tracking-tight text-brand-700 dark:text-brand-300"
+              >
+                {quoteLoading
+                  ? "Calculating…"
+                  : quoteData
+                    ? formatBdt(quoteData.total)
+                    : "—"}
               </p>
             </div>
 
-            {!point && (
-              <p className="mt-1.5 text-right text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                Pin your delivery location to place the order.
+            {point && quoteError && (
+              <div
+                id="checkout-quote-error"
+                role="alert"
+                className="mt-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertCircle
+                    size={15}
+                    className="mt-0.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{quoteError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuoteRetry((value) => value + 1)}
+                  className="mt-2 inline-flex min-h-11 items-center rounded-xl border border-current/30 px-3 text-xs font-bold"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+
+            {point && quoteLoading && (
+              <p
+                id="checkout-quote-loading"
+                className="mt-2 flex items-center justify-end gap-1.5 text-[11px] font-semibold text-subtle"
+              >
+                <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+                Calculating exact delivery fee…
               </p>
+            )}
+
+            {!point && (
+              <div
+                id="checkout-pin-required"
+                className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-1.5 dark:border-amber-900 dark:bg-amber-950/40"
+              >
+                <button
+                  type="button"
+                  onClick={openLocationSheet}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-bold text-amber-900 dark:text-amber-200"
+                >
+                  <MapPin size={16} className="shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    Pin your delivery location to place the order
+                  </span>
+                  <ArrowRight size={15} className="shrink-0" aria-hidden="true" />
+                </button>
+              </div>
             )}
 
             <div className="mt-4">
               <CheckoutSubmitButton
-                disabled={emptyOrder || locating || !point}
+                disabled={submitDisabled}
+                describedBy={submitDescribedBy}
+                totalLabel={submitTotalLabel}
               />
             </div>
 
             <p className="mt-3 text-center text-[11px] text-subtle">
-              You can cancel while the order is still pending.
+              You can cancel while the order is still pending. Once we start
+              preparing it, message support from the order page to make changes.
             </p>
           </section>
         </div>
@@ -836,7 +1049,7 @@ export default function CheckoutForm({
                     type="button"
                     onClick={() => setZoneSearch("")}
                     aria-label="Clear zone search"
-                    className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-subtle transition hover:bg-surface hover:text-content"
+                    className="absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-subtle transition hover:bg-surface hover:text-content"
                   >
                     <X size={14} aria-hidden="true" />
                   </button>

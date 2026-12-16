@@ -286,6 +286,11 @@ export default async function OrderDetailPage({
     Number(order.zone_base_fee) + Number(order.distance_surcharge);
   const isCancelled = order.status === "cancelled";
   const canCancel = order.status === "pending";
+  const canRequestChange =
+    order.status === "confirmed" ||
+    order.status === "preparing" ||
+    order.status === "ready_for_pickup" ||
+    order.status === "out_for_delivery";
   const canReturn =
     order.status === "delivered" &&
     (!openReturn ||
@@ -312,7 +317,7 @@ export default async function OrderDetailPage({
 
         <Link
           href="/orders"
-          className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+          className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
         >
           <ArrowLeft size={13} aria-hidden="true" />
           All orders
@@ -503,7 +508,7 @@ export default async function OrderDetailPage({
                   href={`https://www.openstreetmap.org/?mlat=${order.delivery_lat}&mlon=${order.delivery_lng}#map=17/${order.delivery_lat}/${order.delivery_lng}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-3.5 inline-flex min-h-10 items-center gap-1 text-xs font-bold text-brand-700 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
+                  className="mt-3.5 inline-flex min-h-11 items-center gap-1 text-xs font-bold text-brand-700 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
                 >
                   <MapPin size={13} aria-hidden="true" />
                   Open pinned location
@@ -592,10 +597,16 @@ export default async function OrderDetailPage({
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-bold text-content">
-                  Need help with this order?
+                  {canRequestChange
+                    ? "Need to change this order?"
+                    : "Need help with this order?"}
                 </span>
                 <span className="block text-[11px] font-medium text-subtle">
-                  Open a support ticket and we will reply in-app
+                  {canRequestChange
+                    ? order.status === "out_for_delivery"
+                      ? "This order is already on the way, so it can't be cancelled here. Message support and we'll help."
+                      : "This order is already being prepared, so it can't be cancelled here. Message support and we'll help change it."
+                    : "Open a support ticket and we will reply in-app"}
                 </span>
               </span>
             </Link>

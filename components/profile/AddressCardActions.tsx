@@ -20,7 +20,7 @@ export default function AddressCardActions({
           <input type="hidden" name="address_id" value={addressId} />
           <button
             type="submit"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-muted shadow-sm transition hover:bg-surface-2"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-muted shadow-sm transition hover:bg-surface-2"
           >
             <Star size={13} aria-hidden="true" />
             Set default
@@ -43,7 +43,7 @@ export default function AddressCardActions({
         <input type="hidden" name="address_id" value={addressId} />
         <button
           type="submit"
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 shadow-sm transition hover:bg-red-100"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 shadow-sm transition hover:bg-red-100"
         >
           <Trash2 size={13} aria-hidden="true" />
           Delete

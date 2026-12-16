@@ -7,31 +7,17 @@ import { requireUser } from "@/lib/auth/require-user";
 import { isUuid, readOptionalString, readString } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
 
-async function notifyAdmins(
+async function notifyStaff(
   supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
   title: string,
   body: string,
   ticketId: string,
-) {
-  const { data: admins } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("role", "admin")
-    .eq("is_active", true);
-
-  if (!admins || admins.length === 0) {
-    return;
-  }
-
-  await supabase.from("notifications").insert(
-    admins.map((admin) => ({
-      user_id: admin.id,
-      type: "support_new" as const,
-      title,
-      body,
-      ticket_id: ticketId,
-    })),
-  );
+): Promise<void> {
+  await supabase.rpc("notify_support_staff", {
+    p_ticket_id: ticketId,
+    p_title: title,
+    p_body: body,
+  });
 }
 
 export async function createTicket(
@@ -97,7 +83,7 @@ export async function createTicket(
     return { error: "Your message could not be sent. Please try again.", success: null };
   }
 
-  await notifyAdmins(
+  await notifyStaff(
     supabase,
     "New support ticket",
     `“${subject.slice(0, 80)}” needs attention.`,
@@ -150,10 +136,11 @@ export async function addSupportMessage(
     await supabase
       .from("support_tickets")
       .update({ status: "open" })
-      .eq("id", ticketId);
+      .eq("id", ticketId)
+      .eq("customer_id", user.id);
   }
 
-  await notifyAdmins(
+  await notifyStaff(
     supabase,
     "Customer replied",
     `“${ticket.subject.slice(0, 80)}” has a new reply.`,

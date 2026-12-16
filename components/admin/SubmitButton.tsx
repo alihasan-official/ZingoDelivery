@@ -22,12 +22,18 @@ export default function SubmitButton({
   variant = "primary",
   disabled = false,
   className = "",
+  name,
+  value,
+  confirmMessage,
 }: {
   children: ReactNode;
   pendingLabel?: string;
   variant?: keyof typeof VARIANTS;
   disabled?: boolean;
   className?: string;
+  name?: string;
+  value?: string;
+  confirmMessage?: string;
 }) {
   const { pending } = useFormStatus();
   const busy = pending || disabled;
@@ -35,7 +41,18 @@ export default function SubmitButton({
   return (
     <button
       type="submit"
+      name={name}
+      value={value}
       disabled={busy}
+      onClick={
+        confirmMessage
+          ? (event) => {
+              if (!window.confirm(confirmMessage)) {
+                event.preventDefault();
+              }
+            }
+          : undefined
+      }
       className={`${VARIANTS[variant]} ${className}`}
     >
       {pending && (

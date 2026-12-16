@@ -3,12 +3,65 @@
 import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
-import { isUuid, readString } from "@/lib/forms/parse";
+import {
+  isUuid,
+  readOptionalString,
+  readString,
+} from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
 import { friendlyDbError } from "@/lib/supabase/errors";
-import type { SupportTicketStatus } from "@/types/database";
+import type {
+  SupportPriority,
+  SupportTicketStatus,
+} from "@/types/database";
 
-const STATUSES: SupportTicketStatus[] = ["open", "in_progress", "resolved", "closed"];
+const STATUSES: readonly SupportTicketStatus[] = [
+  "open",
+  "in_progress",
+  "resolved",
+  "closed",
+];
+const PRIORITIES: readonly SupportPriority[] = [
+  "low",
+  "normal",
+  "high",
+  "urgent",
+];
+const CATEGORIES = [
+  "general",
+  "order",
+  "delivery",
+  "refund",
+  "payment",
+  "account",
+] as const;
+
+function revalidateTicket(ticketId: string) {
+  revalidatePath("/admin/support");
+  revalidatePath(`/admin/support/${ticketId}`);
+  revalidatePath("/support-desk");
+  revalidatePath("/support-desk/tickets");
+  revalidatePath(`/support-desk/tickets/${ticketId}`);
+  revalidatePath("/support");
+  revalidatePath(`/support/${ticketId}`);
+}
+
+async function validAssignee(
+  supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"],
+  assignedTo: string | null,
+): Promise<boolean> {
+  if (!assignedTo) return true;
+  const { data: assignee } = await supabase
+    .from("profiles")
+    .select("id, role, is_active")
+    .eq("id", assignedTo)
+    .maybeSingle();
+  return Boolean(
+    assignee &&
+      assignee.is_active &&
+      (assignee.role === "support" || assignee.role === "admin"),
+  );
+}
 
 export async function adminReply(
   _prevState: FormState,
@@ -17,96 +70,160 @@ export async function adminReply(
   const { supabase, user } = await requireAdmin();
   const ticketId = readString(formData, "ticket_id");
   const body = readString(formData, "body");
+  const internal =
+    readString(formData, "is_internal") === "true" ||
+    readString(formData, "is_internal") === "on";
   const statusRaw = readString(formData, "status");
+  const priorityRaw = readString(formData, "priority");
+  const assignedRaw = readOptionalString(formData, "assigned_to");
 
   if (!isUuid(ticketId)) {
     return { error: "Invalid ticket.", success: null };
   }
-
   if (body.length < 1 || body.length > 2000) {
     return { error: "Message must be 1–2000 characters.", success: null };
   }
+  if (assignedRaw && !isUuid(assignedRaw)) {
+    return { error: "Invalid assignee.", success: null };
+  }
 
-  const { data: ticket } = await supabase
+  const { data: ticket, error: ticketError } = await supabase
     .from("support_tickets")
-    .select("id, customer_id, subject, status")
+    .select("id, customer_id, subject, status, priority, assigned_to")
     .eq("id", ticketId)
     .maybeSingle();
 
+  if (ticketError) {
+    return { error: friendlyDbError(ticketError), success: null };
+  }
   if (!ticket) {
     return { error: "Ticket not found.", success: null };
   }
 
-  const { error } = await supabase.from("support_messages").insert({
-    ticket_id: ticketId,
-    sender_id: user.id,
-    sender_role: "admin",
-    body,
-  });
-
-  if (error) {
-    return { error: "Reply could not be sent. Please try again.", success: null };
-  }
-
-  const nextStatus = (STATUSES as string[]).includes(statusRaw)
+  const status = (STATUSES as readonly string[]).includes(statusRaw)
     ? (statusRaw as SupportTicketStatus)
-    : ticket.status === "open"
-      ? "in_progress"
-      : ticket.status;
+    : ticket.status;
+  const priority = (PRIORITIES as readonly string[]).includes(priorityRaw)
+    ? (priorityRaw as SupportPriority)
+    : ticket.priority;
+  const assignedTo = assignedRaw ?? null;
 
-  const { error: statusError } = await supabase
-    .from("support_tickets")
-    .update({ status: nextStatus })
-    .eq("id", ticketId);
-
-  const { error: notifyError } = await supabase.from("notifications").insert({
-    user_id: ticket.customer_id,
-    type: "support_reply",
-    title: "Support replied",
-    body: `We replied to “${ticket.subject.slice(0, 80)}”.`,
-    ticket_id: ticketId,
-  });
-
-  revalidatePath(`/admin/support/${ticketId}`);
-  revalidatePath("/admin/support");
-  revalidatePath("/support");
-  revalidatePath(`/support/${ticketId}`);
-
-  if (statusError || notifyError) {
+  if (!(await validAssignee(supabase, assignedTo))) {
     return {
-      error: null,
-      success:
-        "Reply sent, but the ticket status or customer alert could not be updated. Refresh to check.",
+      error: "Choose an active support agent or admin.",
+      success: null,
     };
   }
 
-  return { error: null, success: "Reply sent." };
+  const { error: messageError } = await supabase
+    .from("support_messages")
+    .insert({
+      ticket_id: ticketId,
+      sender_id: user.id,
+      sender_role: "admin",
+      body,
+      is_internal: internal,
+    });
+
+  if (messageError) {
+    return { error: friendlyDbError(messageError), success: null };
+  }
+
+  const { error: updateError } = await supabase
+    .from("support_tickets")
+    .update({ status, priority, assigned_to: assignedTo })
+    .eq("id", ticketId);
+
+  if (updateError) {
+    revalidateTicket(ticketId);
+    return {
+      error:
+        "Message saved, but ticket status or assignment could not be updated. Refresh and retry.",
+      success: null,
+    };
+  }
+
+  if (!internal) {
+    const { error: notifyError } = await supabase
+      .from("notifications")
+      .insert({
+        user_id: ticket.customer_id,
+        type: "support_reply",
+        title: "Zingo support replied",
+        body: `We replied to “${ticket.subject.slice(0, 80)}”.`,
+        ticket_id: ticketId,
+      });
+
+    if (notifyError) {
+      revalidateTicket(ticketId);
+      return {
+        error: null,
+        success:
+          "Public reply sent. The customer's in-app alert could not be queued.",
+      };
+    }
+  }
+
+  revalidateTicket(ticketId);
+  return {
+    error: null,
+    success: internal
+      ? "Internal note added. Customer was not notified."
+      : "Reply sent to the customer.",
+  };
 }
 
-export async function setTicketStatus(formData: FormData): Promise<void> {
+export async function updateSupportTicket(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const { supabase } = await requireAdmin();
   const ticketId = readString(formData, "ticket_id");
   const statusRaw = readString(formData, "status");
+  const priorityRaw = readString(formData, "priority");
+  const categoryRaw = readString(formData, "category");
+  const assignedRaw = readOptionalString(formData, "assigned_to");
 
-  if (!isUuid(ticketId) || !(STATUSES as string[]).includes(statusRaw)) {
-    return;
+  if (!isUuid(ticketId)) {
+    return { error: "Invalid ticket.", success: null };
+  }
+  if (!STATUSES.includes(statusRaw as SupportTicketStatus)) {
+    return { error: "Choose a valid ticket status.", success: null };
+  }
+  if (!PRIORITIES.includes(priorityRaw as SupportPriority)) {
+    return { error: "Choose a valid priority.", success: null };
+  }
+  if (!(CATEGORIES as readonly string[]).includes(categoryRaw)) {
+    return { error: "Choose a valid category.", success: null };
+  }
+  if (assignedRaw && !isUuid(assignedRaw)) {
+    return { error: "Invalid assignee.", success: null };
+  }
+  if (!(await validAssignee(supabase, assignedRaw))) {
+    return {
+      error: "Choose an active support agent or admin.",
+      success: null,
+    };
   }
 
-  const { data: updatedRows, error } = await supabase
+  const { data: updated, error } = await supabase
     .from("support_tickets")
-    .update({ status: statusRaw as SupportTicketStatus })
+    .update({
+      status: statusRaw as SupportTicketStatus,
+      priority: priorityRaw as SupportPriority,
+      category: categoryRaw,
+      assigned_to: assignedRaw ?? null,
+    })
     .eq("id", ticketId)
     .select("id");
 
   if (error) {
-    throw new Error(friendlyDbError(error));
+    return { error: friendlyDbError(error), success: null };
+  }
+  if (!updated || updated.length === 0) {
+    return { error: "Ticket not found.", success: null };
   }
 
-  if (!updatedRows || updatedRows.length === 0) {
-    throw new Error("This ticket no longer exists. Refresh the page.");
-  }
-
-  revalidatePath(`/admin/support/${ticketId}`);
-  revalidatePath("/admin/support");
-  revalidatePath("/support");
+  revalidateTicket(ticketId);
+  return { error: null, success: "Ticket fields saved." };
 }

@@ -259,7 +259,7 @@ export default function SearchBar({ query }: { query: CatalogQuery }) {
           type="submit"
           disabled={isPending}
           aria-label="Search"
-          className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white shadow-glow transition hover:bg-brand-800 disabled:opacity-60 sm:inline-flex"
+          className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white shadow-glow transition hover:bg-brand-800 disabled:opacity-60 sm:inline-flex"
         >
           {isPending ? (
             <Loader2 size={16} className="animate-spin" aria-hidden="true" />

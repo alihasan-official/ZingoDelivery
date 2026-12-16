@@ -69,52 +69,63 @@ export async function setUserRole(
     return { error: "That account no longer exists.", success: null };
   }
 
-  if (profile.role === "admin") {
-    return {
-      error: "Admin accounts cannot be changed from this screen.",
-      success: null,
-    };
-  }
-
   if (profile.role === nextRole) {
     return { error: null, success: "Role is already up to date." };
   }
 
-  if (nextRole === "customer") {
-    const active = await activeDeliveryCount(supabase, userId);
-
-    if (active === null) {
-      return {
-        error: "Could not check this rider's active deliveries. Try again.",
-        success: null,
-      };
-    }
-
-    if (active > 0) {
-      return {
-        error: `Reassign or close ${active} active delivery${active === 1 ? "" : "s"} before demoting this rider.`,
-        success: null,
-      };
-    }
-  }
-
   const role: UserRole = nextRole;
-  const { error: updateError } = await supabase
-    .from("profiles")
-    .update({ role, is_active: true })
-    .eq("id", userId);
+  const { data, error: roleError } = await supabase.rpc("admin_set_user_role", {
+    p_user_id: userId,
+    p_role: role,
+  });
 
-  if (updateError) {
-    return { error: friendlyDbError(updateError), success: null };
+  if (roleError) {
+    const message = roleError.message ?? "";
+    if (/your own role/i.test(message)) {
+      return { error: "You cannot change your own role.", success: null };
+    }
+    if (/active deliveries/i.test(message)) {
+      return {
+        error:
+          "Reassign or close this rider's active deliveries before changing the role.",
+        success: null,
+      };
+    }
+    if (/at least one active admin/i.test(message)) {
+      return { error: "At least one active admin must remain.", success: null };
+    }
+    if (/account not found/i.test(message)) {
+      return { error: "That account no longer exists.", success: null };
+    }
+    return {
+      error:
+        message.length > 0 && message.length <= 180
+          ? message
+          : "The role could not be changed. Try again.",
+      success: null,
+    };
   }
 
+  const changed =
+    typeof data === "object" &&
+    data !== null &&
+    "changed" in data &&
+    (data as { changed?: boolean }).changed !== false;
   const name =
     profile.full_name?.trim() || profile.phone?.trim() || "The account";
 
+  if (!changed) {
+    return { error: null, success: "Role is already up to date." };
+  }
+
+  const suffix = profile.is_active
+    ? ""
+    : " The account is still suspended; reactivate it separately.";
+
   return done(
     role === "rider"
-      ? `${name} can now sign in to the rider console.`
-      : `${name} is now a customer.`,
+      ? `${name} can now sign in to the rider console.${suffix}`
+      : `${name} is now a customer.${suffix}`,
   );
 }
 

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { normalizeCategoryToken } from "@/lib/catalog/categories";
+import { canonicalMainCategoryName } from "@/lib/catalog/taxonomy";
 import { friendlyDbError } from "@/lib/supabase/errors";
 import { slugify } from "@/lib/text/slug";
 import type { CategoryRow, Database } from "@/types/database";
@@ -94,12 +95,17 @@ export async function ensureImportCategoryPaths(
 
   for (const segments of orderedPaths) {
     const pathKey = segments.join(" / ");
+    // Canonicalise the root so two supplier folders such as "Drinks" and
+    // "Beverages" resolve to the same main aisle instead of creating siblings.
+    const resolvedSegments = segments.map((segment, index) =>
+      index === 0 ? canonicalMainCategoryName(segment).trim() : segment,
+    );
     let parentId: string | null = null;
     let missingIndex = -1;
 
-    for (let index = 0; index < segments.length; index += 1) {
+    for (let index = 0; index < resolvedSegments.length; index += 1) {
       const existing = bySiblingName.get(
-        siblingKey(parentId, segments[index]),
+        siblingKey(parentId, resolvedSegments[index]),
       );
       if (!existing) {
         missingIndex = index;
@@ -115,8 +121,8 @@ export async function ensureImportCategoryPaths(
       continue;
     }
 
-    for (let index = missingIndex; index < segments.length; index += 1) {
-      const name = segments[index].trim().slice(0, 60);
+    for (let index = missingIndex; index < resolvedSegments.length; index += 1) {
+      const name = resolvedSegments[index].trim().slice(0, 60);
       const parentName =
         parentId === null
           ? ""

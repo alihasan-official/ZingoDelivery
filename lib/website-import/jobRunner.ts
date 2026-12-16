@@ -7,6 +7,7 @@ import {
   imageDimensions,
   MAX_IMAGE_PIXELS,
 } from "@/lib/catalog/imageType";
+import { canonicalMainCategoryName } from "@/lib/catalog/taxonomy";
 import { slugify } from "@/lib/text/slug";
 import type {
   Database,
@@ -2411,7 +2412,12 @@ class WebsiteJobRunner {
     imageUrl: string | null,
     description: string | null,
   ): Promise<string> {
-    const clean = name.replace(/\s+/g, " ").trim().slice(0, 80);
+    const raw = name.replace(/\s+/g, " ").trim();
+    // A supplier root called "Drinks & Beverages" or "Groceries" must join the
+    // canonical aisle instead of creating another look-alike root.
+    const canonical =
+      parentId === null ? canonicalMainCategoryName(raw) : raw;
+    const clean = canonical.slice(0, 80);
     const cacheKey = `${parentId ?? "root"}|${clean.toLowerCase()}`;
     const cached = this.zingoCategoryByParentName.get(cacheKey);
     if (cached) {

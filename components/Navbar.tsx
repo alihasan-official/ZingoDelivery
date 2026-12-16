@@ -1,7 +1,9 @@
 import {
   Bell,
   Bike,
+  Heart,
   LayoutDashboard,
+  LifeBuoy,
   ReceiptText,
   Store,
   UserRound,
@@ -89,6 +91,12 @@ export default async function Navbar() {
           <div className="hidden items-center gap-0.5 md:flex">
             <NavLink href="/" label="Shop" icon={Store} />
             <NavLink href="/orders" label="My orders" icon={ReceiptText} />
+            {user && (
+              <NavLink href="/favorites" label="Saved" icon={Heart} />
+            )}
+            {user && (
+              <NavLink href="/support" label="Help" icon={LifeBuoy} />
+            )}
 
             {role === "admin" && isActive && (
               <NavLink href="/admin" label="Admin" icon={LayoutDashboard} />
@@ -96,6 +104,14 @@ export default async function Navbar() {
 
             {role === "rider" && isActive && (
               <NavLink href="/rider" label="Rider" icon={Bike} />
+            )}
+
+            {role === "merchant" && isActive && (
+              <NavLink href="/merchant" label="Merchant" icon={Store} />
+            )}
+
+            {role === "support" && isActive && (
+              <NavLink href="/support-desk" label="Support desk" icon={LifeBuoy} />
             )}
           </div>
 

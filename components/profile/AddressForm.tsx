@@ -205,7 +205,7 @@ export default function AddressForm({
             <button
               type="button"
               onClick={clearLocation}
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-bold text-muted hover:bg-surface-2"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-bold text-muted hover:bg-surface-2"
             >
               <X size={12} aria-hidden="true" />
               Clear pin
@@ -216,7 +216,7 @@ export default function AddressForm({
             type="button"
             onClick={captureLocation}
             disabled={locating}
-            className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-content px-3.5 py-2 text-xs font-bold text-canvas shadow-sm transition hover:bg-content/90 disabled:opacity-60"
+            className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-content px-3.5 py-2 text-xs font-bold text-canvas shadow-sm transition hover:bg-content/90 disabled:opacity-60"
           >
             <LocateFixed size={14} aria-hidden="true" />
             {locating ? "Locating…" : "Capture current location"}

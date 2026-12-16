@@ -5,7 +5,6 @@ import { NextResponse } from "next/server";
 import { processImportBatch } from "@/lib/catalog/importWorker";
 import { applyRuntimeServiceKey } from "@/lib/supabase/runtimeKey";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { describeServiceRoleKey } from "@/lib/supabase/serviceKey";
 import { runWebsiteImportJob } from "@/lib/website-import/jobRunner";
 import { enqueueDueSyncJobs } from "@/lib/website-import/jobs";
 
@@ -62,7 +61,7 @@ async function handleCron(request: Request) {
   // manual setup). The settings table has no RLS policies, so only a
   // privilege-bearing client can see the secret.
   let authorized = cronAuthorized(request);
-  let unauthorizedReason: Record<string, unknown> = { reason: "missing-token" };
+  let unauthorizedReason = "missing-token";
 
   if (!authorized && supabase) {
     const { data: settings, error: settingsError } = await supabase
@@ -72,26 +71,11 @@ async function handleCron(request: Request) {
       .maybeSingle();
     authorized = secretMatches(token, settings?.cron_secret ?? "");
     if (!authorized) {
-      unauthorizedReason = {
-        reason: settingsError
-          ? "settings-read-failed"
-          : settings
-            ? "secret-mismatch"
-            : "settings-row-missing",
-        settings_error: settingsError
-          ? `${settingsError.code ?? ""} ${settingsError.message}`.trim().slice(0, 200)
-          : null,
-        provided_length: token?.length ?? 0,
-        expected_length: settings?.cron_secret?.length ?? 0,
-        service: describeServiceRoleKey(),
-        supabase_host: (() => {
-          try {
-            return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").host;
-          } catch {
-            return null;
-          }
-        })(),
-      };
+      unauthorizedReason = settingsError
+        ? "settings-read-failed"
+        : settings
+          ? "secret-mismatch"
+          : "settings-row-missing";
     }
   }
 
@@ -104,20 +88,14 @@ async function handleCron(request: Request) {
     if (bootstrap.applied) {
       supabase = getServiceSupabase();
       authorized = true;
-    } else {
-      unauthorizedReason = {
-        ...unauthorizedReason,
-        runtime: bootstrap.reason,
-        service: describeServiceRoleKey(),
-      };
     }
   }
 
   if (!authorized) {
-    return NextResponse.json(
-      { error: "Unauthorized", ...unauthorizedReason },
-      { status: 401 },
-    );
+    // Never describe server configuration, key shape or token lengths to an
+    // unauthenticated caller; keep the diagnostic server-side only.
+    console.warn(`[cron/website-imports] unauthorized: ${unauthorizedReason}`);
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   // Authorization can succeed through the environment CRON_SECRET without

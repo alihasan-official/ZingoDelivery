@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import PasswordField from "@/components/auth/PasswordField";
+import { friendlyAuthError } from "@/lib/auth/errors";
 import { resolveHomePath } from "@/lib/auth/resolve-home";
 import { createClient } from "@/lib/supabase/client";
 import { normalizeBdPhone } from "@/lib/validation/phone";
@@ -51,8 +52,8 @@ export default function RegisterForm() {
       return;
     }
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
 
@@ -64,6 +65,7 @@ export default function RegisterForm() {
         email: trimmedEmail,
         password,
         options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/`,
           data: {
             full_name: trimmedName,
             phone: normalizedPhone,
@@ -72,14 +74,16 @@ export default function RegisterForm() {
       });
 
       if (signUpError) {
-        setError(signUpError.message);
+        setError(friendlyAuthError(signUpError.message));
         return;
       }
 
       // Supabase returns an obfuscated user with no identities when the email
       // is already registered.
       if (data.user && (data.user.identities?.length ?? 1) === 0) {
-        setError("An account with this email already exists. Try logging in.");
+        setError(
+          "An account with this email already exists. Log in, or use “Forgot password?” on the login page.",
+        );
         return;
       }
 
@@ -115,15 +119,15 @@ export default function RegisterForm() {
         <Link href="/login" className="btn btn-md btn-primary btn-block">
           Go to login
         </Link>
-        <p className="text-[11px] text-subtle">
-          Nothing arrived? Check spam, or try registering again with the same
-          email.
+        <p className="text-[11px] leading-relaxed text-subtle">
+          Nothing arrived? Check your spam folder. If you already registered
+          before, use “Forgot password?” on the login page.
         </p>
       </div>
     );
   }
 
-  const passwordReady = password.length >= 6;
+  const passwordReady = password.length >= 8;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -217,8 +221,8 @@ export default function RegisterForm() {
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
-        placeholder="At least 6 characters"
-        minLength={6}
+        placeholder="At least 8 characters"
+        minLength={8}
         hint={
           <span
             className={`inline-flex items-center gap-1 ${
@@ -230,7 +234,7 @@ export default function RegisterForm() {
             {passwordReady && (
               <CheckCircle2 size={12} aria-hidden="true" />
             )}
-            At least 6 characters
+            At least 8 characters
           </span>
         }
       />

@@ -13,7 +13,7 @@ import OrderReceipt from "@/components/orders/OrderReceipt";
 import OrderTrackingHero from "@/components/orders/OrderTrackingHero";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
 import { requireUser } from "@/lib/auth/require-user";
-import { formatBdt, formatDhakaDateTime } from "@/lib/utils/format";
+import { formatBdt, formatDhakaDateTime, formatNumber } from "@/lib/utils/format";
 import type { OrderStatus, PaymentStatus } from "@/types/database";
 
 export const metadata: Metadata = { title: "My orders · ZingoDelivery" };
@@ -42,16 +42,22 @@ type SummaryItem = {
 export default async function OrdersPage() {
   const { supabase, user } = await requireUser();
 
-  const { data: orders, error } = await supabase
+  const {
+    data: orders,
+    error,
+    count: totalCount,
+  } = await supabase
     .from("orders")
     .select(
       "id, order_number, status, payment_status, subtotal, zone_base_fee, distance_surcharge, total_payable, distance_km, delivery_address, customer_phone, created_at, delivered_at",
+      { count: "exact" },
     )
     .eq("customer_id", user.id)
     .order("created_at", { ascending: false })
     .limit(50);
 
   const rows = orders ?? [];
+  const totalOrders = totalCount ?? rows.length;
   const orderIds = rows.map((order) => order.id);
 
   const { data: itemRows, error: itemsError } =
@@ -90,14 +96,106 @@ export default async function OrdersPage() {
     activeOrders[0] ??
     rows.find((order) => order.status !== "cancelled") ??
     null;
-  const history = featured
-    ? rows.filter((order) => order.id !== featured.id)
-    : rows;
+  const featuredId = featured?.id ?? null;
+  const featuredIsActive = featured
+    ? ACTIVE_STATUSES.includes(featured.status)
+    : false;
+  const otherActiveOrders = activeOrders.filter(
+    (order) => order.id !== featuredId,
+  );
+  const completedOrders = rows.filter(
+    (order) => order.status === "delivered" && order.id !== featuredId,
+  );
+  const cancelledOrders = rows.filter(
+    (order) => order.status === "cancelled" && order.id !== featuredId,
+  );
 
   const featuredItems = featured ? itemsByOrder.get(featured.id) ?? [] : [];
   const featuredDeliveryFee = featured
     ? Number(featured.zone_base_fee) + Number(featured.distance_surcharge)
     : 0;
+
+  const renderOrderList = (list: typeof rows) => (
+    <ul className="space-y-3">
+      {list.map((order) => {
+        const itemCount = itemCountByOrder.get(order.id) ?? 0;
+
+        return (
+          <li key={order.id}>
+            <Link
+              href={`/orders/${order.id}`}
+              className="card card-hover group block p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-black tracking-tight text-content">
+                      {order.order_number}
+                    </span>
+                    <OrderStatusPill status={order.status} />
+                  </div>
+                  <p className="mt-1.5 text-xs text-subtle">
+                    {formatDhakaDateTime(order.created_at)} · {itemCount} item
+                    {itemCount === 1 ? "" : "s"}
+                    {order.delivered_at
+                      ? ` · Delivered ${formatDhakaDateTime(order.delivered_at)}`
+                      : ""}
+                  </p>
+                </div>
+
+                <div className="shrink-0 text-right">
+                  <p className="text-base font-black tabular-nums tracking-tight text-content">
+                    {formatBdt(Number(order.total_payable))}
+                  </p>
+                  <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-subtle">
+                    <Wallet size={11} aria-hidden="true" />
+                    {PAYMENT_LABEL[order.payment_status]}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
+                <p className="line-clamp-1 min-w-0 text-xs text-muted">
+                  <Package
+                    size={12}
+                    className="mr-1 inline align-[-1px]"
+                    aria-hidden="true"
+                  />
+                  {order.delivery_address}
+                </p>
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-brand-700 dark:text-brand-300">
+                  Details
+                  <ChevronRight
+                    size={13}
+                    className="transition group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </span>
+              </div>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  const renderSection = (id: string, title: string, list: typeof rows) =>
+    list.length > 0 ? (
+      <section className="mt-8" aria-labelledby={id}>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2
+            id={id}
+            className="text-[11px] font-black uppercase tracking-[0.16em] text-subtle"
+          >
+            {title}
+          </h2>
+          <span className="text-[11px] font-semibold text-subtle">
+            {list.length} order{list.length === 1 ? "" : "s"}
+          </span>
+        </div>
+        {renderOrderList(list)}
+      </section>
+    ) : null;
 
   return (
     <main className="w-full bg-canvas pb-28">
@@ -122,7 +220,8 @@ export default async function OrdersPage() {
           {rows.length > 0 && (
             <span className="badge border border-line bg-surface text-muted shadow-sm">
               <ReceiptText size={12} aria-hidden="true" />
-              {rows.length} order{rows.length === 1 ? "" : "s"}
+              {formatNumber(totalOrders)} order
+              {totalOrders === 1 ? "" : "s"}
             </span>
           )}
         </div>
@@ -137,6 +236,14 @@ export default async function OrdersPage() {
           <p role="alert" className="alert alert-warning mb-4">
             Order items could not be loaded. Totals and statuses below are
             still accurate — refresh to see item details.
+          </p>
+        )}
+
+        {!error && rows.length < totalOrders && (
+          <p className="mb-4 text-xs text-subtle">
+            Showing your latest {formatNumber(rows.length)} of{" "}
+            {formatNumber(totalOrders)} orders. Contact support if you need an
+            older order.
           </p>
         )}
 
@@ -166,7 +273,7 @@ export default async function OrdersPage() {
                       id="featured-order"
                       className="badge bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-950/50 dark:text-brand-300 dark:ring-brand-900"
                     >
-                      {activeOrders.length > 0 ? "Active order" : "Latest order"}
+                      {featuredIsActive ? "Active order" : "Latest order"}
                     </span>
                     <p className="text-sm font-black tracking-tight text-content">
                       {featured.order_number}
@@ -191,82 +298,20 @@ export default async function OrdersPage() {
               </section>
             )}
 
-            {history.length > 0 && (
-              <section className="mt-8" aria-labelledby="past-orders">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2
-                    id="past-orders"
-                    className="text-[11px] font-black uppercase tracking-[0.16em] text-subtle"
-                  >
-                    Past orders
-                  </h2>
-                  <span className="text-[11px] font-semibold text-subtle">
-                    {history.length} order{history.length === 1 ? "" : "s"}
-                  </span>
-                </div>
-
-                <ul className="space-y-3">
-                  {history.map((order) => {
-                    const itemCount = itemCountByOrder.get(order.id) ?? 0;
-
-                    return (
-                      <li key={order.id}>
-                        <Link
-                          href={`/orders/${order.id}`}
-                          className="card card-hover group block p-4"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm font-black tracking-tight text-content">
-                                  {order.order_number}
-                                </span>
-                                <OrderStatusPill status={order.status} />
-                              </div>
-                              <p className="mt-1.5 text-xs text-subtle">
-                                {formatDhakaDateTime(order.created_at)} ·{" "}
-                                {itemCount} item{itemCount === 1 ? "" : "s"}
-                                {order.delivered_at
-                                  ? ` · Delivered ${formatDhakaDateTime(order.delivered_at)}`
-                                  : ""}
-                              </p>
-                            </div>
-
-                            <div className="shrink-0 text-right">
-                              <p className="text-base font-black tracking-tight text-content">
-                                {formatBdt(Number(order.total_payable))}
-                              </p>
-                              <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-subtle">
-                                <Wallet size={11} aria-hidden="true" />
-                                {PAYMENT_LABEL[order.payment_status]}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
-                            <p className="line-clamp-1 min-w-0 text-xs text-muted">
-                              <Package
-                                size={12}
-                                className="mr-1 inline align-[-1px]"
-                                aria-hidden="true"
-                              />
-                              {order.delivery_address}
-                            </p>
-                            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-brand-700 dark:text-brand-300">
-                              Details
-                              <ChevronRight
-                                size={13}
-                                className="transition group-hover:translate-x-0.5"
-                                aria-hidden="true"
-                              />
-                            </span>
-                          </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
+            {renderSection(
+              "other-active-orders",
+              "Active orders",
+              otherActiveOrders,
+            )}
+            {renderSection(
+              "completed-orders",
+              "Completed orders",
+              completedOrders,
+            )}
+            {renderSection(
+              "cancelled-orders",
+              "Cancelled orders",
+              cancelledOrders,
             )}
           </>
         )}

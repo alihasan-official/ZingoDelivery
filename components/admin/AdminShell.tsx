@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FolderTree,
   Globe2,
+  Layers,
   LayoutDashboard,
   LayoutTemplate,
   LifeBuoy,
@@ -14,8 +15,11 @@ import {
   Package,
   RotateCcw,
   Route,
+  ScrollText,
   Sparkles,
   Store,
+  Tag,
+  Users,
   Wallet,
   X,
 } from "lucide-react";
@@ -35,6 +39,7 @@ const NAV_GROUPS = [
     label: "Catalogue management",
     items: [
       { href: "/admin/categories", label: "Category management", icon: FolderTree },
+      { href: "/admin/catalog-cleanup", label: "Catalog cleanup", icon: Layers },
       { href: "/admin/products", label: "Product management", icon: Package },
       { href: "/admin/import-studio", label: "AI Bulk Import Studio", icon: Sparkles },
       { href: "/admin/catalogue/website-importer", label: "Website Importer", icon: Globe2 },
@@ -46,7 +51,10 @@ const NAV_GROUPS = [
       { href: "/admin/storefront", label: "Storefront management", icon: LayoutTemplate },
       { href: "/admin/suppliers", label: "Suppliers", icon: Store },
       { href: "/admin/zones", label: "Zones", icon: MapPin },
+      { href: "/admin/merchants", label: "Merchants", icon: Store },
+      { href: "/admin/promos", label: "Promo codes", icon: Tag },
       { href: "/admin/riders", label: "Riders", icon: Bike },
+      { href: "/admin/staff", label: "Staff & roles", icon: Users },
     ],
   },
   {
@@ -54,9 +62,11 @@ const NAV_GROUPS = [
     items: [
       { href: "/admin/dispatch", label: "Trip dispatch", icon: Route },
       { href: "/admin/cod", label: "COD desk", icon: Wallet },
+      { href: "/admin/settlements", label: "Settlements", icon: Wallet },
       { href: "/admin/returns", label: "Returns", icon: RotateCcw },
       { href: "/admin/support", label: "Support", icon: LifeBuoy },
       { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+      { href: "/admin/audit-logs", label: "Audit logs", icon: ScrollText },
     ],
   },
 ] as const;

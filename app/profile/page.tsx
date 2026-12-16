@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Bell,
   ClipboardList,
+  Heart,
   LifeBuoy,
   MapPin,
   ShieldCheck,
@@ -12,6 +13,7 @@ import { redirect } from "next/navigation";
 
 import FormFeedback from "@/components/admin/FormFeedback";
 import LogoutButton from "@/components/LogoutButton";
+import ChangePasswordForm from "@/components/profile/ChangePasswordForm";
 import ProfileForm from "@/components/profile/ProfileForm";
 import { requireUser } from "@/lib/auth/require-user";
 
@@ -84,6 +86,10 @@ export default async function ProfilePage({
           zones={zones ?? []}
         />
 
+        <div className="mt-4">
+          <ChangePasswordForm email={user.email ?? ""} />
+        </div>
+
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Link
             href="/orders"
@@ -112,6 +118,22 @@ export default async function ProfilePage({
               Saved addresses
               <span className="block text-[11px] font-medium text-subtle">
                 Home &amp; work addresses for one-tap checkout
+              </span>
+            </span>
+            <ArrowRight size={15} className="ml-auto shrink-0" aria-hidden="true" />
+          </Link>
+
+          <Link
+            href="/favorites"
+            className="card card-hover flex items-center gap-3 p-4 text-sm font-bold text-content"
+          >
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+              <Heart size={19} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              Saved items
+              <span className="block text-[11px] font-medium text-subtle">
+                Products you hearted for later
               </span>
             </span>
             <ArrowRight size={15} className="ml-auto shrink-0" aria-hidden="true" />

@@ -111,7 +111,7 @@ export default function OrderReceipt({
                   </span>
                 </div>
               </div>
-              <span className="shrink-0 font-bold text-content">
+              <span className="shrink-0 font-bold tabular-nums text-content">
                 {formatBdt(item.unitPrice * item.quantity)}
               </span>
             </li>
@@ -121,7 +121,7 @@ export default function OrderReceipt({
         <dl className="mt-2 space-y-2 border-t border-line pt-3 text-sm">
           <div className="flex items-center justify-between">
             <dt className="text-muted">Subtotal</dt>
-            <dd className="font-semibold text-content">
+            <dd className="font-semibold tabular-nums text-content">
               {formatBdt(subtotal)}
             </dd>
           </div>
@@ -130,13 +130,13 @@ export default function OrderReceipt({
               Delivery
               {distanceKm > 0 && ` · ${formatNumber(distanceKm)} km`}
             </dt>
-            <dd className="font-semibold text-content">
+            <dd className="font-semibold tabular-nums text-content">
               {deliveryFee > 0 ? formatBdt(deliveryFee) : "Free"}
             </dd>
           </div>
           <div className="mt-1 flex items-center justify-between rounded-2xl bg-surface-2 px-3 py-2.5">
             <dt className="font-bold text-content">Total payable</dt>
-            <dd className="text-lg font-black tracking-tight text-content">
+            <dd className="text-lg font-black tabular-nums tracking-tight text-content">
               {formatBdt(totalPayable)}
             </dd>
           </div>

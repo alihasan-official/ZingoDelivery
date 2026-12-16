@@ -6,18 +6,38 @@ import {
   ShoppingBag,
   Trash2,
   Wallet,
+  X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import FreeDeliveryProgress from "@/components/cart/FreeDeliveryProgress";
 import QuantityStepper from "@/components/cart/QuantityStepper";
 import ProductImage from "@/components/storefront/ProductImage";
 import { useCart } from "@/context/CartContext";
 import { formatBdt } from "@/lib/utils/format";
 
 export default function CartPage() {
-  const { items, isReady, subtotal, itemCount, remove, clear } = useCart();
+  const {
+    items,
+    isReady,
+    subtotal,
+    itemCount,
+    remove,
+    clear,
+    priceNotice,
+    dismissPriceNotice,
+    refreshCart,
+  } = useCart();
   const [confirmingClear, setConfirmingClear] = useState(false);
+
+  // Re-check prices/stock whenever the cart page is opened so stale local
+  // snapshots surface here rather than at checkout.
+  useEffect(() => {
+    if (isReady) {
+      void refreshCart();
+    }
+  }, [isReady, refreshCart]);
 
   if (!isReady) {
     return (
@@ -86,14 +106,14 @@ export default function CartPage() {
                 clear();
                 setConfirmingClear(false);
               }}
-              className="inline-flex min-h-10 items-center rounded-full bg-red-600 px-3.5 text-xs font-bold text-white transition hover:bg-red-700"
+              className="inline-flex min-h-11 items-center rounded-full bg-red-600 px-3.5 text-xs font-bold text-white transition hover:bg-red-700"
             >
               Clear
             </button>
             <button
               type="button"
               onClick={() => setConfirmingClear(false)}
-              className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3.5 text-xs font-bold text-muted transition hover:text-content"
+              className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-3.5 text-xs font-bold text-muted transition hover:text-content"
             >
               Keep
             </button>
@@ -102,13 +122,31 @@ export default function CartPage() {
           <button
             type="button"
             onClick={() => setConfirmingClear(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-xs font-bold text-subtle transition hover:text-red-600 dark:hover:text-red-400"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-xs font-bold text-subtle transition hover:text-red-600 dark:hover:text-red-400"
           >
             <Trash2 size={14} aria-hidden="true" />
             Clear cart
           </button>
         )}
       </div>
+
+      {priceNotice && (
+        <div
+          role="status"
+          className="alert alert-info mb-4 items-start text-xs"
+        >
+          <Wallet size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span className="flex-1">{priceNotice}</span>
+          <button
+            type="button"
+            onClick={dismissPriceNotice}
+            aria-label="Dismiss cart update notice"
+            className="-my-2 -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface hover:text-content"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <ul className="space-y-3">
@@ -144,14 +182,17 @@ export default function CartPage() {
                         {item.name}
                       </Link>
                       <p className="mt-1 text-xs text-subtle">
-                        {item.unitLabel} · {formatBdt(item.price)}
+                        {item.unitLabel} ·{" "}
+                        <span className="tabular-nums">
+                          {formatBdt(item.price)}
+                        </span>
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => remove(item.id)}
                       aria-label={`Remove ${item.name} from cart`}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-subtle transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                     >
                       <Trash2 size={15} aria-hidden="true" />
                     </button>
@@ -163,7 +204,7 @@ export default function CartPage() {
                       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-subtle">
                         Line total
                       </p>
-                      <p className="text-base font-black tracking-tight text-content">
+                      <p className="text-base font-black tabular-nums tracking-tight text-content">
                         {formatBdt(item.price * item.quantity)}
                       </p>
                     </div>
@@ -188,10 +229,19 @@ export default function CartPage() {
             </span>
           </div>
 
+          <div className="mt-4">
+            <FreeDeliveryProgress
+              subtotal={subtotal}
+              className="mb-4 rounded-2xl border border-line bg-surface-2/50 p-3"
+            />
+          </div>
+
           <dl className="mt-4 space-y-2.5 text-sm">
             <div className="flex items-center justify-between">
               <dt className="text-muted">Subtotal</dt>
-              <dd className="font-bold text-content">{formatBdt(subtotal)}</dd>
+              <dd className="font-bold tabular-nums text-content">
+                {formatBdt(subtotal)}
+              </dd>
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-muted">Delivery</dt>
@@ -203,7 +253,7 @@ export default function CartPage() {
               <dt className="font-bold text-content">Total for goods</dt>
               <dd
                 aria-live="polite"
-                className="text-xl font-black tracking-tight text-content"
+                className="text-xl font-black tabular-nums tracking-tight text-content"
               >
                 {formatBdt(subtotal)}
               </dd>
@@ -236,7 +286,7 @@ export default function CartPage() {
 
           <Link
             href="/"
-            className="mt-2 flex min-h-10 items-center justify-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
+            className="mt-2 flex min-h-11 items-center justify-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
           >
             Continue shopping
             <ArrowRight size={13} aria-hidden="true" />

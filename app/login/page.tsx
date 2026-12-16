@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import AuthShell from "@/components/auth/AuthShell";
 import LoginForm from "@/components/auth/LoginForm";
+import { safeNextPath } from "@/lib/auth/safe-next";
 
 export const metadata: Metadata = {
   title: "Log in · ZingoDelivery",
@@ -12,15 +13,13 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  const { next } = await searchParams;
-  const safeNext =
-    next &&
-    next.startsWith("/") &&
-    !next.startsWith("//") &&
-    next !== "/login"
-      ? next
+  const { next, error } = await searchParams;
+  const safeNext = safeNextPath(next, "");
+  const initialError =
+    error === "link"
+      ? "That link is invalid or has expired. Request a new reset email and try again."
       : null;
 
   return (
@@ -39,7 +38,10 @@ export default async function LoginPage({
         </>
       }
     >
-      <LoginForm nextPath={safeNext} />
+      <LoginForm
+        nextPath={safeNext === "" ? null : safeNext}
+        initialError={initialError}
+      />
     </AuthShell>
   );
 }

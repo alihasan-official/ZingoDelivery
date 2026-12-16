@@ -1,27 +1,53 @@
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  Clock3,
+  LifeBuoy,
+  MessageSquareText,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { adminReply, setTicketStatus } from "@/app/admin/support/actions";
-import ReplyForm from "@/components/support/SupportForms";
+import PageHeader from "@/components/admin/PageHeader";
+import StatusPill, { type StatusTone } from "@/components/admin/StatusPill";
+import {
+  AdminTicketMetaForm,
+  AdminTicketReplyForm,
+} from "@/components/admin/support/AdminTicketForms";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { isUuid } from "@/lib/forms/parse";
-import {
-  SUPPORT_STATUS_BADGE,
-  SUPPORT_STATUS_LABEL,
-} from "@/lib/support/status";
+import { adminCard } from "@/lib/ui/admin";
 import { formatDhakaDateTime } from "@/lib/utils/format";
-import type { SupportTicketStatus } from "@/types/database";
+import type {
+  SupportPriority,
+  SupportTicketStatus,
+} from "@/types/database";
 
 export const metadata: Metadata = { title: "Ticket · Zingo Admin" };
 
-const STATUSES: SupportTicketStatus[] = [
-  "open",
-  "in_progress",
-  "resolved",
-  "closed",
-];
+const SENDER_LABEL: Record<string, string> = {
+  customer: "Customer",
+  support: "Support agent",
+  admin: "Admin",
+  rider: "Rider",
+  merchant: "Merchant",
+};
+
+function statusTone(status: SupportTicketStatus): StatusTone {
+  if (status === "open") return "amber";
+  if (status === "in_progress") return "brand";
+  if (status === "resolved") return "emerald";
+  return "slate";
+}
+
+function priorityTone(priority: SupportPriority): StatusTone {
+  if (priority === "urgent") return "red";
+  if (priority === "high") return "amber";
+  if (priority === "low") return "slate";
+  return "brand";
+}
 
 export default async function AdminTicketPage({
   params,
@@ -34,19 +60,28 @@ export default async function AdminTicketPage({
     notFound();
   }
 
-  const { supabase, user } = await requireAdmin();
+  const { supabase } = await requireAdmin();
 
-  const { data: ticket } = await supabase
+  const { data: ticket, error: ticketError } = await supabase
     .from("support_tickets")
     .select("*")
     .eq("id", id)
     .maybeSingle();
 
+  if (ticketError) {
+    throw new Error("Ticket could not be loaded. Refresh to retry.");
+  }
   if (!ticket) {
     notFound();
   }
 
-  const [messagesResult, customerResult, orderResult] = await Promise.all([
+  const [
+    messagesResult,
+    customerResult,
+    orderResult,
+    agentsResult,
+    assigneeResult,
+  ] = await Promise.all([
     supabase
       .from("support_messages")
       .select("*")
@@ -54,142 +89,208 @@ export default async function AdminTicketPage({
       .order("created_at", { ascending: true }),
     supabase
       .from("profiles")
-      .select("id, full_name, phone")
+      .select("id, full_name, phone, role, is_active")
       .eq("id", ticket.customer_id)
       .maybeSingle(),
     ticket.order_id
       ? supabase
           .from("orders")
-          .select("order_number")
+          .select("id, order_number, status, total_payable")
           .eq("id", ticket.order_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    supabase
+      .from("profiles")
+      .select("id, full_name, phone")
+      .in("role", ["support", "admin"])
+      .eq("is_active", true)
+      .order("full_name", { ascending: true }),
+    ticket.assigned_to
+      ? supabase
+          .from("profiles")
+          .select("id, full_name, phone")
+          .eq("id", ticket.assigned_to)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ]);
 
   const messages = messagesResult.data ?? [];
   const customer = customerResult.data;
+  const order = orderResult.data;
+  const assignee = assigneeResult.data;
+  const agents = (agentsResult.data ?? []).map((agent) => ({
+    id: agent.id,
+    label: agent.full_name?.trim() || agent.phone?.trim() || agent.id.slice(0, 8),
+  }));
+  const loadFailed = [
+    messagesResult,
+    customerResult,
+    orderResult,
+    agentsResult,
+    assigneeResult,
+  ].some((result) => Boolean(result.error));
+
+  const customerLabel =
+    customer?.full_name?.trim() || customer?.phone?.trim() || "Customer";
+  const assigneeLabel = assignee
+    ? assignee.full_name?.trim() || assignee.phone?.trim() || "Staff"
+    : null;
 
   return (
     <div>
       <Link
         href="/admin/support"
-        className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700"
+        className="inline-flex items-center gap-1 text-xs font-bold text-muted transition hover:text-brand-700 dark:hover:text-brand-300"
       >
         <ArrowLeft size={13} aria-hidden="true" />
         All tickets
       </Link>
 
-      <div className="mt-3 flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-black tracking-tight text-content">
-            {ticket.subject}
-          </h1>
-          <p className="mt-1 text-xs text-muted">
-            {customer?.full_name?.trim() || "Customer"}
-            {customer?.phone ? ` · ${customer.phone}` : ""} · Opened{" "}
-            {formatDhakaDateTime(ticket.created_at)}
-          </p>
-          {orderResult.data?.order_number && (
-            <Link
-              href={`/admin/orders/${ticket.order_id}`}
-              className="mt-1 inline-block text-xs font-bold text-brand-700 hover:text-brand-800"
-            >
-              Order {orderResult.data.order_number}
-            </Link>
-          )}
-        </div>
-        <span
-          className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${SUPPORT_STATUS_BADGE[ticket.status]}`}
-        >
-          {SUPPORT_STATUS_LABEL[ticket.status]}
-        </span>
+      <div className="mt-3">
+        <PageHeader
+          eyebrow="Support ticket"
+          title={ticket.subject}
+          description={`${customerLabel}${customer?.phone ? ` · ${customer.phone}` : ""} · Opened ${formatDhakaDateTime(ticket.created_at)}`}
+          action={
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusPill tone={priorityTone(ticket.priority)}>
+                {ticket.priority} priority
+              </StatusPill>
+              <StatusPill tone={statusTone(ticket.status)}>
+                {ticket.status.replace("_", " ")}
+              </StatusPill>
+            </div>
+          }
+        />
       </div>
 
-      <form
-        action={setTicketStatus}
-        className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-sm"
-      >
-        <input type="hidden" name="ticket_id" value={ticket.id} />
-        <label htmlFor="ticket-status" className="text-xs font-bold text-muted">
-          Status
-        </label>
-        <select
-          id="ticket-status"
-          name="status"
-          defaultValue={ticket.status}
-          className="min-h-10 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-sm font-semibold text-content"
-        >
-          {STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {SUPPORT_STATUS_LABEL[status]}
-            </option>
-          ))}
-        </select>
-        <button
-          type="submit"
-          className="inline-flex min-h-10 items-center rounded-xl bg-content px-3.5 py-1.5 text-xs font-bold text-canvas shadow-sm transition hover:bg-content/90"
-        >
-          Update status
-        </button>
-      </form>
+      <p className="mt-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <span className="inline-flex items-center gap-1">
+          <UserRound size={12} aria-hidden="true" />
+          {customerLabel}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Clock3 size={12} aria-hidden="true" />
+          Opened {formatDhakaDateTime(ticket.created_at)}
+        </span>
+        <span>
+          {assigneeLabel ? `Assigned to ${assigneeLabel}` : "Unassigned"}
+        </span>
+        <span className="capitalize">{ticket.category}</span>
+      </p>
 
-      <ul className="mt-4 space-y-2.5">
-        {messages.map((message) => {
-          const mine = message.sender_id === user.id;
-          const isAdmin = message.sender_role === "admin";
-
-          return (
-            <li
-              key={message.id}
-              className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 ${
-                mine
-                  ? "ml-auto bg-content text-canvas"
-                  : isAdmin
-                    ? "border border-brand-200 bg-brand-50 text-content dark:border-brand-900 dark:bg-brand-950/50"
-                    : "border border-line bg-surface text-content shadow-sm"
-              }`}
-            >
-              <p className="text-[10px] font-bold uppercase tracking-wide opacity-70">
-                {isAdmin ? "Support (you)" : "Customer"}
-              </p>
-              <p className="mt-0.5 whitespace-pre-wrap text-sm leading-relaxed">
-                {message.body}
-              </p>
-              <p className="mt-1 text-[10px] opacity-60">
-                {formatDhakaDateTime(message.created_at)}
-              </p>
-            </li>
-          );
-        })}
-      </ul>
-
-      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-        <h2 className="text-sm font-black text-content">Reply to customer</h2>
-        <ReplyForm
-          action={adminReply}
-          ticketId={ticket.id}
-          pendingLabel="Sending…"
-          submitLabel="Send reply"
+      {loadFailed && (
+        <p
+          role="alert"
+          className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
         >
-          <div>
-            <label htmlFor="admin-ticket-status" className="label">
-              Set status after replying
-            </label>
-            <select
-              id="admin-ticket-status"
-              name="status"
-              defaultValue={ticket.status === "open" ? "in_progress" : ticket.status}
-              className="field"
-            >
-              {STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {SUPPORT_STATUS_LABEL[status]}
-                </option>
-              ))}
-            </select>
+          Some ticket details could not be loaded. Refresh to retry.
+        </p>
+      )}
+
+      {order && (
+        <div
+          className={`${adminCard} mt-4 flex flex-wrap items-center justify-between gap-3 p-3 text-sm`}
+        >
+          <span>
+            Linked order{" "}
+            <strong className="text-content">{order.order_number}</strong> ·{" "}
+            {order.status.replace(/_/g, " ")}
+          </span>
+          <Link
+            href={`/admin/orders/${order.id}`}
+            className="text-xs font-bold text-brand-700 hover:text-brand-800 dark:text-brand-300"
+          >
+            Open order
+          </Link>
+        </div>
+      )}
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-3">
+          {messages.length === 0 ? (
+            <div className={`${adminCard} p-8 text-center`}>
+              <MessageSquareText
+                size={26}
+                className="mx-auto text-subtle"
+                aria-hidden="true"
+              />
+              <p className="mt-2 text-sm font-bold text-content">
+                No messages yet
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Reply to the customer or leave an internal note.
+              </p>
+            </div>
+          ) : (
+            messages.map((message) => {
+              const staffSender =
+                message.sender_role === "support" ||
+                message.sender_role === "admin";
+              return (
+                <article
+                  key={message.id}
+                  className={`rounded-2xl border p-4 shadow-sm ${
+                    message.is_internal
+                      ? "border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30"
+                      : staffSender
+                        ? "border-brand-200 bg-brand-50/70 dark:border-brand-900 dark:bg-brand-950/30"
+                        : "border-line bg-surface"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-black uppercase tracking-wide text-content">
+                      {SENDER_LABEL[message.sender_role] ??
+                        message.sender_role}
+                    </span>
+                    {message.is_internal && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-200/70 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
+                        <ShieldCheck size={11} aria-hidden="true" />
+                        Internal note · customer cannot see this
+                      </span>
+                    )}
+                    <span className="ml-auto text-[11px] text-muted">
+                      {formatDhakaDateTime(message.created_at)}
+                    </span>
+                  </div>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-content">
+                    {message.body}
+                  </p>
+                </article>
+              );
+            })
+          )}
+        </div>
+
+        <aside className="space-y-4">
+          <AdminTicketReplyForm
+            ticketId={ticket.id}
+            status={ticket.status}
+            priority={ticket.priority}
+            assignedTo={ticket.assigned_to}
+            agents={agents}
+          />
+          <AdminTicketMetaForm
+            ticketId={ticket.id}
+            status={ticket.status}
+            priority={ticket.priority}
+            category={ticket.category}
+            assignedTo={ticket.assigned_to}
+            agents={agents}
+          />
+          <div className={`${adminCard} p-4 text-xs text-muted`}>
+            <p className="flex items-center gap-1.5 font-bold text-content">
+              <LifeBuoy size={14} aria-hidden="true" />
+              Support desk
+            </p>
+            <p className="mt-1">
+              Support agents can triage tickets, reassign orders, cancel, resolve
+              returns and grant bounded credits. Internal notes are audited and
+              never included in customer notifications.
+            </p>
           </div>
-        </ReplyForm>
-      </section>
+        </aside>
+      </div>
     </div>
   );
 }

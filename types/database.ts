@@ -6,7 +6,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-export type UserRole = "customer" | "admin" | "rider";
+export type UserRole = "customer" | "admin" | "rider" | "merchant" | "support";
 
 export type ProductStatus =
   | "draft"
@@ -132,6 +132,7 @@ export type CategoryRow = {
   is_featured: boolean;
   sort_order: number;
   is_active: boolean;
+  taxonomy_key: string | null;
   updated_at: string;
 };
 
@@ -145,6 +146,7 @@ export type CategoryInsert = {
   is_featured?: boolean;
   sort_order?: number;
   is_active?: boolean;
+  taxonomy_key?: string | null;
   updated_at?: string;
 };
 
@@ -167,6 +169,8 @@ export type ProductRow = {
   image_sha256: string | null;
   import_batch_id: string | null;
   source_key: string | null;
+  merged_into_product_id: string | null;
+  merchant_id: string | null;
   created_at: string;
 };
 
@@ -187,6 +191,8 @@ export type ProductInsert = {
   image_sha256?: string | null;
   import_batch_id?: string | null;
   source_key?: string | null;
+  merged_into_product_id?: string | null;
+  merchant_id?: string | null;
   created_at?: string;
 };
 
@@ -235,6 +241,12 @@ export type OrderRow = {
   total_payable: number;
   status: OrderStatus;
   payment_status: PaymentStatus;
+  merchant_id: string | null;
+  promo_code: string | null;
+  discount_amount: number;
+  merchant_prep_minutes: number | null;
+  merchant_note: string | null;
+  accepted_at: string | null;
   rider_id: string | null;
   trip_id: string | null;
   rider_lat: number | null;
@@ -272,6 +284,12 @@ export type OrderInsert = {
   total_payable: number;
   status?: OrderStatus;
   payment_status?: PaymentStatus;
+  merchant_id?: string | null;
+  promo_code?: string | null;
+  discount_amount?: number;
+  merchant_prep_minutes?: number | null;
+  merchant_note?: string | null;
+  accepted_at?: string | null;
   rider_id?: string | null;
   rider_lat?: number | null;
   rider_lng?: number | null;
@@ -365,12 +383,25 @@ export type ProductFavoriteUpdate = Partial<ProductFavoriteRow>;
 
 export type SupportTicketStatus = "open" | "in_progress" | "resolved" | "closed";
 
+export type SupportPriority = "low" | "normal" | "high" | "urgent";
+
+export type SupportTicketCategory =
+  | "general"
+  | "order"
+  | "delivery"
+  | "refund"
+  | "payment"
+  | "account";
+
 export type SupportTicketRow = {
   id: string;
   customer_id: string;
   order_id: string | null;
   subject: string;
   status: SupportTicketStatus;
+  assigned_to: string | null;
+  priority: SupportPriority;
+  category: string;
   created_at: string;
   updated_at: string;
 };
@@ -381,6 +412,9 @@ export type SupportTicketInsert = {
   order_id?: string | null;
   subject: string;
   status?: SupportTicketStatus;
+  assigned_to?: string | null;
+  priority?: SupportPriority;
+  category?: string;
   created_at?: string;
   updated_at?: string;
 };
@@ -393,6 +427,7 @@ export type SupportMessageRow = {
   sender_id: string;
   sender_role: UserRole;
   body: string;
+  is_internal: boolean;
   created_at: string;
 };
 
@@ -402,6 +437,7 @@ export type SupportMessageInsert = {
   sender_id: string;
   sender_role: UserRole;
   body: string;
+  is_internal?: boolean;
   created_at?: string;
 };
 
@@ -639,6 +675,7 @@ export type PublicProductViewRow = {
   low_stock_threshold: number;
   created_at: string;
   available_stock: number;
+  merchant_id: string | null;
 };
 
 export type CatalogImportBatchStatus =
@@ -1364,6 +1401,26 @@ export type CategoryProductCount = {
   product_count: number;
 };
 
+export type CatalogCleanupMode = "full" | "categories" | "products";
+
+export type CatalogCleanupRunRow = {
+  id: string;
+  created_by: string | null;
+  mode: CatalogCleanupMode;
+  summary: Json;
+  created_at: string;
+};
+
+export type CatalogCleanupRunInsert = {
+  id?: string;
+  created_by?: string | null;
+  mode?: CatalogCleanupMode;
+  summary?: Json;
+  created_at?: string;
+};
+
+export type CatalogCleanupRunUpdate = Partial<CatalogCleanupRunRow>;
+
 export type AdminUserRow = {
   id: string;
   email: string | null;
@@ -1833,9 +1890,234 @@ export type PlaceCodOrderArgs = {
   p_distance_method?: string;
 };
 
+
+export type MerchantRow = {
+  id: string;
+  owner_id: string;
+  store_name: string;
+  slug: string;
+  description: string | null;
+  phone: string | null;
+  address: string | null;
+  area: string | null;
+  logo_url: string | null;
+  cover_url: string | null;
+  opening_hours: Json;
+  prep_time_minutes: number;
+  commission_rate: number;
+  is_active: boolean;
+  is_suspended: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MerchantInsert = {
+  id?: string;
+  owner_id: string;
+  store_name: string;
+  slug: string;
+  description?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  area?: string | null;
+  logo_url?: string | null;
+  cover_url?: string | null;
+  opening_hours?: Json;
+  prep_time_minutes?: number;
+  commission_rate?: number;
+  is_active?: boolean;
+  is_suspended?: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type MerchantUpdate = Partial<MerchantRow>;
+
+export type PromoDiscountType = "percent" | "fixed";
+
+export type PromoRow = {
+  id: string;
+  code: string;
+  description: string | null;
+  discount_type: PromoDiscountType;
+  discount_value: number;
+  min_order_amount: number;
+  max_discount: number | null;
+  merchant_id: string | null;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  usage_limit: number | null;
+  used_count: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PromoInsert = {
+  id?: string;
+  code: string;
+  description?: string | null;
+  discount_type: PromoDiscountType;
+  discount_value: number;
+  min_order_amount?: number;
+  max_discount?: number | null;
+  merchant_id?: string | null;
+  is_active?: boolean;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  usage_limit?: number | null;
+  used_count?: number;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type PromoUpdate = Partial<PromoRow>;
+
+export type PromoRedemptionRow = {
+  id: string;
+  promo_id: string;
+  order_id: string;
+  customer_id: string;
+  discount_amount: number;
+  created_at: string;
+};
+
+export type PromoRedemptionInsert = {
+  id?: string;
+  promo_id: string;
+  order_id: string;
+  customer_id: string;
+  discount_amount: number;
+  created_at?: string;
+};
+
+export type PromoRedemptionUpdate = Partial<PromoRedemptionRow>;
+
+export type StoreCreditRow = {
+  id: string;
+  customer_id: string;
+  order_id: string | null;
+  amount: number;
+  reason: string;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type StoreCreditInsert = {
+  id?: string;
+  customer_id: string;
+  order_id?: string | null;
+  amount: number;
+  reason: string;
+  created_by?: string | null;
+  created_at?: string;
+};
+
+export type StoreCreditUpdate = Partial<StoreCreditRow>;
+
+export type MerchantSettlementStatus = "pending" | "approved" | "paid";
+
+export type MerchantSettlementRow = {
+  id: string;
+  merchant_id: string;
+  period_start: string;
+  period_end: string;
+  gross_amount: number;
+  commission_amount: number;
+  net_amount: number;
+  status: MerchantSettlementStatus;
+  note: string | null;
+  created_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+};
+
+export type MerchantSettlementInsert = {
+  id?: string;
+  merchant_id: string;
+  period_start: string;
+  period_end: string;
+  gross_amount: number;
+  commission_amount: number;
+  net_amount: number;
+  status?: MerchantSettlementStatus;
+  note?: string | null;
+  created_by?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  paid_at?: string | null;
+  created_at?: string;
+};
+
+export type MerchantSettlementUpdate = Partial<MerchantSettlementRow>;
+
+export type AuditLogRow = {
+  id: string;
+  actor_id: string | null;
+  actor_role: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  metadata: Json;
+  created_at: string;
+};
+
+export type AuditLogInsert = {
+  id?: string;
+  actor_id?: string | null;
+  actor_role?: string | null;
+  action: string;
+  entity_type: string;
+  entity_id?: string | null;
+  metadata?: Json;
+  created_at?: string;
+};
+
+export type AuditLogUpdate = Partial<AuditLogRow>;
+
 export type Database = {
   public: {
     Tables: {
+      merchants: {
+        Row: MerchantRow;
+        Insert: MerchantInsert;
+        Update: MerchantUpdate;
+        Relationships: [];
+      };
+      promos: {
+        Row: PromoRow;
+        Insert: PromoInsert;
+        Update: PromoUpdate;
+        Relationships: [];
+      };
+      promo_redemptions: {
+        Row: PromoRedemptionRow;
+        Insert: PromoRedemptionInsert;
+        Update: PromoRedemptionUpdate;
+        Relationships: [];
+      };
+      store_credits: {
+        Row: StoreCreditRow;
+        Insert: StoreCreditInsert;
+        Update: StoreCreditUpdate;
+        Relationships: [];
+      };
+      merchant_settlements: {
+        Row: MerchantSettlementRow;
+        Insert: MerchantSettlementInsert;
+        Update: MerchantSettlementUpdate;
+        Relationships: [];
+      };
+      audit_logs: {
+        Row: AuditLogRow;
+        Insert: AuditLogInsert;
+        Update: AuditLogUpdate;
+        Relationships: [];
+      };
       profiles: {
         Row: ProfileRow;
         Insert: ProfileInsert;
@@ -1858,6 +2140,12 @@ export type Database = {
         Row: CategoryRow;
         Insert: CategoryInsert;
         Update: CategoryUpdate;
+        Relationships: [];
+      };
+      catalog_cleanup_runs: {
+        Row: CatalogCleanupRunRow;
+        Insert: CatalogCleanupRunInsert;
+        Update: CatalogCleanupRunUpdate;
         Relationships: [];
       };
       catalog_import_batches: {
@@ -2165,6 +2453,90 @@ export type Database = {
       };
     };
     Functions: {
+      preview_promo: {
+        Args: {
+          p_code: string;
+          p_subtotal: number;
+          p_merchant_id?: string | null;
+        };
+        Returns: Json;
+      };
+      apply_order_promo: {
+        Args: {
+          p_order_id: string;
+          p_code: string;
+        };
+        Returns: Json;
+      };
+      merchant_update_store: {
+        Args: {
+          p_store_name: string;
+          p_description: string | null;
+          p_phone: string | null;
+          p_address: string | null;
+          p_area: string | null;
+          p_logo_url: string | null;
+          p_cover_url: string | null;
+          p_opening_hours: Json;
+          p_prep_time_minutes: number;
+        };
+        Returns: Json;
+      };
+      merchant_accept_order: {
+        Args: {
+          p_order_id: string;
+          p_prep_minutes: number;
+          p_note: string | null;
+        };
+        Returns: Json;
+      };
+      support_reassign_order: {
+        Args: {
+          p_order_id: string;
+          p_rider_id: string | null;
+        };
+        Returns: Json;
+      };
+      support_resolve_return: {
+        Args: {
+          p_return_id: string;
+          p_decision: "approve" | "reject" | "refund";
+          p_note: string;
+          p_refund_amount?: number | null;
+        };
+        Returns: Json;
+      };
+      support_grant_credit: {
+        Args: {
+          p_customer_id: string;
+          p_order_id: string | null;
+          p_amount: number;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      product_slug_taken: {
+        Args: {
+          p_slug: string;
+          p_ignore?: string | null;
+        };
+        Returns: boolean;
+      };
+      notify_support_staff: {
+        Args: {
+          p_ticket_id: string;
+          p_title: string;
+          p_body: string;
+        };
+        Returns: number;
+      };
+      admin_set_user_role: {
+        Args: {
+          p_user_id: string;
+          p_role: UserRole;
+        };
+        Returns: Json;
+      };
       place_cod_order: {
         Args: PlaceCodOrderArgs;
         Returns: Json;
@@ -2416,6 +2788,39 @@ export type Database = {
       get_admin_category_product_counts: {
         Args: Record<string, never>;
         Returns: CategoryProductCount[];
+      };
+      ensure_main_category: {
+        Args: {
+          p_key: string;
+          p_name: string;
+          p_description: string;
+          p_sort_order: number;
+        };
+        Returns: string;
+      };
+      adopt_main_category: {
+        Args: {
+          p_category_id: string;
+          p_key: string;
+          p_name: string;
+          p_description: string;
+          p_sort_order: number;
+        };
+        Returns: string;
+      };
+      merge_catalog_categories: {
+        Args: {
+          p_source_ids: string[];
+          p_target_id: string;
+        };
+        Returns: Json;
+      };
+      archive_duplicate_products: {
+        Args: {
+          p_keep_id: string;
+          p_drop_ids: string[];
+        };
+        Returns: Json;
       };
       claim_catalog_import_entries: {
         Args: {

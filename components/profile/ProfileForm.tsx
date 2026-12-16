@@ -1,6 +1,7 @@
 "use client";
 
 import { MapPin, Save, ShieldCheck, UserRound } from "lucide-react";
+import Link from "next/link";
 import { useActionState } from "react";
 
 import { saveProfile } from "@/app/profile/actions";
@@ -69,7 +70,14 @@ export default function ProfileForm({
               className="field cursor-default bg-surface-2 text-muted"
             />
             <p id="profile-email-hint" className="hint">
-              Used to log in. It cannot be changed here.
+              Used to log in. To change your email,{" "}
+              <Link
+                href="/support"
+                className="font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-300"
+              >
+                contact support
+              </Link>
+              .
             </p>
           </div>
 
