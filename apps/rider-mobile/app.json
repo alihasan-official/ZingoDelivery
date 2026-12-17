@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "DeliveryHobe Rider",
+    "slug": "deliveryhobe-rider",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "dhrider",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/images/icon.png",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.deliveryhobe.rider",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.deliveryhobe.rider",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#C2410C",
+        "foregroundImage": "./assets/images/adaptive-icon.png"
+      },
+      "permissions": ["android.permission.INTERNET"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": false,
+          "data": [{ "scheme": "dhrider" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "deliveryhobeApp": "rider",
+      "deepLinkBase": "dhrider://"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "DeliveryHobe Customer",
+    "slug": "deliveryhobe-customer",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "dhcustomer",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/images/icon.png",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.deliveryhobe.customer",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.deliveryhobe.customer",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0E7490",
+        "foregroundImage": "./assets/images/adaptive-icon.png"
+      },
+      "permissions": ["android.permission.INTERNET"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": false,
+          "data": [{ "scheme": "dhcustomer" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "deliveryhobeApp": "customer",
+      "deepLinkBase": "dhcustomer://"
+    }
+  }
+}
