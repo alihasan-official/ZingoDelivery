@@ -15,7 +15,7 @@ export default function PageHeader({
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow && (
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-700 dark:text-brand-300">
             {eyebrow}
           </p>
         )}

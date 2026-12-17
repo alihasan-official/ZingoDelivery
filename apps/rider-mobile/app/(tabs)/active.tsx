@@ -1,14 +1,18 @@
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { View } from "react-native";
 
 import { DH_ORDER_STATUS_LABELS, isDhOrderStatus } from "@deliveryhobe/domain";
+import {
+  ZingoBadge,
+  ZingoButton,
+  ZingoCard,
+  ZingoLoading,
+  ZingoNotice,
+  ZingoScrollScreen,
+  ZingoText,
+  useZingoTheme,
+} from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
@@ -25,6 +29,8 @@ type ActiveOrder = {
 
 export default function ActiveOrdersScreen() {
   const { session } = useAuth();
+  const router = useRouter();
+  const { spacing } = useZingoTheme();
   const [orders, setOrders] = useState<ActiveOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,53 +67,72 @@ export default function ActiveOrdersScreen() {
   }, [session?.user.id]);
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Active deliveries</Text>
-      {loading && <ActivityIndicator />}
-      {error && <Text style={styles.error}>{error}</Text>}
-      {!loading && !error && orders.length === 0 && (
-        <Text style={styles.body}>
-          No active delivery. Claim an available order first.
-        </Text>
-      )}
+    <ZingoScrollScreen>
+      <View style={{ gap: spacing["2xs"] }}>
+        <ZingoText variant="eyebrow" tone="brand">
+          Zingo Rider
+        </ZingoText>
+        <ZingoText variant="title1">Active deliveries</ZingoText>
+      </View>
+
+      {loading ? <ZingoLoading /> : null}
+      {error ? <ZingoNotice>{error}</ZingoNotice> : null}
+
+      {!loading && !error && orders.length === 0 ? (
+        <ZingoCard>
+          <ZingoText variant="cardTitle">No active delivery</ZingoText>
+          <ZingoText variant="bodySmall" tone="muted">
+            Claim an available order first and it will appear here.
+          </ZingoText>
+        </ZingoCard>
+      ) : null}
+
       {orders.map((order) => (
-        <View key={order.id} style={styles.card}>
-          <Text style={styles.code}>{order.order_code}</Text>
-          <Text style={styles.value}>
-            {isDhOrderStatus(order.status)
-              ? DH_ORDER_STATUS_LABELS[order.status]
-              : order.status}
-          </Text>
-          <Text style={styles.body}>
+        <ZingoCard key={order.id}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: spacing.xs,
+            }}
+          >
+            <ZingoText variant="eyebrow" tone="brand">
+              {order.order_code}
+            </ZingoText>
+            <ZingoBadge tone="brand">
+              {isDhOrderStatus(order.status)
+                ? DH_ORDER_STATUS_LABELS[order.status]
+                : order.status}
+            </ZingoBadge>
+          </View>
+          <ZingoText variant="body">
             {order.pickup_address_text} → {order.dropoff_address_text}
-          </Text>
-          <Text style={styles.meta}>
+          </ZingoText>
+          <ZingoText variant="caption" tone="subtle">
             Collect COD ৳{Number(order.cod_amount).toFixed(2)} · Earning ৳
             {Number(order.rider_earning).toFixed(2)}
-          </Text>
-          <Link href={`/orders/${order.id}`} style={styles.link}>
-            Open order
-          </Link>
-        </View>
+          </ZingoText>
+          <ZingoButton
+            title="Open order"
+            variant="secondary"
+            size="sm"
+            onPress={() =>
+              router.push({
+                pathname: "/orders/[id]",
+                params: { id: order.id },
+              })
+            }
+            style={{ marginTop: spacing.xs }}
+          />
+        </ZingoCard>
       ))}
-      <Text style={styles.note}>
+
+      <ZingoText variant="caption" tone="subtle">
         Pickup/delivery proof capture and completion actions call the secure RPCs
         planned for the next implementation phase; only claiming and duty
         toggles are wired in this shell.
-      </Text>
-    </ScrollView>
+      </ZingoText>
+    </ZingoScrollScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { padding: 20, gap: 12, backgroundColor: "#FFF7ED", flexGrow: 1 },
-  title: { fontSize: 24, fontWeight: "800", color: "#0F172A" },
-  body: { fontSize: 14, lineHeight: 20, color: "#475569" },
-  error: { color: "#B91C1C", fontSize: 13 },
-  card: { padding: 16, borderRadius: 14, backgroundColor: "#FFFFFF", gap: 4 },
-  code: { fontSize: 12, fontWeight: "800", color: "#C2410C" },
-  value: { fontSize: 16, fontWeight: "700", color: "#0F172A" },
-  meta: { fontSize: 13, color: "#64748B" },
-  link: { marginTop: 4, fontSize: 13, fontWeight: "700", color: "#C2410C" },
-  note: { fontSize: 12, lineHeight: 18, color: "#7C2D12", marginTop: 8 },
-});

@@ -1,13 +1,17 @@
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import { View } from "react-native";
+
 import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+  ZingoBadge,
+  ZingoButton,
+  ZingoCard,
+  ZingoLoading,
+  ZingoNotice,
+  ZingoScrollScreen,
+  ZingoText,
+  useZingoTheme,
+} from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
@@ -26,6 +30,8 @@ type AvailableOrder = {
 
 export default function AvailableOrdersScreen() {
   const { session } = useAuth();
+  const router = useRouter();
+  const { spacing } = useZingoTheme();
   const [orders, setOrders] = useState<AvailableOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -64,66 +70,76 @@ export default function AvailableOrdersScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Available orders</Text>
-      <Text style={styles.body}>
-        Listed through the security-definer RPC so addresses stay hidden until
-        a rider claims an order. Claiming is also validated in the database.
-      </Text>
-      {error && <Text style={styles.error}>{error}</Text>}
-      {loading && <ActivityIndicator />}
-      {!loading && !error && orders.length === 0 && (
-        <Text style={styles.body}>
-          No eligible orders right now. Go online with an approved rider profile
-          to see matching orders.
-        </Text>
-      )}
+    <ZingoScrollScreen>
+      <View style={{ gap: spacing["2xs"] }}>
+        <ZingoText variant="eyebrow" tone="brand">
+          Zingo Rider
+        </ZingoText>
+        <ZingoText variant="title1">Available orders</ZingoText>
+        <ZingoText variant="bodySmall" tone="muted">
+          Listed through the security-definer RPC so addresses stay hidden until
+          a rider claims an order. Claiming is also validated in the database.
+        </ZingoText>
+      </View>
+
+      {error ? <ZingoNotice>{error}</ZingoNotice> : null}
+      {loading ? <ZingoLoading /> : null}
+
+      {!loading && !error && orders.length === 0 ? (
+        <ZingoCard>
+          <ZingoText variant="cardTitle">No eligible orders right now</ZingoText>
+          <ZingoText variant="bodySmall" tone="muted">
+            Go online with an approved rider profile to see matching orders.
+          </ZingoText>
+        </ZingoCard>
+      ) : null}
+
       {orders.map((order) => (
-        <View key={order.id} style={styles.card}>
-          <Text style={styles.code}>{order.order_code}</Text>
-          <Text style={styles.value}>{order.package_description}</Text>
-          <Text style={styles.meta}>
-            {order.package_category} · {Number(order.distance_km ?? 0).toFixed(1)} km
-          </Text>
-          <Text style={styles.meta}>
-            Delivery fee ৳{Number(order.delivery_fee).toFixed(2)} · COD ৳
-            {Number(order.cod_amount).toFixed(2)} · Earning ৳
-            {Number(order.rider_earning).toFixed(2)}
-          </Text>
-          <Pressable
-            disabled={busyId === order.id}
-            onPress={() => void claim(order.id)}
-            style={styles.button}
+        <ZingoCard key={order.id}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: spacing.xs,
+            }}
           >
-            <Text style={styles.buttonText}>
-              {busyId === order.id ? "Claiming…" : "Claim order"}
-            </Text>
-          </Pressable>
-          <Link href={`/orders/${order.id}`} style={styles.link}>
-            Preview route after claim
-          </Link>
-        </View>
+            <ZingoText variant="eyebrow" tone="brand">
+              {order.order_code}
+            </ZingoText>
+            <ZingoBadge tone="brand">{order.package_category}</ZingoBadge>
+          </View>
+          <ZingoText variant="body">{order.package_description}</ZingoText>
+          <ZingoText variant="caption" tone="subtle">
+            {Number(order.distance_km ?? 0).toFixed(1)} km · Delivery fee ৳
+            {Number(order.delivery_fee).toFixed(2)} · COD ৳
+            {Number(order.cod_amount).toFixed(2)}
+          </ZingoText>
+          <ZingoText variant="price" tone="content">
+            ৳{Number(order.rider_earning).toFixed(2)}
+          </ZingoText>
+          <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+            <ZingoButton
+              title={busyId === order.id ? "Claiming…" : "Claim order"}
+              loading={busyId === order.id}
+              disabled={busyId === order.id}
+              size="sm"
+              onPress={() => void claim(order.id)}
+            />
+            <ZingoButton
+              title="Preview route after claim"
+              variant="ghost"
+              size="sm"
+              onPress={() =>
+                router.push({
+                  pathname: "/orders/[id]",
+                  params: { id: order.id },
+                })
+              }
+            />
+          </View>
+        </ZingoCard>
       ))}
-    </ScrollView>
+    </ZingoScrollScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { padding: 20, gap: 12, backgroundColor: "#FFF7ED", flexGrow: 1 },
-  title: { fontSize: 24, fontWeight: "800", color: "#0F172A" },
-  body: { fontSize: 14, lineHeight: 20, color: "#475569" },
-  error: { color: "#B91C1C", fontSize: 13 },
-  card: { padding: 16, borderRadius: 14, backgroundColor: "#FFFFFF", gap: 4 },
-  code: { fontSize: 12, fontWeight: "800", color: "#C2410C" },
-  value: { fontSize: 16, fontWeight: "700", color: "#0F172A" },
-  meta: { fontSize: 13, color: "#64748B" },
-  button: {
-    marginTop: 8,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: "#C2410C",
-    alignItems: "center",
-  },
-  buttonText: { color: "#FFFFFF", fontWeight: "800" },
-  link: { marginTop: 4, fontSize: 13, fontWeight: "700", color: "#C2410C" },
-});

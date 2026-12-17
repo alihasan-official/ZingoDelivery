@@ -1,16 +1,68 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, Tabs } from "expo-router";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import type { ComponentProps } from "react";
+import { View } from "react-native";
+
+import {
+  ZingoHeaderLogo,
+  ZingoLoading,
+  ZingoRolePill,
+  ZingoScreen,
+  useZingoTheme,
+} from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
+import { BRAND_LOGO } from "@/brand";
+
+type IconName = ComponentProps<typeof Ionicons>["name"];
+
+const TABS: ReadonlyArray<{
+  name: string;
+  title: string;
+  icon: IconName;
+  activeIcon: IconName;
+}> = [
+  {
+    name: "index",
+    title: "Duty",
+    icon: "power-outline",
+    activeIcon: "power",
+  },
+  {
+    name: "available",
+    title: "Available",
+    icon: "bicycle-outline",
+    activeIcon: "bicycle",
+  },
+  {
+    name: "active",
+    title: "Active",
+    icon: "navigate-outline",
+    activeIcon: "navigate",
+  },
+  {
+    name: "earnings",
+    title: "Earnings",
+    icon: "wallet-outline",
+    activeIcon: "wallet",
+  },
+  {
+    name: "profile",
+    title: "Profile",
+    icon: "person-outline",
+    activeIcon: "person",
+  },
+];
 
 export default function TabsLayout() {
   const { session, loading } = useAuth();
+  const { colors } = useZingoTheme();
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ZingoScreen>
+        <ZingoLoading />
+      </ZingoScreen>
     );
   }
 
@@ -21,19 +73,41 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: "#C2410C",
-        headerTitleStyle: { fontWeight: "700" },
+        headerShown: true,
+        headerStyle: { backgroundColor: colors.brandForest },
+        headerTintColor: colors.white,
+        headerTitleAlign: "center",
+        headerTitle: () => <ZingoHeaderLogo logoSrc={BRAND_LOGO} />,
+        headerRight: () => (
+          <View style={{ marginRight: 12 }}>
+            <ZingoRolePill />
+          </View>
+        ),
+        tabBarActiveTintColor: colors.brand700,
+        tabBarInactiveTintColor: colors.subtle,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.line,
+        },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Duty" }} />
-      <Tabs.Screen name="available" options={{ title: "Available" }} />
-      <Tabs.Screen name="active" options={{ title: "Active" }} />
-      <Tabs.Screen name="earnings" options={{ title: "Earnings" }} />
-      <Tabs.Screen name="profile" options={{ title: "Profile" }} />
+      {TABS.map((tab) => (
+        <Tabs.Screen
+          key={tab.name}
+          name={tab.name}
+          options={{
+            title: tab.title,
+            tabBarIcon: ({ color, size, focused }) => (
+              <Ionicons
+                name={focused ? tab.activeIcon : tab.icon}
+                size={size}
+                color={color}
+              />
+            ),
+          }}
+        />
+      ))}
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-});

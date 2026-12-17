@@ -71,7 +71,7 @@ export default function CreateTripForm({ orders }: { orders: AdminReadyOrder[] }
       <button
         type="submit"
         disabled={pending || orders.length === 0}
-        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <Bike size={17} aria-hidden="true" />
         {pending ? "Creating trip…" : "Create trip in rider pool"}

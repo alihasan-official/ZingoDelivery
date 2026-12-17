@@ -21,6 +21,12 @@
       "@/*": ["./*"],
       "@deliveryhobe/domain": [
         "./packages/deliveryhobe-domain/src/index.ts"
+      ],
+      "@zingo/design-system": [
+        "./packages/zingo-design-system/src/index.ts"
+      ],
+      "@zingo/design-system/react-native": [
+        "./packages/zingo-design-system/src/react-native.tsx"
       ]
     }
   },
@@ -30,5 +36,10 @@
     "**/*.tsx",
     ".next/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "apps", "packages/deliveryhobe-domain/dist"]
+  "exclude": [
+    "node_modules",
+    "apps",
+    "packages/deliveryhobe-domain/dist",
+    "packages/zingo-design-system"
+  ]
 }

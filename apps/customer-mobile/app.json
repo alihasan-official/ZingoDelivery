@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "DeliveryHobe Customer",
+    "name": "Zingo Customer",
     "slug": "deliveryhobe-customer",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -16,7 +16,7 @@
       "package": "com.deliveryhobe.customer",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#0E7490",
+        "backgroundColor": "#0B3B24",
         "foregroundImage": "./assets/images/adaptive-icon.png"
       },
       "permissions": ["android.permission.INTERNET"],
@@ -29,11 +29,25 @@
         }
       ]
     },
-    "plugins": ["expo-router", "expo-secure-store"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B3B24",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 280,
+          "resizeMode": "contain"
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
+      "brand": "ZingoDelivery",
+      "role": "customer",
       "deliveryhobeApp": "customer",
       "deepLinkBase": "dhcustomer://"
     }

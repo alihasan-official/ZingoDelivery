@@ -1,5 +1,9 @@
 import type { Config } from "tailwindcss";
 
+import tokens from "./packages/zingo-design-system/tokens.json";
+
+const { brand } = tokens.colors;
+
 const config: Config = {
   darkMode: "class",
   content: [
@@ -11,17 +15,19 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          50: "#ecfdf5",
-          100: "#d1fae5",
-          200: "#a7f3d0",
-          300: "#6ee7b7",
-          400: "#34d399",
-          500: "#10b981",
-          600: "#059669",
-          700: "#047857",
-          800: "#065f46",
-          900: "#064e3b",
-          950: "#022c22",
+          50: brand["50"],
+          100: brand["100"],
+          200: brand["200"],
+          300: brand["300"],
+          400: brand["400"],
+          500: brand["500"],
+          600: brand["600"],
+          700: brand["700"],
+          800: brand["800"],
+          900: brand["900"],
+          950: brand["950"],
+          forest: brand.forest,
+          accent: brand.accent,
         },
         canvas: "rgb(var(--canvas) / <alpha-value>)",
         surface: "rgb(var(--surface) / <alpha-value>)",
@@ -30,39 +36,21 @@ const config: Config = {
         content: "rgb(var(--content) / <alpha-value>)",
         muted: "rgb(var(--muted) / <alpha-value>)",
         subtle: "rgb(var(--subtle) / <alpha-value>)",
-        ink: "#08130e",
+        ink: tokens.colors.light.ink,
       },
       fontFamily: {
-        sans: [
-          "system-ui",
-          "-apple-system",
-          "BlinkMacSystemFont",
-          "Segoe UI",
-          "Roboto",
-          "Helvetica Neue",
-          "Arial",
-          "Noto Sans",
-          "sans-serif",
-        ],
-        display: [
-          "system-ui",
-          "-apple-system",
-          "BlinkMacSystemFont",
-          "Segoe UI",
-          "Roboto",
-          "Helvetica Neue",
-          "Arial",
-          "sans-serif",
-        ],
+        sans: tokens.typography.fontFamily.sans,
+        display: tokens.typography.fontFamily.display,
+        mono: tokens.typography.fontFamily.mono,
       },
       borderRadius: {
         "4xl": "2rem",
         "5xl": "2.75rem",
       },
       boxShadow: {
-        soft: "0 1px 2px rgba(6, 50, 35, 0.04), 0 10px 30px -18px rgba(6, 78, 59, 0.28)",
-        lift: "0 22px 48px -28px rgba(6, 78, 59, 0.45)",
-        glow: "0 0 0 1px rgba(5, 150, 105, 0.08), 0 16px 36px -18px rgba(5, 150, 105, 0.55)",
+        soft: tokens.shadows.soft,
+        lift: tokens.shadows.lift,
+        glow: tokens.shadows.glow,
         "inner-line": "inset 0 0 0 1px rgba(6, 78, 59, 0.06)",
       },
       keyframes: {

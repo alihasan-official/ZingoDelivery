@@ -5,7 +5,9 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@deliveryhobe/domain": ["../../packages/deliveryhobe-domain/src/index.ts"]
+      "@deliveryhobe/domain": ["../../packages/deliveryhobe-domain/src/index.ts"],
+      "@zingo/design-system": ["../../packages/zingo-design-system/src/index.ts"],
+      "@zingo/design-system/react-native": ["../../packages/zingo-design-system/src/react-native.tsx"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]

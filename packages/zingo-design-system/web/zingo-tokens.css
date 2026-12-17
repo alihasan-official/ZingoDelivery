@@ -1,0 +1,35 @@
+/*
+ * ZingoDelivery web design tokens.
+ * Values mirror packages/zingo-design-system/tokens.json; run
+ * `node scripts/validate-phase6a1-branding.mjs` to verify they stay in sync.
+ */
+:root {
+  color-scheme: light;
+  --brand-forest: #0B3B24;
+  --brand-accent: #22E58A;
+  --canvas: 246 249 247;
+  --surface: 255 255 255;
+  --surface-2: 240 246 242;
+  --line: 221 234 227;
+  --content: 9 33 23;
+  --muted: 70 96 84;
+  --subtle: 95 118 104;
+  --skeleton-shine: 255 255 255;
+}
+
+html.dark,
+.dark {
+  color-scheme: dark;
+  --background: #0B1210;
+  --foreground: #ECFDF5;
+  --canvas: 11 18 16;
+  --surface: 19 29 26;
+  background-color: #0B1210;
+  color: rgb(var(--content));
+  --surface-2: 15 34 26;
+  --line: 30 55 43;
+  --content: 236 253 245;
+  --muted: 158 181 169;
+  --subtle: 118 145 131;
+  --skeleton-shine: 30 55 43;
+}

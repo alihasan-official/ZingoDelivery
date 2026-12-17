@@ -1,44 +1,16 @@
 @import "leaflet/dist/leaflet.css";
+/* Central ZingoDelivery tokens shared by the web dashboard and mobile apps. */
+@import "../packages/zingo-design-system/web/zingo-tokens.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* -------------------------------------------------------------------------- */
-/* Design tokens                                                              */
+/* Base layer (tokens live in packages/zingo-design-system/web/zingo-tokens.css) */
 /* -------------------------------------------------------------------------- */
 
 @layer base {
-  :root {
-    color-scheme: light;
-    --canvas: 246 249 247;
-    --surface: 255 255 255;
-    --surface-2: 240 246 242;
-    --line: 221 234 227;
-    --content: 9 33 23;
-    --muted: 70 96 84;
-    /* Darkened from #7a8f84 (3.45:1) so small captions pass WCAG AA (4.91:1). */
-    --subtle: 95 118 104;
-    --skeleton-shine: 255 255 255;
-  }
-
-  html.dark,
-  .dark {
-    color-scheme: dark;
-    --background: #0b1210;
-    --foreground: #ecfdf5;
-    --canvas: 11 18 16;
-    --surface: 19 29 26;
-    background-color: #0b1210;
-    color: rgb(var(--content));
-    --surface-2: 15 34 26;
-    --line: 30 55 43;
-    --content: 236 253 245;
-    --muted: 158 181 169;
-    --subtle: 118 145 131;
-    --skeleton-shine: 30 55 43;
-  }
-
   * {
     border-color: rgb(var(--line));
   }

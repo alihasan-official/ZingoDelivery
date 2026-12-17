@@ -180,7 +180,7 @@ export default async function AdminDashboardPage() {
       hint: "Placed since midnight (Dhaka)",
       href: "/admin/orders",
       icon: ShoppingBag,
-      badge: "bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-300",
+      badge: "bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300",
     },
     {
       label: "Pending Fulfillment",
@@ -364,21 +364,21 @@ export default async function AdminDashboardPage() {
             href="/admin/products/new"
             className={`${adminCard} flex items-center gap-3 p-4 text-sm font-semibold text-muted transition hover:border-brand-300 hover:text-brand-700`}
           >
-            <PlusCircle size={19} className="text-brand-600" aria-hidden="true" />
+            <PlusCircle size={19} className="text-brand-700 dark:text-brand-300" aria-hidden="true" />
             Add a product
           </Link>
           <Link
             href="/admin/suppliers?new=1"
             className={`${adminCard} flex items-center gap-3 p-4 text-sm font-semibold text-muted transition hover:border-brand-300 hover:text-brand-700`}
           >
-            <Store size={19} className="text-brand-600" aria-hidden="true" />
+            <Store size={19} className="text-brand-700 dark:text-brand-300" aria-hidden="true" />
             Add a supplier
           </Link>
           <Link
             href="/admin/zones"
             className={`${adminCard} flex items-center gap-3 p-4 text-sm font-semibold text-muted transition hover:border-brand-300 hover:text-brand-700`}
           >
-            <MapPin size={19} className="text-brand-600" aria-hidden="true" />
+            <MapPin size={19} className="text-brand-700 dark:text-brand-300" aria-hidden="true" />
             Manage delivery zones
           </Link>
         </div>

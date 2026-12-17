@@ -119,7 +119,7 @@ export function BrandPill({
 }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-2xl bg-[#0B3B24] px-3 py-1.5 shadow-sm ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-2xl bg-brand-forest px-3 py-1.5 shadow-sm ${className}`}
     >
       {children}
     </span>

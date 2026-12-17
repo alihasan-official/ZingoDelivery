@@ -1,14 +1,17 @@
 import { Redirect } from "expo-router";
 import { useState } from "react";
+
 import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+  ZingoBrandBanner,
+  ZingoButton,
+  ZingoInput,
+  ZingoNotice,
+  ZingoScrollScreen,
+  ZingoText,
+} from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
+import { BRAND_LOGO } from "@/brand";
 import { supabase } from "@/lib/supabase";
 
 export default function RiderSignInScreen() {
@@ -36,60 +39,42 @@ export default function RiderSignInScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.eyebrow}>DELIVERYHOBE RIDER</Text>
-      <Text style={styles.title}>Rider sign in</Text>
-      <Text style={styles.body}>
+    <ZingoScrollScreen contentContainerStyle={{ justifyContent: "center" }}>
+      <ZingoBrandBanner
+        logoSrc={BRAND_LOGO}
+        title="Sign in to Zingo Rider"
+        subtitle="Claim deliveries, manage duty status and track earnings across Chittagong."
+      />
+
+      <ZingoText variant="bodySmall" tone="muted">
         Sign in with a Supabase Auth account. A rider must have a pending rider
         profile approved by an administrator before going online.
-      </Text>
-      <TextInput
+      </ZingoText>
+
+      <ZingoInput
         autoCapitalize="none"
         keyboardType="email-address"
         placeholder="Email"
+        label="Email address"
         value={email}
         onChangeText={setEmail}
-        style={styles.input}
       />
-      <TextInput
+      <ZingoInput
         secureTextEntry
         placeholder="Password"
+        label="Password"
         value={password}
         onChangeText={setPassword}
-        style={styles.input}
       />
-      {error && <Text style={styles.error}>{error}</Text>}
-      <Pressable
+
+      {error ? <ZingoNotice>{error}</ZingoNotice> : null}
+
+      <ZingoButton
+        title={busy ? "Signing in…" : "Sign in"}
+        loading={busy}
         disabled={busy}
         onPress={() => void handleSignIn()}
-        style={styles.button}
-      >
-        <Text style={styles.buttonText}>{busy ? "Signing in…" : "Sign in"}</Text>
-      </Pressable>
-    </View>
+      />
+    </ZingoScrollScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, gap: 12, justifyContent: "center", backgroundColor: "#FFF7ED" },
-  eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1.2, color: "#C2410C" },
-  title: { fontSize: 28, fontWeight: "800", color: "#0F172A" },
-  body: { fontSize: 14, lineHeight: 20, color: "#475569", marginBottom: 8 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: "#FFFFFF",
-  },
-  button: {
-    marginTop: 8,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: "#C2410C",
-    alignItems: "center",
-  },
-  buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
-  error: { color: "#B91C1C", fontSize: 13 },
-});

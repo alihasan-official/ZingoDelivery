@@ -124,7 +124,7 @@ function Modal({
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-surface/95 px-5 py-4 backdrop-blur">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
+            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-700 dark:text-brand-300">
               {eyebrow}
             </p>
             <h2 className="mt-0.5 text-lg font-black text-content">{title}</h2>

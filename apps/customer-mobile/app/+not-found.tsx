@@ -1,19 +1,27 @@
-import { Link } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+
+import {
+  ZingoButton,
+  ZingoCard,
+  ZingoScrollScreen,
+  ZingoText,
+} from "@zingo/design-system/react-native";
 
 export default function NotFoundScreen() {
+  const router = useRouter();
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Page not found</Text>
-      <Link href="/(tabs)" style={styles.link}>
-        Go to home
-      </Link>
-    </View>
+    <ZingoScrollScreen contentContainerStyle={{ justifyContent: "center" }}>
+      <ZingoCard>
+        <ZingoText variant="eyebrow" tone="brand">
+          Zingo Customer
+        </ZingoText>
+        <ZingoText variant="title1">Page not found</ZingoText>
+        <ZingoText variant="bodySmall" tone="muted">
+          The page you opened is not part of this app yet.
+        </ZingoText>
+      </ZingoCard>
+      <ZingoButton title="Go to home" onPress={() => router.replace("/")} />
+    </ZingoScrollScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  title: { fontSize: 22, fontWeight: "800", color: "#0F172A" },
-  link: { fontSize: 16, fontWeight: "700", color: "#0E7490" },
-});

@@ -1,8 +1,15 @@
+import { getZingoRoleTheme } from "@zingo/design-system";
+
+const ROLE_THEME = getZingoRoleTheme("rider");
+
 export const APP_IDENTITY = {
-  appName: "DeliveryHobe Rider",
-  slug: "deliveryhobe-rider",
-  androidPackage: "com.deliveryhobe.rider",
-  scheme: "dhrider",
+  brandName: "ZingoDelivery",
+  appName: ROLE_THEME.appDisplayName,
+  role: ROLE_THEME.key,
+  roleLabel: ROLE_THEME.roleLabel,
+  slug: ROLE_THEME.slug,
+  androidPackage: ROLE_THEME.androidPackage,
+  scheme: ROLE_THEME.deepLinkScheme,
 } as const;
 
 export function orderDeepLink(orderId: string): string {

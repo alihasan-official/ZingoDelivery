@@ -28,6 +28,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import BrandLogo, {
+  BrandPill,
+  BrandWordmark,
+} from "@/components/brand/BrandLogo";
+
 const NAV_GROUPS = [
   {
     label: null,
@@ -146,8 +151,20 @@ export default function AdminShell({
   return (
     <div className="mx-auto flex w-full max-w-7xl gap-6 px-4 py-6">
       <aside className="sticky top-20 hidden h-[calc(100vh-6rem)] w-60 shrink-0 flex-col rounded-2xl border border-line bg-surface p-3 shadow-sm md:flex">
+        <Link
+          href="/admin"
+          aria-label="ZingoDelivery admin home"
+          className="mb-3 block rounded-2xl transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+        >
+          <BrandPill className="w-full justify-between gap-2 px-3 py-2">
+            <BrandLogo imgClassName="h-8" />
+            <span className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-100">
+              Admin
+            </span>
+          </BrandPill>
+        </Link>
         <div className="px-2 pb-3">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-700 dark:text-brand-300">
             Admin panel
           </p>
           <p className="mt-1 truncate text-xs text-muted">{adminName}</p>
@@ -168,17 +185,27 @@ export default function AdminShell({
 
       <div className="min-w-0 flex-1">
         <div className="mb-4 flex items-center justify-between gap-3 md:hidden">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-muted shadow-sm"
+          <Link
+            href="/admin"
+            aria-label="ZingoDelivery admin home"
+            className="inline-flex min-w-0 items-center"
           >
-            <Menu size={18} aria-hidden="true" />
-            Menu
-          </button>
-          <span className="text-xs font-bold uppercase tracking-wide text-muted">
-            Admin panel
-          </span>
+            <BrandWordmark />
+          </Link>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-brand-700 dark:text-brand-300">
+              Admin
+            </span>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open admin menu"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-muted shadow-sm"
+            >
+              <Menu size={18} aria-hidden="true" />
+              Menu
+            </button>
+          </div>
         </div>
 
         {children}
@@ -199,19 +226,34 @@ export default function AdminShell({
           />
           <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface p-4 shadow-xl">
             <div className="mb-4 flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-600">
-                  Admin panel
-                </p>
-                <p className="mt-1 truncate text-sm font-semibold text-content">
-                  {adminName}
-                </p>
+              <div className="min-w-0 space-y-2">
+                <Link
+                  href="/admin"
+                  aria-label="ZingoDelivery admin home"
+                  onClick={() => setDrawerOpen(false)}
+                  className="inline-flex"
+                >
+                  <BrandPill className="gap-2 px-3 py-2">
+                    <BrandLogo imgClassName="h-8" />
+                    <span className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-100">
+                      Admin
+                    </span>
+                  </BrandPill>
+                </Link>
+                <div>
+                  <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-700 dark:text-brand-300">
+                    Admin panel
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-semibold text-content">
+                    {adminName}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close menu"
-                className="rounded-lg p-1.5 text-muted hover:bg-surface-2"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-surface-2"
               >
                 <X size={18} aria-hidden="true" />
               </button>

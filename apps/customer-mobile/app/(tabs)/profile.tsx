@@ -1,42 +1,55 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
+
+import {
+  ZingoBrandBanner,
+  ZingoButton,
+  ZingoCard,
+  ZingoLabelValue,
+  ZingoScrollScreen,
+  ZingoText,
+  useZingoTheme,
+} from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
+import { BRAND_LOGO } from "@/brand";
 import { APP_IDENTITY } from "@/config";
 
 export default function ProfileScreen() {
   const { session, signOut } = useAuth();
+  const { spacing } = useZingoTheme();
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Profile</Text>
-      <View style={styles.card}>
-        <Text style={styles.label}>Signed in as</Text>
-        <Text style={styles.value}>
-          {session?.user.email ?? session?.user.phone ?? session?.user.id}
-        </Text>
-        <Text style={styles.meta}>
-          {APP_IDENTITY.appName} · {APP_IDENTITY.androidPackage}
-        </Text>
-      </View>
-      <Pressable onPress={() => void signOut()} style={styles.button}>
-        <Text style={styles.buttonText}>Sign out</Text>
-      </Pressable>
-    </View>
+    <ZingoScrollScreen>
+      <ZingoBrandBanner
+        logoSrc={BRAND_LOGO}
+        title="Your account"
+        subtitle="Zingo Customer profile and session details."
+      />
+
+      <ZingoCard>
+        <ZingoText variant="cardTitle">Signed in as</ZingoText>
+        <ZingoLabelValue
+          label="Account"
+          value={
+            session?.user.email ?? session?.user.phone ?? session?.user.id ?? "—"
+          }
+        />
+        <View style={{ marginTop: spacing.xs }}>
+          <ZingoLabelValue label="App" value={APP_IDENTITY.appName} />
+        </View>
+        <View style={{ marginTop: spacing.xs }}>
+          <ZingoLabelValue
+            label="Android package"
+            value={APP_IDENTITY.androidPackage}
+          />
+        </View>
+      </ZingoCard>
+
+      <ZingoButton
+        title="Sign out"
+        variant="danger"
+        onPress={() => void signOut()}
+      />
+    </ZingoScrollScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, gap: 16, backgroundColor: "#F8FAFC" },
-  title: { fontSize: 24, fontWeight: "800", color: "#0F172A" },
-  card: { padding: 16, borderRadius: 14, backgroundColor: "#FFFFFF", gap: 6 },
-  label: { fontSize: 12, fontWeight: "700", color: "#64748B", textTransform: "uppercase" },
-  value: { fontSize: 16, fontWeight: "700", color: "#0F172A" },
-  meta: { fontSize: 13, color: "#64748B" },
-  button: {
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: "#0E7490",
-    alignItems: "center",
-  },
-  buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
-});
