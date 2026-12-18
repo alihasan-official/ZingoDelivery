@@ -1,45 +1,112 @@
-# Zingo Rider Android app (Phase 6A scaffold, Phase 6A.1 branded)
+# Zingo Rider (Expo SDK 57 / Android)
 
-Expo SDK 57 / expo-router Android target for ZingoDelivery riders, styled with
-the shared `@zingo/design-system` tokens and components.
+The ZingoDelivery rider app for Chittagong: sign in with an approved rider
+account, go on duty, see nearby orders placed on the Zingo website, claim and
+deliver them with cash-on-delivery handling, proof photos and earnings tracking.
 
 - App name: `Zingo Rider`
 - Android package: `com.deliveryhobe.rider`
 - Deep link scheme: `dhrider` (example: `dhrider://orders/<orderId>`)
-- Shared rules: `@deliveryhobe/domain` (`packages/deliveryhobe-domain`)
-- Design system: `@zingo/design-system` (`packages/zingo-design-system`)
-- Backend: Supabase via public anon/publishable key only
+- Design system: `@zingo/design-system` (rider theme: primary `#047857`, forest
+  `#0B3B24`, role accent `#FBBF24`)
+- Live backend: ZingoDelivery Supabase project using the public publishable key
+  only — never bundle a service-role or `sb_secret_` key.
 - Launcher/splash assets are generated from the original ZingoDelivery artwork
-  with `node scripts/generate-zingo-mobile-assets.mjs` (rider uses the role
-  accent amber `#FBBF24` so it is distinguishable from the customer launcher
-  while sharing the same forest-green icon base and logo).
+  with `node scripts/generate-zingo-mobile-assets.mjs`.
 
 ## Setup
 
-1. `cp .env.example .env.local` and fill in `EXPO_PUBLIC_SUPABASE_URL` and the
-   public anon/publishable key. Never use a service-role or `sb_secret_` key.
+1. `cp .env.example .env.local` and fill in `EXPO_PUBLIC_SUPABASE_URL` plus
+   `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or
+   `EXPO_PUBLIC_SUPABASE_ANON_KEY`, which takes precedence in `src/lib/supabase.ts`).
 2. `npm install` in this directory (workspace packages resolve locally).
-3. `npm run typecheck` (requires installed dependencies).
+3. `npm run typecheck`.
 4. `npm run android` or `npx expo prebuild --platform android`.
-5. An administrator must approve the rider profile
-   (`dh_admin_set_rider_approval`) before the rider can go online or claim
-   orders.
+5. Sign in with a Supabase Auth account that has an active `profiles` row with
+   `role = 'rider'` and `is_active = true`. Rider accounts are created and
+   activated by the Zingo admin team.
 
-## Implemented in the shell
+Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
+`8801XXXXXXXXX`) adds a WhatsApp support link on the Profile tab.
 
-- Supabase client with SecureStore session storage and auto-refresh.
-- Auth provider and email/password sign-in screen.
-- Tabs: Duty, Available, Active, Earnings, Profile with the ZingoDelivery
-  forest header lockup, role pill and Ionicons iconography.
-- Duty online/offline toggle calling `dh_set_rider_duty`.
-- Available order pool via `dh_list_available_orders` and claim via
-  `dh_claim_order` (database enforces eligibility and non-owner rules).
-- Active orders list, earnings ledger list, order detail screen and
-  `dhrider://orders/<id>` deep link target.
+## What the app does
 
-## Not implemented yet
+- **Account gate**: reads `profiles` for the signed-in user. Non-rider,
+  deactivated, or missing profiles see an access screen instead of the tabs.
+- **Duty tab**: greeting, live on/off duty switch backed by
+  `profiles.is_available` (same field the web rider console uses), GPS status,
+  search radius (1/2/3.5/5/8/12 km), COD limit meter, daily earnings, rating and
+  quick links. Auto-refreshes every 15 seconds while on duty or carrying active
+  work.
+- **Proximity pool**: Zingo website orders (`confirmed`, `preparing`,
+  `ready_for_pickup` in the open pool) appear in **Available** when the nearest
+  pickup stop/hub or drop-off pin is within the chosen radius of the rider's
+  GPS position. The app calls the additive `get_nearby_rider_orders` RPC from
+  `supabase/migrations/057_rider_nearby_orders.sql` when deployed, and otherwise
+  falls back to `get_available_rider_orders` plus the same haversine filter on
+  the device. When GPS is unavailable the rider can opt into "Show all open
+  orders without GPS" as a fallback.
+- **Nearby order alerts**: new nearby orders discovered while on duty trigger
+  the in-app 45-second Accept/Decline offer sheet, a local notification, sound
+  toggle, vibration/haptics and the `fresh` highlight. Alert behaviour is
+  configurable in Profile. Declined offers are hidden from future alerts but
+  stay in the pool for other riders. Alert preferences are stored in
+  `expo-secure-store`.
+- **Claiming**: `claim_order_by_rider` for single orders and
+  `claim_delivery_trip` for multi-order trips (`get_open_trips`). Server rules
+  remain authoritative (on duty, max 2 active orders, COD limit ৳5,000, no
+  trip mixing).
+- **Active deliveries**: single orders show the pickup-stop checklist
+  (`set_pickup_stop_completed`), pickup readiness gating, hold-to-confirm
+  pickup (`mark_order_picked_up`), optional delivery proof photo uploaded to the
+  private `delivery-proofs` bucket and attached with `attach_delivery_proof`,
+  COD cash confirmation and hold-to-confirm delivery (`complete_rider_delivery`).
+  Active trips show sequenced stops from `get_rider_active_trip` with
+  hold-to-confirm completion keys (`complete_trip_stop`) and stop issue
+  reporting (`record_trip_stop_exception`: wrong pin, customer unavailable,
+  supplier closed, failed).
+- **Navigation and contact**: Google Maps directions/search links for stops and
+  drop-offs, `tel:` links for suppliers and customers.
+- **Issue reporting**: `rider_issue_reports` insert per active delivery
+  (customer unavailable, wrong address, item issue, payment issue, accident,
+  other) plus WhatsApp support from Profile when configured.
+- **Earnings & cash**: today/yesterday/last 7/30-day earnings from
+  `get_rider_earnings_summary`, payouts from `get_rider_payouts`, COD ledger
+  meter from `get_rider_my_orders`, deposit request form (`cod_deposit_requests`)
+  with request history, recent deliveries and the rider's last 50 delivered
+  orders from `orders`.
+- **Notifications**: in-app inbox from the `notifications` table with unread
+  badge in the tab header, mark-one/mark-all read, and order deep links.
+- **Profile**: profile details, account/duty badges, alert toggles, radius,
+  location sharing explanation, background-location enablement, notification
+  inbox, support links and sign out.
+- **Location tracking**: foreground watcher while on duty or carrying active
+  work (`expo-location`), optional Android background location with foreground
+  service (`expo-task-manager` + `expo-location` task), and
+  `update_rider_location` publishing only when the rider has an active delivery
+  (the RPC rejects heartbeats from riders without active work). Single-flight
+  sequence numbers and a session id protect against stale uploads.
 
-Pickup/delivery proof capture UI (RPCs exist: `dh_record_proof`,
-`dh_transition_order`), background location/foreground service, push
-notifications, route map/navigation, payout/withdrawal flows, phone OTP and
-password reset. No APK/AAB has been built or device-tested in Phase 6A/6A.1.
+## Backend notes
+
+- Uses only Zingo's existing live RPCs/tables; the old Phase 6A `dh_*` scaffold
+  calls belong to undeployed migrations and are not used.
+- `supabase/migrations/057_rider_nearby_orders.sql` is an additive, unapplied
+  migration that adds `get_nearby_rider_orders(p_lat, p_lng, p_radius_km)`
+  returning the same pool projection plus pickup/delivery/nearest distances.
+  Until it is applied, proximity filtering happens client-side with identical
+  haversine math and the app behaves the same.
+- There is no native remote-push token table/RPC on this backend (`push_subscriptions`
+  is web-push shaped). Order alerts therefore use local notifications while the
+  app is running and the in-app `notifications` inbox for admin/rider messages.
+- Rider profile details (vehicle, equipment, ID documents, approval workflow)
+  have no backing tables in this schema; the Profile tab shows the real
+  `profiles` fields instead of inventing data.
+
+## Verification
+
+- `npm run typecheck` (strict TypeScript, including checked-in shared packages)
+- `node scripts/validate-phase6a.mjs` and
+  `node scripts/validate-phase6a1-branding.mjs` from the repository root
+
+No APK/AAB has been built or device-tested in this environment.

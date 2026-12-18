@@ -2,13 +2,25 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
-    "baseUrl": ".",
+    "preserveSymlinks": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@deliveryhobe/domain": ["../../packages/deliveryhobe-domain/src/index.ts"],
-      "@zingo/design-system": ["../../packages/zingo-design-system/src/index.ts"],
-      "@zingo/design-system/react-native": ["../../packages/zingo-design-system/src/react-native.tsx"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@zingo/design-system": [
+        "./node_modules/@zingo/design-system/src/index.ts",
+        "../../packages/zingo-design-system/src/index.ts"
+      ],
+      "@zingo/design-system/react-native": [
+        "./node_modules/@zingo/design-system/src/react-native.tsx",
+        "../../packages/zingo-design-system/src/react-native.tsx"
+      ]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ]
 }

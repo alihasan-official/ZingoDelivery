@@ -2,12 +2,11 @@
   "expo": {
     "name": "Zingo Rider",
     "slug": "deliveryhobe-rider",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "scheme": "dhrider",
     "userInterfaceStyle": "light",
     "icon": "./assets/images/icon.png",
-    "newArchEnabled": true,
     "ios": {
       "bundleIdentifier": "com.deliveryhobe.rider",
       "supportsTablet": false
@@ -19,13 +18,30 @@
         "backgroundColor": "#0B3B24",
         "foregroundImage": "./assets/images/adaptive-icon.png"
       },
-      "permissions": ["android.permission.INTERNET"],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.CAMERA"
+      ],
       "intentFilters": [
         {
           "action": "VIEW",
           "autoVerify": false,
-          "data": [{ "scheme": "dhrider" }],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "data": [
+            {
+              "scheme": "dhrider"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },
@@ -40,7 +56,32 @@
           "imageWidth": 280,
           "resizeMode": "contain"
         }
-      ]
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Zingo Rider uses your location to show nearby website orders while you are on duty.",
+          "locationAlwaysAndWhenInUsePermission": "Zingo Rider keeps tracking nearby orders and active deliveries when the screen is locked.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Zingo Rider lets you pick a delivery proof photo from your gallery.",
+          "cameraPermission": "Zingo Rider uses the camera to capture delivery proof photos.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#047857",
+          "defaultChannel": "nearby-orders-alert"
+        }
+      ],
+      "expo-task-manager"
     ],
     "experiments": {
       "typedRoutes": true

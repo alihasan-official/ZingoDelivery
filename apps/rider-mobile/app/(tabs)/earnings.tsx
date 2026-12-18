@@ -1,119 +1,555 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 
 import {
   ZingoBadge,
+  ZingoButton,
   ZingoCard,
-  ZingoLoading,
+  ZingoInput,
   ZingoNotice,
-  ZingoScrollScreen,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
+import {
+  EmptyState,
+  Icon,
+  ProgressBar,
+  ScreenScroll,
+  SectionTitle,
+  StatTile,
+} from "@/components/ui";
 import { useAuth } from "@/auth/AuthProvider";
-import { supabase } from "@/lib/supabase";
+import { RIDER_DEFAULTS } from "@/config";
+import {
+  formatBdt,
+  formatDateTime,
+  timeAgo,
+} from "@/lib/format";
+import {
+  loadDepositRequests,
+  loadRiderHistory,
+  requestCodDeposit,
+} from "@/rider/api";
+import { useRider } from "@/rider/RiderProvider";
+import type {
+  CodDepositRequest,
+  RiderHistoryRow,
+} from "@/rider/types";
 
-type LedgerRow = {
-  id: string;
-  entry_type: string;
-  amount: number;
-  status: string;
-  description: string | null;
-  created_at: string;
-};
+function depositStatusTone(
+  status: CodDepositRequest["status"],
+): "warning" | "success" | "danger" {
+  if (status === "approved") {
+    return "success";
+  }
+  if (status === "rejected") {
+    return "danger";
+  }
+  return "warning";
+}
 
 export default function EarningsScreen() {
   const { session } = useAuth();
-  const { spacing } = useZingoTheme();
-  const [rows, setRows] = useState<LedgerRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    mine,
+    payouts,
+    earnings,
+    stats,
+    refreshing,
+    refresh,
+    error,
+    showToast,
+  } = useRider();
+  const { colors, spacing } = useZingoTheme();
+  const riderId = session?.user.id ?? null;
 
-  useEffect(() => {
-    const userId = session?.user.id;
-    if (!userId) {
+  const [amountText, setAmountText] = useState("");
+  const [noteText, setNoteText] = useState("");
+  const [depositBusy, setDepositBusy] = useState(false);
+  const [depositError, setDepositError] = useState<string | null>(null);
+  const [depositSuccess, setDepositSuccess] = useState<string | null>(null);
+  const [deposits, setDeposits] = useState<CodDepositRequest[]>([]);
+  const [depositsError, setDepositsError] = useState<string | null>(null);
+  const [history, setHistory] = useState<RiderHistoryRow[]>([]);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [showAllHistory, setShowAllHistory] = useState(false);
+
+  const loadDeposits = useCallback(async () => {
+    if (!riderId) {
       return;
     }
-    let active = true;
-    supabase
-      .from("dh_rider_earnings_ledger")
-      .select("id, entry_type, amount, status, description, created_at")
-      .eq("rider_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .then(({ data, error: queryError }) => {
-        if (!active) {
-          return;
-        }
-        if (queryError) {
-          setError(queryError.message);
-        } else {
-          setRows((data ?? []) as LedgerRow[]);
-        }
-        setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [session?.user.id]);
+    const result = await loadDepositRequests(riderId);
+    if (result.error) {
+      setDepositsError(result.error);
+      return;
+    }
+    setDepositsError(null);
+    setDeposits(result.data);
+  }, [riderId]);
+
+  const loadHistory = useCallback(async () => {
+    if (!riderId) {
+      setHistoryLoading(false);
+      return;
+    }
+    setHistoryLoading(true);
+    const result = await loadRiderHistory(riderId, 50);
+    setHistoryLoading(false);
+    if (result.error) {
+      setHistoryError(result.error);
+      return;
+    }
+    setHistoryError(null);
+    setHistory(result.data);
+  }, [riderId]);
+
+  useEffect(() => {
+    void loadDeposits();
+    void loadHistory();
+  }, [loadDeposits, loadHistory]);
+
+  const cashLimit =
+    mine.cash.limit > 0 ? mine.cash.limit : RIDER_DEFAULTS.cashLimitFallback;
+  const pendingCash = Math.max(earnings.pending_cash, mine.cash.pending_total);
+  const activeOrderPayouts = Array.from(payouts.active.values()).reduce(
+    (sum, value) => sum + value,
+    0,
+  );
+  const visibleHistory = showAllHistory ? history : history.slice(0, 12);
+  const recentDeliveries = earnings.recent.slice(0, 8);
+
+  async function submitDeposit() {
+    if (!riderId || depositBusy) {
+      return;
+    }
+    const normalized = amountText.replace(/[^0-9.]/g, "");
+    const amount = Number(normalized);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setDepositError("Enter the amount of cash you handed to the admin team.");
+      return;
+    }
+    setDepositBusy(true);
+    setDepositError(null);
+    setDepositSuccess(null);
+    const result = await requestCodDeposit(
+      riderId,
+      Math.round(amount * 100) / 100,
+      noteText.trim() || null,
+    );
+    setDepositBusy(false);
+    if (!result.ok) {
+      setDepositError(result.message);
+      showToast("error", result.message);
+      return;
+    }
+    setDepositSuccess(result.message);
+    showToast("success", result.message);
+    setAmountText("");
+    setNoteText("");
+    await loadDeposits();
+  }
+
+  async function handleRefresh() {
+    await Promise.all([refresh(), loadDeposits(), loadHistory()]);
+  }
 
   return (
-    <ZingoScrollScreen>
-      <View style={{ gap: spacing["2xs"] }}>
-        <ZingoText variant="eyebrow" tone="brand">
-          Zingo Rider
+    <ScreenScroll refreshing={refreshing} onRefresh={() => void handleRefresh()}>
+      <SectionTitle
+        title="Earnings & cash"
+        subtitle="Payouts, COD ledger and delivery history"
+      />
+
+      {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
+
+      <View
+        style={{
+          backgroundColor: colors.brand900,
+          borderRadius: 22,
+          padding: spacing.lg,
+          gap: 12,
+        }}
+      >
+        <ZingoText variant="eyebrow" tone="onDarkMuted">
+          TODAY&apos;S EARNINGS
         </ZingoText>
-        <ZingoText variant="title1">Earnings ledger</ZingoText>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
+            gap: 10,
+          }}
+        >
+          <ZingoText variant="title1" tone="onDark">
+            {formatBdt(earnings.today.earnings)}
+          </ZingoText>
+          <ZingoBadge tone="warning">
+            {earnings.today.count}{" "}
+            {earnings.today.count === 1 ? "delivery" : "deliveries"}
+          </ZingoBadge>
+        </View>
+
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <View style={{ flex: 1, gap: 1 }}>
+            <ZingoText variant="caption" tone="onDarkMuted">
+              Yesterday
+            </ZingoText>
+            <ZingoText variant="cardTitle" tone="onDark">
+              {formatBdt(earnings.yesterday.earnings)}
+            </ZingoText>
+            <ZingoText variant="caption" tone="onDarkMuted">
+              {earnings.yesterday.count} delivered
+            </ZingoText>
+          </View>
+          <View style={{ flex: 1, gap: 1 }}>
+            <ZingoText variant="caption" tone="onDarkMuted">
+              Last 7 days
+            </ZingoText>
+            <ZingoText variant="cardTitle" tone="onDark">
+              {formatBdt(earnings.last7.earnings)}
+            </ZingoText>
+            <ZingoText variant="caption" tone="onDarkMuted">
+              {earnings.last7.count} delivered
+            </ZingoText>
+          </View>
+          <View style={{ flex: 1, gap: 1 }}>
+            <ZingoText variant="caption" tone="onDarkMuted">
+              Last 30 days
+            </ZingoText>
+            <ZingoText variant="cardTitle" tone="onDark">
+              {formatBdt(earnings.last30.earnings)}
+            </ZingoText>
+            <ZingoText variant="caption" tone="onDarkMuted">
+              {earnings.last30.count} delivered
+            </ZingoText>
+          </View>
+        </View>
       </View>
 
-      {loading ? <ZingoLoading /> : null}
-      {error ? <ZingoNotice>{error}</ZingoNotice> : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <StatTile
+          label="Weekly earnings"
+          value={formatBdt(mine.earnings.week)}
+          hint={`${mine.earnings.deliveries_week} deliveries this week`}
+          icon="trending-up-outline"
+          tone="brand"
+        />
+        <StatTile
+          label="Active order payouts"
+          value={formatBdt(activeOrderPayouts)}
+          hint={`${mine.active.length} active ${
+            mine.active.length === 1 ? "order" : "orders"
+          }`}
+          icon="hourglass-outline"
+        />
+        <StatTile
+          label="Rider rating"
+          value={stats.rating_avg !== null ? `${stats.rating_avg.toFixed(1)} ★` : "New"}
+          hint={`${stats.rating_count} ${
+            stats.rating_count === 1 ? "rating" : "ratings"
+          } · ${stats.total_deliveries} total deliveries`}
+          icon="star-outline"
+          tone="amber"
+        />
+        <StatTile
+          label="Deposited total"
+          value={formatBdt(earnings.deposited_total)}
+          hint="Cash handed back to admin"
+          icon="business-outline"
+        />
+      </View>
 
-      {!loading && !error && rows.length === 0 ? (
-        <ZingoCard>
-          <ZingoText variant="cardTitle">No ledger entries yet</ZingoText>
-          <ZingoText variant="bodySmall" tone="muted">
-            Delivery earnings are created when an assigned rider completes a
-            delivery.
-          </ZingoText>
-        </ZingoCard>
-      ) : null}
+      <ZingoCard style={{ gap: 10 }}>
+        <SectionTitle
+          title="Cash on delivery ledger"
+          subtitle="Cash you collected that has not been deposited yet"
+        />
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          <View style={{ gap: 1 }}>
+            <ZingoText variant="caption" tone="muted">
+              Pending with you
+            </ZingoText>
+            <ZingoText variant="title2" style={{ color: colors.brand800 }}>
+              {formatBdt(pendingCash)}
+            </ZingoText>
+          </View>
+          <View style={{ alignItems: "flex-end", gap: 1 }}>
+            <ZingoText variant="caption" tone="muted">
+              Holding limit
+            </ZingoText>
+            <ZingoText variant="cardTitle">{formatBdt(cashLimit)}</ZingoText>
+          </View>
+        </View>
+        <ProgressBar
+          value={pendingCash}
+          max={cashLimit}
+          tone={pendingCash >= cashLimit ? "danger" : pendingCash >= cashLimit * 0.8 ? "amber" : "brand"}
+        />
+        <ZingoText variant="caption" tone="muted">
+          {pendingCash >= cashLimit
+            ? "You reached the COD holding limit. Deposit cash with the admin team before claiming more orders."
+            : `You can hold up to ${formatBdt(
+                Math.max(0, cashLimit - pendingCash),
+              )} more cash before hitting the ${formatBdt(cashLimit)} limit.`}
+        </ZingoText>
+      </ZingoCard>
 
-      {rows.map((row) => (
-        <ZingoCard key={row.id}>
+      <ZingoCard style={{ gap: 10 }}>
+        <SectionTitle
+          title="Record a cash deposit"
+          subtitle="Tell admin how much cash you handed over for verification"
+        />
+
+        <ZingoInput
+          label="Amount deposited (৳)"
+          placeholder="0"
+          keyboardType="decimal-pad"
+          value={amountText}
+          onChangeText={(text: string) => {
+            setAmountText(text);
+            setDepositError(null);
+            setDepositSuccess(null);
+          }}
+          helper={
+            pendingCash > 0
+              ? `Pending cash with you: ${formatBdt(pendingCash)}`
+              : undefined
+          }
+        />
+
+        {pendingCash > 0 && !amountText ? (
+          <ZingoButton
+            title={`Use full pending amount (${formatBdt(pendingCash)})`}
+            variant="ghost"
+            size="sm"
+            onPress={() => setAmountText(String(pendingCash))}
+          />
+        ) : null}
+
+        <ZingoInput
+          label="Note for admin (optional)"
+          placeholder="e.g. Handed over at Zingo hub, ref #123"
+          value={noteText}
+          onChangeText={setNoteText}
+          maxLength={300}
+          multiline
+          numberOfLines={2}
+          style={{ minHeight: 70, textAlignVertical: "top" }}
+        />
+
+        {depositError ? (
+          <ZingoNotice tone="danger">{depositError}</ZingoNotice>
+        ) : null}
+        {depositSuccess ? (
+          <ZingoNotice tone="success">{depositSuccess}</ZingoNotice>
+        ) : null}
+
+        <ZingoButton
+          title={depositBusy ? "Sending request…" : "Send deposit request"}
+          loading={depositBusy}
+          disabled={depositBusy || !amountText.trim()}
+          onPress={() => void submitDeposit()}
+        />
+
+        {depositsError ? (
+          <ZingoNotice tone="danger">{depositsError}</ZingoNotice>
+        ) : null}
+
+        {deposits.length > 0 ? (
+          <View style={{ gap: 8 }}>
+            <ZingoText variant="label" tone="muted">
+              YOUR DEPOSIT REQUESTS
+            </ZingoText>
+            {deposits.map((deposit) => (
+              <View
+                key={deposit.id}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  borderRadius: 12,
+                  backgroundColor: colors.surface2,
+                  paddingHorizontal: 11,
+                  paddingVertical: 9,
+                }}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ZingoText variant="body" style={{ fontWeight: "800" }}>
+                    {formatBdt(deposit.amount)}
+                  </ZingoText>
+                  <ZingoText variant="caption" tone="muted">
+                    {formatDateTime(deposit.created_at)}
+                    {deposit.note ? ` · ${deposit.note}` : ""}
+                  </ZingoText>
+                </View>
+                <ZingoBadge tone={depositStatusTone(deposit.status)}>
+                  {deposit.status === "approved"
+                    ? "Verified"
+                    : deposit.status === "rejected"
+                      ? "Rejected"
+                      : "Pending"}
+                </ZingoBadge>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </ZingoCard>
+
+      <View style={{ gap: 10 }}>
+        <SectionTitle
+          title="Recently delivered"
+          subtitle="Latest earnings from your completed deliveries"
+        />
+        {recentDeliveries.length === 0 ? (
+          <EmptyState
+            icon="receipt-outline"
+            title="No deliveries yet"
+            body="Your completed deliveries and their rider earnings will show here."
+          />
+        ) : (
           <View
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: spacing.xs,
+              backgroundColor: colors.surface,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: colors.line,
+              overflow: "hidden",
             }}
           >
-            <ZingoText variant="price" tone="content">
-              ৳{Number(row.amount).toFixed(2)}
-            </ZingoText>
-            <ZingoBadge tone={row.status === "paid" ? "success" : "neutral"}>
-              {row.status}
-            </ZingoBadge>
+            {recentDeliveries.map((delivery, index) => (
+              <View
+                key={`${delivery.order_number}:${delivery.delivered_at ?? index}`}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: 11,
+                  borderTopWidth: index === 0 ? 0 : 1,
+                  borderTopColor: colors.line,
+                }}
+              >
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: colors.brand50,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Icon
+                    name="checkmark-done-outline"
+                    size={17}
+                    color={colors.brand700}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 1 }}>
+                  <ZingoText variant="body" style={{ fontWeight: "800" }}>
+                    {delivery.order_number}
+                  </ZingoText>
+                  <ZingoText variant="caption" tone="muted">
+                    {delivery.collected > 0
+                      ? `Collected ${formatBdt(delivery.collected)} · `
+                      : ""}
+                    {timeAgo(delivery.delivered_at)}
+                  </ZingoText>
+                </View>
+                <ZingoText variant="label" style={{ color: colors.brand700 }}>
+                  +{formatBdt(delivery.earnings)}
+                </ZingoText>
+              </View>
+            ))}
           </View>
-          <ZingoText variant="eyebrow" tone="brand">
-            {row.entry_type.replace(/_/g, " ")}
-          </ZingoText>
-          <ZingoText variant="caption" tone="subtle">
-            {new Date(row.created_at).toLocaleString()}
-          </ZingoText>
-          {row.description ? (
-            <ZingoText variant="bodySmall" tone="muted">
-              {row.description}
-            </ZingoText>
-          ) : null}
-        </ZingoCard>
-      ))}
+        )}
+      </View>
 
-      <ZingoText variant="caption" tone="subtle">
-        Payout requests and withdrawal rails are not implemented in Phase 6A.
-      </ZingoText>
-    </ZingoScrollScreen>
+      <View style={{ gap: 10 }}>
+        <SectionTitle
+          title="Delivery history"
+          subtitle="Delivered orders assigned to your rider account"
+        />
+        {historyError ? (
+          <ZingoNotice tone="danger">{historyError}</ZingoNotice>
+        ) : null}
+        {historyLoading && history.length === 0 ? (
+          <ZingoText variant="caption" tone="muted">
+            Loading delivery history…
+          </ZingoText>
+        ) : history.length === 0 ? (
+          <EmptyState
+            icon="archive-outline"
+            title="History is empty"
+            body="Once you complete deliveries on Zingo, the last 50 will be listed here with payout and drop-off details."
+          />
+        ) : (
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: colors.line,
+              overflow: "hidden",
+            }}
+          >
+            {visibleHistory.map((row, index) => (
+              <View
+                key={row.id}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: 11,
+                  borderTopWidth: index === 0 ? 0 : 1,
+                  borderTopColor: colors.line,
+                }}
+              >
+                <View style={{ flex: 1, gap: 1 }}>
+                  <ZingoText variant="body" style={{ fontWeight: "800" }}>
+                    {row.order_number}
+                  </ZingoText>
+                  <ZingoText variant="caption" tone="muted" numberOfLines={1}>
+                    {row.delivery_address || "Delivered"}
+                  </ZingoText>
+                  <ZingoText variant="caption" tone="subtle">
+                    {formatDateTime(row.delivered_at)} · COD{" "}
+                    {formatBdt(row.total_payable)}
+                  </ZingoText>
+                </View>
+                <ZingoText variant="label" style={{ color: colors.brand700 }}>
+                  +{formatBdt(row.rider_cost)}
+                </ZingoText>
+              </View>
+            ))}
+            {history.length > 12 ? (
+              <View style={{ padding: spacing.md }}>
+                <ZingoButton
+                  title={
+                    showAllHistory
+                      ? "Show fewer"
+                      : `Show all ${history.length} deliveries`
+                  }
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => setShowAllHistory((value) => !value)}
+                />
+              </View>
+            ) : null}
+          </View>
+        )}
+      </View>
+    </ScreenScroll>
   );
 }

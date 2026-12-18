@@ -1,18 +1,21 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, Tabs, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import {
   ZingoHeaderLogo,
   ZingoLoading,
   ZingoRolePill,
   ZingoScreen,
+  ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { BRAND_LOGO } from "@/brand";
+import { AccessGate } from "@/components/AccessGate";
+import { useRider } from "@/rider/RiderProvider";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -56,7 +59,9 @@ const TABS: ReadonlyArray<{
 
 export default function TabsLayout() {
   const { session, loading } = useAuth();
+  const { access, unreadCount } = useRider();
   const { colors } = useZingoTheme();
+  const router = useRouter();
 
   if (loading) {
     return (
@@ -70,6 +75,10 @@ export default function TabsLayout() {
     return <Redirect href="/sign-in" />;
   }
 
+  if (access !== "ready") {
+    return <AccessGate />;
+  }
+
   return (
     <Tabs
       screenOptions={{
@@ -78,10 +87,62 @@ export default function TabsLayout() {
         headerTintColor: colors.white,
         headerTitleAlign: "center",
         headerTitle: () => <ZingoHeaderLogo logoSrc={BRAND_LOGO} />,
-        headerRight: () => (
-          <View style={{ marginRight: 12 }}>
+        headerLeft: () => (
+          <View style={{ marginLeft: 12 }}>
             <ZingoRolePill />
           </View>
+        ),
+        headerRight: () => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              unreadCount > 0
+                ? `Notifications, ${unreadCount} unread`
+                : "Notifications"
+            }
+            onPress={() => router.push("/notifications")}
+            hitSlop={10}
+            style={{
+              marginRight: 12,
+              width: 40,
+              height: 40,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Ionicons
+              name={unreadCount > 0 ? "notifications" : "notifications-outline"}
+              size={22}
+              color={colors.white}
+            />
+            {unreadCount > 0 ? (
+              <View
+                style={{
+                  position: "absolute",
+                  top: 2,
+                  right: 0,
+                  minWidth: 18,
+                  height: 18,
+                  paddingHorizontal: 4,
+                  borderRadius: 9,
+                  backgroundColor: "#FBBF24",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <ZingoText
+                  variant="caption"
+                  style={{
+                    color: "#0B3B24",
+                    fontSize: 10,
+                    fontWeight: "900",
+                  }}
+                >
+                  {unreadCount > 9 ? "9+" : String(unreadCount)}
+                </ZingoText>
+              </View>
+            ) : null}
+          </Pressable>
         ),
         tabBarActiveTintColor: colors.brand700,
         tabBarInactiveTintColor: colors.subtle,
