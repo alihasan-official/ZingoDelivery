@@ -661,7 +661,7 @@ export default function CheckoutForm({
                     <CheckCircle2 size={13} aria-hidden="true" />
                     Location pinned
                     {displayDistanceKm !== null
-                      ? ` · ~${formatNumber(displayDistanceKm)} km from hub`
+                      ? ` · ~${formatNumber(displayDistanceKm)} km`
                       : ""}
                   </p>
                 ) : (
@@ -877,6 +877,12 @@ export default function CheckoutForm({
                             ? "Free"
                             : formatBdt(quoteData.deliveryFee)
                           : "—"}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted">Platform fee</dt>
+                    <dd className="font-bold tabular-nums text-content">
+                      {formatBdt(quoteData?.platformFee ?? 5)}
                     </dd>
                   </div>
                 </dl>
@@ -1116,7 +1122,7 @@ export default function CheckoutForm({
               )}
             </div>
             <p className="safe-bottom px-4 pb-3 pt-1 text-center text-[11px] text-subtle">
-              Fees use driving distance from the zone hub.
+              Fees use driving distance to the delivery pin.
             </p>
           </div>
         </div>
@@ -1169,7 +1175,7 @@ export default function CheckoutForm({
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-6">
               <DeliveryMap
-                hub={center}
+                origin={center}
                 value={draftPoint}
                 onChange={(next) => {
                   setDraftPoint(next);

@@ -390,7 +390,7 @@
   background: rgba(16, 185, 129, 0.4);
 }
 
-.zingo-hub-marker {
+.zingo-origin-marker {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -403,7 +403,7 @@
   box-shadow: 0 6px 16px rgba(4, 120, 87, 0.38);
 }
 
-.zingo-hub-marker svg {
+.zingo-origin-marker svg {
   width: 17px;
   height: 17px;
 }

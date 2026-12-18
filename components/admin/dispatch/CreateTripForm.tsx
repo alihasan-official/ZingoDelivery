@@ -78,7 +78,7 @@ export default function CreateTripForm({ orders }: { orders: AdminReadyOrder[] }
       </button>
       <p className="text-[11px] leading-relaxed text-muted">
         Tick 1–3 orders from the same zone whose delivery pins are close
-        together. Shared hub/supplier pickups become one stop covering every
+        together. Shared supplier pickups become one stop covering every
         order in the trip.
       </p>
     </form>

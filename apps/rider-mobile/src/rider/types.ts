@@ -56,8 +56,8 @@ export type RiderPoolOrder = {
   delivery_lat: number | null;
   delivery_lng: number | null;
   zone_name: string;
-  hub_lat: number | null;
-  hub_lng: number | null;
+  origin_lat: number | null;
+  origin_lng: number | null;
   item_count: number;
   pickup_stops: PickupStop[];
   items: ItemLine[];
@@ -83,8 +83,8 @@ export type RiderActiveOrder = {
   delivery_lat: number | null;
   delivery_lng: number | null;
   zone_name: string;
-  hub_lat: number | null;
-  hub_lng: number | null;
+  origin_lat: number | null;
+  origin_lng: number | null;
   pickup_stops: PickupStop[];
   items: ItemLine[];
 };

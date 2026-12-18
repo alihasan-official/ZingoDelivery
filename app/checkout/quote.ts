@@ -3,6 +3,7 @@
 import { requireUser } from "@/lib/auth/require-user";
 import { parseOrderItems, roundMoney } from "@/lib/checkout/items";
 import type { QuoteOrderResult } from "@/lib/checkout/quote";
+import { deliveryFeeForKm, PLATFORM_FEE } from "@/lib/delivery/fees";
 import { isUuid } from "@/lib/forms/parse";
 
 type PromoPreview = {
@@ -188,10 +189,9 @@ export async function quoteOrder(input: {
   const freeThreshold =
     zone.free_delivery_min === null ? null : Number(zone.free_delivery_min);
   const freeDelivery = freeThreshold !== null && subtotal >= freeThreshold;
-  const baseFee = roundMoney(Number(zone.base_fee));
-  const surcharge = roundMoney(distance.distanceKm * Number(zone.per_km_rate));
-  const deliveryFee = freeDelivery ? 0 : roundMoney(baseFee + surcharge);
-  const total = roundMoney(subtotal - discount + deliveryFee);
+  const deliveryFee = freeDelivery ? 0 : deliveryFeeForKm(distance.distanceKm);
+  const platformFee = PLATFORM_FEE;
+  const total = roundMoney(subtotal - discount + deliveryFee + platformFee);
 
   return {
     ok: true,
@@ -199,6 +199,7 @@ export async function quoteOrder(input: {
       subtotal,
       discount,
       deliveryFee,
+      platformFee,
       total,
       distanceKm: distance.distanceKm,
       distanceMethod: distance.method,

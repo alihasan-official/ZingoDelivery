@@ -17,7 +17,7 @@ const ChittagongMapPicker = dynamic(
 );
 
 export default function DeliveryMap({
-  hub,
+  origin,
   value,
   onChange,
   onAddressSelect,
@@ -26,7 +26,7 @@ export default function DeliveryMap({
   large = false,
   searchFocusSignal = 0,
 }: {
-  hub: MapPoint;
+  origin: MapPoint;
   value: MapPoint | null;
   onChange: (point: MapPoint | null) => void;
   onAddressSelect?: (label: string) => void;
@@ -37,7 +37,7 @@ export default function DeliveryMap({
 }) {
   return (
     <ChittagongMapPicker
-      hub={hub}
+      origin={origin}
       value={value}
       onChange={onChange}
       onAddressSelect={onAddressSelect}

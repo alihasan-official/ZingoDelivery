@@ -138,7 +138,7 @@ const CUSTOMER_PIN_SVG = `<svg viewBox="0 0 36 46" fill="none" xmlns="http://www
   <circle cx="18" cy="18" r="5.5" fill="white"/>
 </svg>`;
 
-const HUB_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+const ORIGIN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M3 9l1.5-5h15L21 9"/>
   <path d="M3 9h18"/>
   <path d="M5 9v11h14V9"/>
@@ -167,12 +167,12 @@ export function createCustomerPinIcon(): L.DivIcon {
   });
 }
 
-/** Small store badge used for the Zingo hub / zone origin. */
-export function createHubPinIcon(): L.DivIcon {
+/** Small store badge used for the Zingo origin / zone origin. */
+export function createOriginPinIcon(): L.DivIcon {
   return L.divIcon({
     className: "zingo-marker",
     html: `<span class="zingo-marker-inner">
-      <span class="zingo-hub-marker">${HUB_SVG}</span>
+      <span class="zingo-origin-marker">${ORIGIN_SVG}</span>
     </span>`,
     iconSize: [34, 34],
     iconAnchor: [17, 17],

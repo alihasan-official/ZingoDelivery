@@ -25,7 +25,7 @@ export default async function AdminZonesPage() {
       <PageHeader
         eyebrow="Delivery"
         title="Zones"
-        description="Chittagong delivery coverage, fees, and distance hubs."
+        description="Chittagong delivery coverage and delivery fees."
       />
 
       {error && (

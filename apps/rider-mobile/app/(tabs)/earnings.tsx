@@ -338,7 +338,7 @@ export default function EarningsScreen() {
 
         <ZingoInput
           label="Note for admin (optional)"
-          placeholder="e.g. Handed over at Zingo hub, ref #123"
+          placeholder="e.g. Handed over at Zingo origin, ref #123"
           value={noteText}
           onChangeText={setNoteText}
           maxLength={300}

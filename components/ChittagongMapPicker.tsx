@@ -15,7 +15,7 @@ import {
   CHITTAGONG_CENTER,
   addChittagongBaseLayer,
   createCustomerPinIcon,
-  createHubPinIcon,
+  createOriginPinIcon,
   createMap,
   isWithinChittagong,
   type MapPoint,
@@ -78,7 +78,7 @@ function parseResults(value: unknown): NominatimResult[] {
 }
 
 export default function ChittagongMapPicker({
-  hub,
+  origin,
   value,
   onChange,
   onAddressSelect,
@@ -87,7 +87,7 @@ export default function ChittagongMapPicker({
   large = false,
   searchFocusSignal = 0,
 }: {
-  hub: MapPoint;
+  origin: MapPoint;
   value: MapPoint | null;
   onChange: (point: MapPoint | null) => void;
   onAddressSelect?: (label: string) => void;
@@ -99,12 +99,12 @@ export default function ChittagongMapPicker({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const pinRef = useRef<L.Marker | null>(null);
-  const hubMarkerRef = useRef<L.Marker | null>(null);
+  const originMarkerRef = useRef<L.Marker | null>(null);
   const onChangeRef = useRef(onChange);
   const onAddressRef = useRef(onAddressSelect);
   const onLocatingRef = useRef(onLocatingChange);
   const valueRef = useRef(value);
-  const hubRef = useRef(hub);
+  const originRef = useRef(origin);
   const searchAbortRef = useRef<AbortController | null>(null);
   const searchCacheRef = useRef<Map<string, NominatimResult[]>>(new Map());
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -125,8 +125,8 @@ export default function ChittagongMapPicker({
     onAddressRef.current = onAddressSelect;
     onLocatingRef.current = onLocatingChange;
     valueRef.current = value;
-    hubRef.current = hub;
-  }, [onChange, onAddressSelect, onLocatingChange, value, hub]);
+    originRef.current = origin;
+  }, [onChange, onAddressSelect, onLocatingChange, value, origin]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -175,19 +175,19 @@ export default function ChittagongMapPicker({
       return;
     }
 
-    const initial = valueRef.current ?? hubRef.current ?? CHITTAGONG_CENTER;
+    const initial = valueRef.current ?? originRef.current ?? CHITTAGONG_CENTER;
     const map = createMap(container, initial);
     // Keep the top-left corner free for the current-location action.
     map.zoomControl?.setPosition("topright");
     addChittagongBaseLayer(map);
 
-    const hubMarker = L.marker([hubRef.current.lat, hubRef.current.lng], {
-      icon: createHubPinIcon(),
+    const originMarker = L.marker([originRef.current.lat, originRef.current.lng], {
+      icon: createOriginPinIcon(),
       keyboard: false,
       zIndexOffset: -100,
     }).addTo(map);
-    hubMarker.bindTooltip("Zingo hub", { direction: "top", offset: [0, -14] });
-    hubMarkerRef.current = hubMarker;
+    originMarker.bindTooltip("Zingo origin", { direction: "top", offset: [0, -14] });
+    originMarkerRef.current = originMarker;
 
     map.on("click", (event: L.LeafletMouseEvent) => {
       commitPoint({ lat: event.latlng.lat, lng: event.latlng.lng }, false);
@@ -201,7 +201,7 @@ export default function ChittagongMapPicker({
       map.remove();
       mapRef.current = null;
       pinRef.current = null;
-      hubMarkerRef.current = null;
+      originMarkerRef.current = null;
     };
   }, [commitPoint]);
 
@@ -233,7 +233,7 @@ export default function ChittagongMapPicker({
         const pinned = valueRef.current;
         if (pinned) {
           const bounds = L.latLngBounds(
-            [hubRef.current, pinned].map(
+            [originRef.current, pinned].map(
               (point) => [point.lat, point.lng] as [number, number],
             ),
           );
@@ -303,17 +303,17 @@ export default function ChittagongMapPicker({
     pinRef.current = marker;
   }, [value]);
 
-  // Keep the hub marker aligned with the selected delivery zone.
+  // Keep the origin marker aligned with the selected delivery zone.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) {
       return;
     }
 
-    if (hubMarkerRef.current) {
-      hubMarkerRef.current.setLatLng([hub.lat, hub.lng]);
+    if (originMarkerRef.current) {
+      originMarkerRef.current.setLatLng([origin.lat, origin.lng]);
     }
-  }, [hub]);
+  }, [origin]);
 
   // Debounced auto-search as the user types (450ms), skipping queries
   // already searched or set programmatically by choosing a result.
@@ -529,7 +529,7 @@ export default function ChittagongMapPicker({
     );
   }
 
-  const mapLinkPoint = value ?? hub;
+  const mapLinkPoint = value ?? origin;
 
   return (
     <div className="relative" ref={searchBoxRef}>

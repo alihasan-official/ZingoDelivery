@@ -90,11 +90,11 @@ function payoutText(riderCost: number): string {
 function nextActionFor(order: RiderActiveOrder): string {
   switch (order.status) {
     case "ready_for_pickup":
-      return "Confirm pickup at the hub";
+      return "Confirm pickup at the origin";
     case "out_for_delivery":
       return "Collect cash and complete delivery";
     default:
-      return "Wait for the hub to mark it ready";
+      return "Wait for the origin to mark it ready";
   }
 }
 

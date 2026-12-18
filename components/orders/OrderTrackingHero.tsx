@@ -146,13 +146,13 @@ function headlineFor(
     case "pending":
       return {
         title: "Order received",
-        detail: "We are confirming your order with the Zingo hub.",
+        detail: "We are confirming your order with the Zingo origin.",
       };
     case "confirmed":
       return riderAssigned
         ? {
             title: "Rider assigned",
-            detail: "Heading to pickup — your delivery partner is on the way to the hub.",
+            detail: "Heading to pickup — your delivery partner is on the way to the origin.",
           }
         : {
             title: "Order confirmed",
@@ -162,17 +162,17 @@ function headlineFor(
       return riderAssigned
         ? {
             title: "Rider assigned",
-            detail: "Heading to pickup — your delivery partner will collect it at the hub.",
+            detail: "Heading to pickup — your delivery partner will collect it at the origin.",
           }
         : {
             title: "Preparing your order",
-            detail: "The Zingo hub is packing your items right now.",
+            detail: "The Zingo origin is packing your items right now.",
           };
     case "ready_for_pickup":
       return riderAssigned
         ? {
             title: "Rider assigned",
-            detail: "Heading to pickup — collecting your order at the Zingo hub.",
+            detail: "Heading to pickup — collecting your order at the Zingo origin.",
           }
         : {
             title: "Waiting for a nearby rider",
@@ -477,7 +477,7 @@ export default function OrderTrackingHero({
     trackingStatus,
   ]);
 
-  const hubPoint = useMemo<MapPoint | null>(() => {
+  const originPoint = useMemo<MapPoint | null>(() => {
     return null;
   }, []);
 
@@ -502,7 +502,7 @@ export default function OrderTrackingHero({
       return { lat: tracking.rider_lat, lng: tracking.rider_lng };
     }
 
-    // Never substitute the hub for a missing fix: the customer must not be
+    // Never substitute the origin for a missing fix: the customer must not be
     // shown a fake live rider. A missing or stale fix yields no rider point.
     return null;
   }, [tracking]);
@@ -546,9 +546,9 @@ export default function OrderTrackingHero({
   return (
     <div className="relative">
       <div className="relative h-[340px] w-full overflow-hidden rounded-b-4xl bg-surface-2 shadow-soft sm:h-[420px]">
-        {tracking && hubPoint ? (
+        {tracking && originPoint ? (
           <LiveTrackingMapInner
-            hub={hubPoint}
+            origin={originPoint}
             customer={customerPoint}
             rider={riderPoint}
             riderStale={riderStale}

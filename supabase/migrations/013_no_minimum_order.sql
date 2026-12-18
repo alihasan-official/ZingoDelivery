@@ -201,8 +201,12 @@ BEGIN
      AND v_subtotal >= v_zone.free_delivery_min THEN
     v_free_delivery := true;
   ELSE
-    v_base_fee := round(v_zone.base_fee, 2);
-    v_surcharge := round(v_distance * v_zone.per_km_rate, 2);
+    IF v_distance <= 3 THEN
+      v_base_fee := 30;
+    ELSE
+      v_base_fee := round(30 + 5 * (v_distance - 3), 2);
+    END IF;
+    v_surcharge := 0;
   END IF;
 
   v_total := round(v_subtotal + v_base_fee + v_surcharge + 5, 2);

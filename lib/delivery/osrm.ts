@@ -54,12 +54,12 @@ function roundCoordinate(value: number): string {
 }
 
 async function fetchDrivingDistance(
-  hubLat: number,
-  hubLng: number,
+  originLat: number,
+  originLng: number,
   lat: number,
   lng: number,
 ): Promise<DeliveryDistance> {
-  const fallbackKm = haversineRoadKm(hubLat, hubLng, lat, lng);
+  const fallbackKm = haversineRoadKm(originLat, originLng, lat, lng);
   const fallback: DeliveryDistance = {
     distanceKm: fallbackKm,
     method: "haversine",
@@ -81,7 +81,7 @@ async function fetchDrivingDistance(
 
   try {
     const url =
-      `${origin}/route/v1/driving/${hubLng},${hubLat};${lng},${lat}` +
+      `${origin}/route/v1/driving/${originLng},${originLat};${lng},${lat}` +
       "?overview=false&alternatives=false&steps=false";
 
     const response = await fetch(url, {
@@ -110,7 +110,7 @@ async function fetchDrivingDistance(
     return {
       distanceKm: Math.max(
         metres / 1000,
-        haversineRoadKm(hubLat, hubLng, lat, lng) / ROAD_FACTOR,
+        haversineRoadKm(originLat, originLng, lat, lng) / ROAD_FACTOR,
       ),
       method: "osrm",
     };
@@ -125,21 +125,21 @@ async function fetchDrivingDistance(
 }
 
 /**
- * Driving distance from the zone hub to the delivery pin. Calls the configured
+ * Driving distance between two points. Calls the configured
  * OSRM origin (public demo by default, self-hosted when OSRM_BASE_URL is set)
  * with a 3.5s timeout, TTL cache, in-flight deduplication and a 15s failure
  * cooldown. Falls back to straight-line distance multiplied by 1.35 when the
  * service is slow, offline, or returns an error.
  */
 export async function getDrivingDistanceKm(
-  hubLat: number,
-  hubLng: number,
+  originLat: number,
+  originLng: number,
   lat: number,
   lng: number,
 ): Promise<DeliveryDistance> {
   const key = [
-    roundCoordinate(hubLat),
-    roundCoordinate(hubLng),
+    roundCoordinate(originLat),
+    roundCoordinate(originLng),
     roundCoordinate(lat),
     roundCoordinate(lng),
   ].join(",");
@@ -150,7 +150,7 @@ export async function getDrivingDistanceKm(
   }
 
   return singleFlight(distanceInFlight, key, async () => {
-    const result = await fetchDrivingDistance(hubLat, hubLng, lat, lng);
+    const result = await fetchDrivingDistance(originLat, originLng, lat, lng);
     if (result.method === "osrm") {
       distanceCache.set(key, result);
     }

@@ -20,7 +20,7 @@ const FOLLOW_THRESHOLD_KM = 0.15;
 export type RiderMapStop = {
   key: string;
   label: string;
-  kind: "hub" | "supplier" | "delivery";
+  kind: "origin" | "supplier" | "delivery";
   completed?: boolean;
   isNext?: boolean;
   point: MapPoint;
@@ -38,7 +38,7 @@ function createStopIcon(
       ? isNext
         ? "#dc2626"
         : "#111827"
-      : kind === "hub"
+      : kind === "origin"
         ? "#047857"
         : "#b45309";
 
@@ -230,7 +230,7 @@ export default function RiderMiniMapInner({
     }
   }, [customer]);
 
-  // Numbered pickup stops (hub + suppliers) in riding order.
+  // Numbered pickup stops (origin + suppliers) in riding order.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) {

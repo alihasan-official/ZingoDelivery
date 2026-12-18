@@ -125,7 +125,7 @@ export default function SupplierForm({
           </p>
           <div className="mt-2">
             <DeliveryMap
-              hub={SUPPLIER_MAP_CENTER}
+              origin={SUPPLIER_MAP_CENTER}
               value={point}
               onChange={setPoint}
             />

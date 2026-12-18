@@ -431,7 +431,7 @@ export default function RiderOrderDetailScreen() {
           </ZingoText>
           {pickupCount === 0 ? (
             <ZingoText variant="bodySmall" tone="muted">
-              Collect this order from the Zingo Central Hub.
+              Collect this order from the Zingo Central Origin.
             </ZingoText>
           ) : (
             poolOrder.pickup_stops.map((stop, index) => (
@@ -448,7 +448,7 @@ export default function RiderOrderDetailScreen() {
                   {stop.label}
                 </ZingoText>
                 <ZingoText variant="caption" tone="muted">
-                  {stop.kind === "hub" ? "Zingo hub" : "Supplier"}
+                  {stop.kind === "origin" ? "Zingo origin" : "Supplier"}
                   {stop.area ? ` · ${stop.area}` : ""}
                 </ZingoText>
                 {stop.items.length > 0 ? (

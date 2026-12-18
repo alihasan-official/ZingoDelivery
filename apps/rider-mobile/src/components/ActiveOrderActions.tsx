@@ -166,7 +166,7 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
           {stops.length === 0 ? (
             <ZingoNotice tone="info">
               No separate supplier stops are listed for this order. Collect it
-              from the Zingo hub, then confirm pickup.
+              from the Zingo origin, then confirm pickup.
             </ZingoNotice>
           ) : null}
 
@@ -226,7 +226,7 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
                       {stop.label}
                     </ZingoText>
                     <ZingoText variant="caption" tone="muted">
-                      {stop.kind === "hub" ? "Zingo hub" : "Supplier pickup"}
+                      {stop.kind === "origin" ? "Zingo origin" : "Supplier pickup"}
                       {stop.area ? ` · ${stop.area}` : ""}
                     </ZingoText>
                     {stop.items.length > 0 ? (

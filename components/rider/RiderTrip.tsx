@@ -295,7 +295,7 @@ export default function RiderTrip({
                       <span className="inline-flex items-center gap-0.5">
                         {isDelivery ? (
                           <Truck size={13} />
-                        ) : stop.stop_key === "hub" ? (
+                        ) : stop.stop_key === "origin" ? (
                           <Store size={13} />
                         ) : (
                           <MapPin size={13} />

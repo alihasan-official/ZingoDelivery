@@ -4,6 +4,7 @@ export type OrderQuote = {
   subtotal: number;
   discount: number;
   deliveryFee: number;
+  platformFee: number;
   total: number;
   distanceKm: number;
   distanceMethod: DistanceMethod;

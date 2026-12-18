@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef } from "react";
 import {
   addChittagongBaseLayer,
   createCustomerPinIcon,
-  createHubPinIcon,
+  createOriginPinIcon,
   createMap,
   createRiderBikeIcon,
   fitMapToPoints,
@@ -16,7 +16,7 @@ import {
 } from "@/components/map/mapConfig";
 
 export type LiveTrackingMapInnerProps = {
-  hub: MapPoint;
+  origin: MapPoint;
   customer: MapPoint | null;
   rider: MapPoint | null;
   riderStale: boolean;
@@ -31,14 +31,14 @@ export type LiveTrackingMapInnerProps = {
 };
 
 type MapData = {
-  hub: MapPoint;
+  origin: MapPoint;
   customer: MapPoint | null;
   rider: MapPoint | null;
   route: [number, number][] | null;
 };
 
 export default function LiveTrackingMapInner({
-  hub,
+  origin,
   customer,
   rider,
   riderStale,
@@ -50,20 +50,20 @@ export default function LiveTrackingMapInner({
 }: LiveTrackingMapInnerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const hubRef = useRef<L.Marker | null>(null);
+  const originRef = useRef<L.Marker | null>(null);
   const customerRef = useRef<L.Marker | null>(null);
   const riderRef = useRef<L.Marker | null>(null);
   const routeRef = useRef<L.Polyline | null>(null);
   const routeCasingRef = useRef<L.Polyline | null>(null);
   const hasFitRef = useRef(false);
-  const initialHubRef = useRef(hub);
-  const dataRef = useRef<MapData>({ hub, customer, rider, route });
+  const initialOriginRef = useRef(origin);
+  const dataRef = useRef<MapData>({ origin, customer, rider, route });
   const animationRef = useRef<number | null>(null);
   const currentRiderPosRef = useRef<MapPoint | null>(null);
 
   useEffect(() => {
-    dataRef.current = { hub, customer, rider, route };
-  }, [hub, customer, rider, route]);
+    dataRef.current = { origin, customer, rider, route };
+  }, [origin, customer, rider, route]);
 
   const recenter = useCallback(() => {
     const map = mapRef.current;
@@ -74,7 +74,7 @@ export default function LiveTrackingMapInner({
     const data = dataRef.current;
     fitMapToPoints(
       map,
-      [data.hub, data.customer, data.rider].filter(isValidPoint),
+      [data.origin, data.customer, data.rider].filter(isValidPoint),
     );
   }, []);
 
@@ -84,7 +84,7 @@ export default function LiveTrackingMapInner({
       return;
     }
 
-    const map = createMap(container, initialHubRef.current);
+    const map = createMap(container, initialOriginRef.current);
     map.zoomControl.setPosition("topright");
     addChittagongBaseLayer(map);
     mapRef.current = map;
@@ -106,7 +106,7 @@ export default function LiveTrackingMapInner({
       }
       map.remove();
       mapRef.current = null;
-      hubRef.current = null;
+      originRef.current = null;
       customerRef.current = null;
       riderRef.current = null;
       routeRef.current = null;
@@ -114,26 +114,26 @@ export default function LiveTrackingMapInner({
     };
   }, [recenter]);
 
-  // Hub marker.
+  // Origin marker.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) {
       return;
     }
 
-    if (hubRef.current) {
-      hubRef.current.setLatLng([hub.lat, hub.lng]);
+    if (originRef.current) {
+      originRef.current.setLatLng([origin.lat, origin.lng]);
       return;
     }
 
-    const marker = L.marker([hub.lat, hub.lng], {
-      icon: createHubPinIcon(),
+    const marker = L.marker([origin.lat, origin.lng], {
+      icon: createOriginPinIcon(),
       keyboard: false,
       zIndexOffset: -100,
     }).addTo(map);
-    marker.bindTooltip("Zingo hub", { direction: "top", offset: [0, -14] });
-    hubRef.current = marker;
-  }, [hub]);
+    marker.bindTooltip("Zingo origin", { direction: "top", offset: [0, -14] });
+    originRef.current = marker;
+  }, [origin]);
 
   // Customer destination marker.
   useEffect(() => {
@@ -168,7 +168,7 @@ export default function LiveTrackingMapInner({
       const current = dataRef.current;
       fitMapToPoints(
         map,
-        [current.hub, customer, current.rider].filter(isValidPoint),
+        [current.origin, customer, current.rider].filter(isValidPoint),
       );
     }
   }, [customer]);

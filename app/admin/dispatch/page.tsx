@@ -266,7 +266,7 @@ export default async function AdminDispatchPage() {
       <PageHeader
         eyebrow="Dispatch"
         title="Delivery trips"
-        description="Group ready orders into one rider trip with a sequenced stop list — shared hub and supplier pickups become one stop, then one delivery stop per customer."
+        description="Group ready orders into one rider trip with a sequenced stop list — shared supplier pickups become one stop, then one delivery stop per customer."
       />
 
       {!board ? (

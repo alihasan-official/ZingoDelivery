@@ -46,7 +46,7 @@ export default function DepositRequestForm({
           id="deposit-note"
           name="note"
           maxLength={300}
-          placeholder="e.g. Deposited at hub counter"
+          placeholder="e.g. Deposited at origin counter"
           className="field"
         />
       </div>

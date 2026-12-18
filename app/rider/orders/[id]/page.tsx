@@ -107,7 +107,7 @@ function statusHint(status: string): string {
       return "Tick every stop as collected, then start the trip below.";
     case "confirmed":
     case "preparing":
-      return "Head to your pickup stops. The pickup button unlocks when the hub marks it ready.";
+      return "Head to your pickup stops. The pickup button unlocks when the order is ready.";
     case "delivered":
       return "Cash is logged in your COD ledger.";
     default:
@@ -408,7 +408,7 @@ export default async function RiderOrderPage({
             )}
             {distanceKm > 0 && (
               <p className="mt-1.5 text-[11px] text-subtle">
-                {formatNumber(distanceKm)} km from the zone hub ({order.distance_method})
+                {formatNumber(distanceKm)} km ({order.distance_method})
               </p>
             )}
           </div>
@@ -537,7 +537,7 @@ export default async function RiderOrderPage({
             This delivery was cancelled
           </p>
           <p className="mt-0.5 text-xs text-red-800 dark:text-red-300">
-            Do not collect cash. Return any packed stock to the hub.
+            Do not collect cash.
           </p>
         </section>
       )}
