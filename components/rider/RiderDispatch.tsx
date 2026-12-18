@@ -35,6 +35,7 @@ import RiderTripView from "@/components/rider/RiderTrip";
 import OrderStatusPill from "@/components/storefront/OrderStatusPill";
 import { estimateMinutesForKm } from "@/lib/delivery/geo";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
+import { submitPlatformFee } from "@/app/rider/actions";
 import type {
   RiderActiveOrder,
   RiderMyOrdersPayload,
@@ -1025,7 +1026,7 @@ export default function RiderDispatch({
         <StatCard
           label="Deliveries"
           value={formatNumber(mine.earnings.deliveries_today)}
-          hint="Completed today"
+          hint={`Platform fee: ${formatBdt(mine.earnings.deliveries_today * 5)}`}
         />
         <StatCard
           label="Active"
@@ -1033,6 +1034,15 @@ export default function RiderDispatch({
           hint={activeCount === 1 ? "Delivery in hand" : "Deliveries in hand"}
         />
       </div>
+
+      <form action={submitPlatformFee} className="mt-3">
+        <button
+          type="submit"
+          className="w-full rounded-2xl border border-brand-200 bg-white px-4 py-3 text-sm font-bold text-brand-800 transition hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900 dark:text-brand-200"
+        >
+          Submit platform fee ({formatBdt(mine.earnings.deliveries_today * 5)})
+        </button>
+      </form>
 
       <Link
         href="/rider/earnings#deposit"

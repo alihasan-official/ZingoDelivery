@@ -1398,3 +1398,53 @@ export async function recordTripStopException(
     success: "Issue recorded. Admin notified — next stop is ready.",
   };
 }
+
+export async function submitPlatformFee(): Promise<void> {
+  const { supabase, user } = await requireRider();
+
+  const now = new Date();
+  const dhaka = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Dhaka" }));
+  const yyyy = dhaka.getFullYear();
+  const mm = String(dhaka.getMonth() + 1).padStart(2, "0");
+  const dd = String(dhaka.getDate()).padStart(2, "0");
+  const day = `${yyyy}-${mm}-${dd}`;
+
+  const start = new Date(`${day}T00:00:00+06:00`).toISOString();
+  const end = new Date(`${day}T23:59:59.999+06:00`).toISOString();
+
+  const { count, error: countError } = await supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("rider_id", user.id)
+    .eq("status", "delivered")
+    .gte("delivered_at", start)
+    .lte("delivered_at", end);
+
+  if (countError) {
+    return;
+  }
+
+  const deliveredCount = count ?? 0;
+  const amount = deliveredCount * 5;
+
+  const { error } = await supabase
+    .from("platform_fee_submissions" as never)
+    .upsert(
+      {
+        rider_id: user.id,
+        day,
+        delivered_count: deliveredCount,
+        amount,
+        submitted_at: new Date().toISOString(),
+      } as never,
+      { onConflict: "rider_id,day" },
+    );
+
+  if (error) {
+    return;
+  }
+
+  revalidatePath("/rider");
+  revalidatePath("/rider/earnings");
+  revalidatePath("/admin/reports");
+}
