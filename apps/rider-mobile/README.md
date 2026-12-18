@@ -91,11 +91,11 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
 
 - Uses only Zingo's existing live RPCs/tables; the old Phase 6A `dh_*` scaffold
   calls belong to undeployed migrations and are not used.
-- `supabase/migrations/057_rider_nearby_orders.sql` is an additive, unapplied
-  migration that adds `get_nearby_rider_orders(p_lat, p_lng, p_radius_km)`
-  returning the same pool projection plus pickup/delivery/nearest distances.
-  Until it is applied, proximity filtering happens client-side with identical
-  haversine math and the app behaves the same.
+- `supabase/migrations/057_rider_nearby_orders.sql` adds
+  `get_nearby_rider_orders(p_lat, p_lng, p_radius_km)` returning the same pool
+  projection plus pickup/delivery/nearest distances. It was applied to the live
+  project on 2026-12-18; the app calls it first and still keeps the identical
+  client-side haversine fallback.
 - There is no native remote-push token table/RPC on this backend (`push_subscriptions`
   is web-push shaped). Order alerts therefore use local notifications while the
   app is running and the in-app `notifications` inbox for admin/rider messages.
@@ -108,5 +108,6 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
 - `npm run typecheck` (strict TypeScript, including checked-in shared packages)
 - `node scripts/validate-phase6a.mjs` and
   `node scripts/validate-phase6a1-branding.mjs` from the repository root
-
-No APK/AAB has been built or device-tested in this environment.
+- `.github/workflows/build-rider-apk.yml` builds an installable, debug-signed
+  release APK (`zingo-rider-0.2.0.apk`, arm64-v8a + armeabi-v7a) and uploads it
+  as the `zingo-rider-apk` artifact. The APK has not been device-tested here.
