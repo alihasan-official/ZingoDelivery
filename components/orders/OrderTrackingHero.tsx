@@ -146,7 +146,7 @@ function headlineFor(
     case "pending":
       return {
         title: "Order received",
-        detail: "We are confirming your order with the Zingo origin.",
+        detail: "We are confirming your order.",
       };
     case "confirmed":
       return riderAssigned
@@ -166,13 +166,13 @@ function headlineFor(
           }
         : {
             title: "Preparing your order",
-            detail: "The Zingo origin is packing your items right now.",
+            detail: "Your items are being packed right now.",
           };
     case "ready_for_pickup":
       return riderAssigned
         ? {
             title: "Rider assigned",
-            detail: "Heading to pickup — collecting your order at the Zingo origin.",
+            detail: "Heading to pickup — collecting your order.",
           }
         : {
             title: "Waiting for a nearby rider",

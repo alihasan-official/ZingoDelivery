@@ -7,7 +7,6 @@ import { useCallback, useEffect, useRef } from "react";
 import {
   addChittagongBaseLayer,
   createCustomerPinIcon,
-  createOriginPinIcon,
   createMap,
   createRiderBikeIcon,
   fitMapToPoints,
@@ -38,7 +37,7 @@ type MapData = {
 };
 
 export default function LiveTrackingMapInner({
-  origin,
+  origin: _origin,
   customer,
   rider,
   riderStale,
@@ -56,14 +55,14 @@ export default function LiveTrackingMapInner({
   const routeRef = useRef<L.Polyline | null>(null);
   const routeCasingRef = useRef<L.Polyline | null>(null);
   const hasFitRef = useRef(false);
-  const initialOriginRef = useRef(origin);
-  const dataRef = useRef<MapData>({ origin, customer, rider, route });
+  const initialOriginRef = useRef(_origin);
+  const dataRef = useRef<MapData>({ origin: _origin, customer, rider, route });
   const animationRef = useRef<number | null>(null);
   const currentRiderPosRef = useRef<MapPoint | null>(null);
 
   useEffect(() => {
-    dataRef.current = { origin, customer, rider, route };
-  }, [origin, customer, rider, route]);
+    dataRef.current = { origin: _origin, customer, rider, route };
+  }, [_origin, customer, rider, route]);
 
   const recenter = useCallback(() => {
     const map = mapRef.current;
@@ -74,7 +73,7 @@ export default function LiveTrackingMapInner({
     const data = dataRef.current;
     fitMapToPoints(
       map,
-      [data.origin, data.customer, data.rider].filter(isValidPoint),
+      [data.customer, data.rider].filter(isValidPoint),
     );
   }, []);
 
@@ -114,26 +113,6 @@ export default function LiveTrackingMapInner({
     };
   }, [recenter]);
 
-  // Origin marker.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) {
-      return;
-    }
-
-    if (originRef.current) {
-      originRef.current.setLatLng([origin.lat, origin.lng]);
-      return;
-    }
-
-    const marker = L.marker([origin.lat, origin.lng], {
-      icon: createOriginPinIcon(),
-      keyboard: false,
-      zIndexOffset: -100,
-    }).addTo(map);
-    marker.bindTooltip("Zingo origin", { direction: "top", offset: [0, -14] });
-    originRef.current = marker;
-  }, [origin]);
 
   // Customer destination marker.
   useEffect(() => {
@@ -168,7 +147,7 @@ export default function LiveTrackingMapInner({
       const current = dataRef.current;
       fitMapToPoints(
         map,
-        [current.origin, customer, current.rider].filter(isValidPoint),
+        [customer, current.rider].filter(isValidPoint),
       );
     }
   }, [customer]);

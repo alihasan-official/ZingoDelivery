@@ -167,7 +167,7 @@ export function createCustomerPinIcon(): L.DivIcon {
   });
 }
 
-/** Small store badge used for the Zingo origin / zone origin. */
+/** Small store badge used for map markers. */
 export function createOriginPinIcon(): L.DivIcon {
   return L.divIcon({
     className: "zingo-marker",

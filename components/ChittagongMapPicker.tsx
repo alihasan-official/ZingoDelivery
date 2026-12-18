@@ -15,7 +15,6 @@ import {
   CHITTAGONG_CENTER,
   addChittagongBaseLayer,
   createCustomerPinIcon,
-  createOriginPinIcon,
   createMap,
   isWithinChittagong,
   type MapPoint,
@@ -78,7 +77,7 @@ function parseResults(value: unknown): NominatimResult[] {
 }
 
 export default function ChittagongMapPicker({
-  origin,
+  origin: _origin,
   value,
   onChange,
   onAddressSelect,
@@ -99,12 +98,10 @@ export default function ChittagongMapPicker({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const pinRef = useRef<L.Marker | null>(null);
-  const originMarkerRef = useRef<L.Marker | null>(null);
   const onChangeRef = useRef(onChange);
   const onAddressRef = useRef(onAddressSelect);
   const onLocatingRef = useRef(onLocatingChange);
   const valueRef = useRef(value);
-  const originRef = useRef(origin);
   const searchAbortRef = useRef<AbortController | null>(null);
   const searchCacheRef = useRef<Map<string, NominatimResult[]>>(new Map());
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -125,8 +122,7 @@ export default function ChittagongMapPicker({
     onAddressRef.current = onAddressSelect;
     onLocatingRef.current = onLocatingChange;
     valueRef.current = value;
-    originRef.current = origin;
-  }, [onChange, onAddressSelect, onLocatingChange, value, origin]);
+  }, [onChange, onAddressSelect, onLocatingChange, value]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -175,19 +171,12 @@ export default function ChittagongMapPicker({
       return;
     }
 
-    const initial = valueRef.current ?? originRef.current ?? CHITTAGONG_CENTER;
+    const initial = valueRef.current ?? CHITTAGONG_CENTER;
     const map = createMap(container, initial);
     // Keep the top-left corner free for the current-location action.
     map.zoomControl?.setPosition("topright");
     addChittagongBaseLayer(map);
 
-    const originMarker = L.marker([originRef.current.lat, originRef.current.lng], {
-      icon: createOriginPinIcon(),
-      keyboard: false,
-      zIndexOffset: -100,
-    }).addTo(map);
-    originMarker.bindTooltip("Zingo origin", { direction: "top", offset: [0, -14] });
-    originMarkerRef.current = originMarker;
 
     map.on("click", (event: L.LeafletMouseEvent) => {
       commitPoint({ lat: event.latlng.lat, lng: event.latlng.lng }, false);
@@ -201,8 +190,7 @@ export default function ChittagongMapPicker({
       map.remove();
       mapRef.current = null;
       pinRef.current = null;
-      originMarkerRef.current = null;
-    };
+      };
   }, [commitPoint]);
 
   // Re-measure Leaflet whenever the panel opens or its container changes size.
@@ -232,19 +220,7 @@ export default function ChittagongMapPicker({
 
         const pinned = valueRef.current;
         if (pinned) {
-          const bounds = L.latLngBounds(
-            [originRef.current, pinned].map(
-              (point) => [point.lat, point.lng] as [number, number],
-            ),
-          );
-
-          if (!map.getBounds().pad(-0.12).contains(bounds)) {
-            map.fitBounds(bounds, {
-              padding: [30, 30],
-              maxZoom: 15,
-              animate: false,
-            });
-          }
+          map.setView([pinned.lat, pinned.lng], Math.max(map.getZoom(), 15), { animate: false });
         }
       });
     };
@@ -303,17 +279,6 @@ export default function ChittagongMapPicker({
     pinRef.current = marker;
   }, [value]);
 
-  // Keep the origin marker aligned with the selected delivery zone.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) {
-      return;
-    }
-
-    if (originMarkerRef.current) {
-      originMarkerRef.current.setLatLng([origin.lat, origin.lng]);
-    }
-  }, [origin]);
 
   // Debounced auto-search as the user types (450ms), skipping queries
   // already searched or set programmatically by choosing a result.
@@ -529,7 +494,7 @@ export default function ChittagongMapPicker({
     );
   }
 
-  const mapLinkPoint = value ?? origin;
+  const mapLinkPoint = value ?? CHITTAGONG_CENTER;
 
   return (
     <div className="relative" ref={searchBoxRef}>
