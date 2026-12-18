@@ -414,7 +414,10 @@ root duplicates. The cleanup screen fixes that deterministically:
   products are misfiled, and which duplicate products are archived.
 - Applying the plan calls `adopt_main_category`, `ensure_main_category`,
   `merge_catalog_categories` and `archive_duplicate_products` from migration
-  `051_catalog_taxonomy_cleanup.sql`. Every run is logged to
+  `051_catalog_taxonomy_cleanup.sql`. `merge_catalog_categories` now folds
+  same-named child aisles into each other recursively (migration `058`), so
+  two supplier trees that both contain the same child name cannot abort the
+  cleanup with a sibling-name conflict. Every run is logged to
   `catalog_cleanup_runs`.
 - Duplicate products are **archived**, not deleted: the row becomes
   `discontinued`, points at the kept product through
