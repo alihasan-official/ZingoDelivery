@@ -2,10 +2,15 @@ name: Build Zingo Rider APK
 
 # Builds an installable Android APK for the Zingo Rider app in
 # apps/rider-mobile using Expo prebuild + Gradle. Runs on manual dispatch and
-# on pushes to main that touch the rider app or this workflow.
+# on pushes to main/phase6a1-branding that touch the rider app or this workflow.
+# The finished APK and checksum are also uploaded to the rider-v0.2.0 release,
+# replacing any previous assets of the same name.
 #
 # The public Supabase URL and publishable key are inlined at bundle time. They
 # are safe to ship in the client; never add a service-role or sb_secret key.
+
+permissions:
+  contents: write
 
 on:
   workflow_dispatch:
@@ -89,3 +94,18 @@ jobs:
             apps/rider-mobile/dist/zingo-rider-0.2.0.apk.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release view rider-v0.2.0 >/dev/null 2>&1; then
+            gh release create rider-v0.2.0 \
+              --title "Zingo Rider v0.2.0" \
+              --notes "Zingo Rider Android build (latest artifact)."
+          fi
+          gh release upload rider-v0.2.0 \
+            dist/zingo-rider-0.2.0.apk \
+            dist/zingo-rider-0.2.0.apk.sha256 \
+            --clobber
