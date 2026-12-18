@@ -28,7 +28,7 @@ export type OrderStatus =
 
 export type PaymentStatus = "unpaid" | "collected_by_rider" | "deposited";
 
-export type FulfillmentStatus = "pending" | "sourced" | "at_hub" | "packed";
+export type FulfillmentStatus = "pending" | "sourced" | "packed";
 
 export type CodLedgerStatus = "pending_deposit" | "reconciled";
 
@@ -75,8 +75,6 @@ export type ZoneRow = {
   per_km_rate: number;
   min_order_amount: number;
   free_delivery_min: number | null;
-  hub_lat: number;
-  hub_lng: number;
   created_at: string;
 };
 
@@ -89,8 +87,6 @@ export type ZoneInsert = {
   per_km_rate?: number;
   min_order_amount?: number;
   free_delivery_min?: number | null;
-  hub_lat?: number;
-  hub_lng?: number;
   created_at?: string;
 };
 
@@ -238,6 +234,7 @@ export type OrderRow = {
   subtotal: number;
   zone_base_fee: number;
   distance_surcharge: number;
+  platform_fee: number;
   total_payable: number;
   status: OrderStatus;
   payment_status: PaymentStatus;
@@ -281,6 +278,7 @@ export type OrderInsert = {
   subtotal: number;
   zone_base_fee: number;
   distance_surcharge: number;
+  platform_fee?: number;
   total_payable: number;
   status?: OrderStatus;
   payment_status?: PaymentStatus;
@@ -1436,14 +1434,14 @@ export type RiderPickupItem = {
 };
 
 export type RiderPickupStop = {
-  kind: "hub" | "supplier";
+  kind: "supplier";
   label: string;
   area: string | null;
   phone: string | null;
   lat: number | null;
   lng: number | null;
   items: RiderPickupItem[];
-  /** Stable per-order stop key (migration 014): "hub" or "supplier:<id>". */
+  /** Stable per-order stop key (migration 014): "supplier:<id>". */
   stop_key?: string | null;
   completed_at?: string | null;
   completed?: boolean;
@@ -1576,8 +1574,6 @@ export type RiderPoolOrder = {
   delivery_lat: number | null;
   delivery_lng: number | null;
   zone_name: string;
-  hub_lat: number | null;
-  hub_lng: number | null;
   item_count: number;
   pickup_stops: RiderPickupStop[];
   items: RiderPickupItem[];
@@ -1598,8 +1594,6 @@ export type RiderActiveOrder = {
   delivery_lat: number | null;
   delivery_lng: number | null;
   zone_name: string;
-  hub_lat: number | null;
-  hub_lng: number | null;
   pickup_stops: RiderPickupStop[];
   items: RiderPickupItem[];
 };
@@ -1678,8 +1672,6 @@ export type LiveOrderTracking = {
   delivery_lat: number | null;
   delivery_lng: number | null;
   zone_name: string | null;
-  hub_lat: number;
-  hub_lng: number;
   rider_assigned: boolean;
   rider_id: string | null;
   rider_name: string | null;

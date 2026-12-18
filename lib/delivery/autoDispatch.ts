@@ -289,7 +289,7 @@ async function optimizeCreatedTrip(
     }
     const { data: zone } = await client
       .from("zones")
-      .select("hub_lat, hub_lng")
+      .select("id")
       .eq("id", trip.zone_id)
       .maybeSingle();
     if (!zone) {
@@ -347,9 +347,13 @@ async function optimizeCreatedTrip(
           : [],
     }));
 
+    const origin = stops.find((stop) => stop.lat !== null && stop.lng !== null);
+    if (!origin || origin.lat === null || origin.lng === null) {
+      return false;
+    }
     const matrix = await getOsrmTableMatrix(
-      zone.hub_lat,
-      zone.hub_lng,
+      origin.lat,
+      origin.lng,
       stops.map((stop) => ({ lat: stop.lat, lng: stop.lng })),
     );
     if (!matrix) {

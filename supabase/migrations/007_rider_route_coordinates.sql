@@ -4,7 +4,7 @@
 --
 -- Adds:
 --   * suppliers.lat / suppliers.lng (optional map pin)
---   * hub + pickup-stop coordinates in the rider dispatch RPCs
+--   * pickup-stop coordinates in the rider dispatch RPCs
 --
 -- The customer live-tracking RPC is untouched: customers still only see the
 -- rider and their own drop-off, never supplier names or locations.
@@ -36,7 +36,7 @@ END $$;
 
 -- ----------------------------------------------------------------------------
 -- get_available_rider_orders
--- Now returns hub_lat/hub_lng and lat/lng on every pickup stop so the rider map
+-- Now returns lat/lng on every pickup stop so the rider map
 -- can draw the full rider -> pickup stops -> customer route.
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.get_available_rider_orders()
@@ -82,8 +82,6 @@ BEGIN
         'delivery_lat', o.delivery_lat,
         'delivery_lng', o.delivery_lng,
         'zone_name', COALESCE(z.name, 'Zone'),
-        'hub_lat', z.hub_lat,
-        'hub_lng', z.hub_lng,
         'item_count', COALESCE(item_stats.item_count, 0),
         'pickup_stops', COALESCE(stop_stats.stops, '[]'::jsonb),
         'items', COALESCE(item_stats.items, '[]'::jsonb)
@@ -125,27 +123,12 @@ BEGIN
       ) AS stops
       FROM (
         SELECT
-          CASE WHEN grouped.source_type = 'own' THEN 'hub' ELSE 'supplier' END AS kind,
-          CASE
-            WHEN grouped.source_type = 'own' THEN 'Zingo Central Hub'
-            ELSE COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup')
-          END AS label,
-          CASE
-            WHEN grouped.source_type = 'own' THEN 'Collect packed own-stock items'
-            ELSE NULLIF(btrim(s.area), '')
-          END AS area,
-          CASE
-            WHEN grouped.source_type = 'own' THEN NULL
-            ELSE NULLIF(btrim(s.phone), '')
-          END AS phone,
-          CASE
-            WHEN grouped.source_type = 'own' THEN z2.hub_lat
-            ELSE s.lat
-          END AS lat,
-          CASE
-            WHEN grouped.source_type = 'own' THEN z2.hub_lng
-            ELSE s.lng
-          END AS lng,
+          'supplier' AS kind,
+          COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup') AS label,
+          NULLIF(btrim(s.area), '') AS area,
+          NULLIF(btrim(s.phone), '') AS phone,
+          s.lat AS lat,
+          s.lng AS lng,
           COALESCE(
             jsonb_agg(
               jsonb_build_object(
@@ -174,8 +157,6 @@ BEGIN
           COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup'),
           NULLIF(btrim(s.area), ''),
           NULLIF(btrim(s.phone), ''),
-          z2.hub_lat,
-          z2.hub_lng,
           s.lat,
           s.lng
       ) AS stop
@@ -239,8 +220,6 @@ BEGIN
             'delivery_lat', o.delivery_lat,
             'delivery_lng', o.delivery_lng,
             'zone_name', COALESCE(z.name, 'Zone'),
-            'hub_lat', z.hub_lat,
-            'hub_lng', z.hub_lng,
             'pickup_stops', COALESCE(stop_stats.stops, '[]'::jsonb),
             'items', COALESCE(item_stats.items, '[]'::jsonb)
           ) AS order_row,
@@ -276,27 +255,12 @@ BEGIN
           ) AS stops
           FROM (
             SELECT
-              CASE WHEN grouped.source_type = 'own' THEN 'hub' ELSE 'supplier' END AS kind,
-              CASE
-                WHEN grouped.source_type = 'own' THEN 'Zingo Central Hub'
-                ELSE COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup')
-              END AS label,
-              CASE
-                WHEN grouped.source_type = 'own' THEN 'Collect packed own-stock items'
-                ELSE NULLIF(btrim(s.area), '')
-              END AS area,
-              CASE
-                WHEN grouped.source_type = 'own' THEN NULL
-                ELSE NULLIF(btrim(s.phone), '')
-              END AS phone,
-              CASE
-                WHEN grouped.source_type = 'own' THEN z2.hub_lat
-                ELSE s.lat
-              END AS lat,
-              CASE
-                WHEN grouped.source_type = 'own' THEN z2.hub_lng
-                ELSE s.lng
-              END AS lng,
+              'supplier' AS kind,
+              COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup') AS label,
+              NULLIF(btrim(s.area), '') AS area,
+              NULLIF(btrim(s.phone), '') AS phone,
+              s.lat AS lat,
+              s.lng AS lng,
               COALESCE(
                 jsonb_agg(
                   jsonb_build_object('name', oi.product_name_snapshot, 'quantity', grouped.quantity)
@@ -312,18 +276,16 @@ BEGIN
                 SUM(t.quantity)::integer AS quantity
               FROM public.fulfillment_tasks AS t
               WHERE t.order_id = o.id
+                AND t.source_type = 'supplier'
               GROUP BY t.source_type, t.supplier_id, t.order_item_id
             ) AS grouped
             JOIN public.order_items AS oi ON oi.id = grouped.order_item_id
             LEFT JOIN public.suppliers AS s ON s.id = grouped.supplier_id
-            LEFT JOIN public.zones AS z2 ON z2.id = o.zone_id
             GROUP BY
-              grouped.source_type,
+              grouped.supplier_id,
               COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup'),
               NULLIF(btrim(s.area), ''),
               NULLIF(btrim(s.phone), ''),
-              z2.hub_lat,
-              z2.hub_lng,
               s.lat,
               s.lng
           ) AS stop

@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/auth/require-user";
 import { parseOrderItems } from "@/lib/checkout/items";
-import { getDrivingDistanceKm } from "@/lib/delivery/osrm";
 import { isUuid, readDecimal, readString } from "@/lib/forms/parse";
 import type { FormState } from "@/lib/forms/types";
 import { friendlyDbError } from "@/lib/supabase/errors";
@@ -205,7 +204,7 @@ export async function placeOrder(
 
   const { data: zone, error: zoneError } = await supabase
     .from("zones")
-    .select("id, is_open, hub_lat, hub_lng")
+    .select("id, is_open")
     .eq("id", zoneId)
     .maybeSingle();
 
@@ -221,19 +220,7 @@ export async function placeOrder(
   }
 
   let distanceKm = 0;
-  let distanceMethod: "osrm" | "haversine" = "osrm";
-
-  if (deliveryLat !== null && deliveryLng !== null) {
-    const distance = await getDrivingDistanceKm(
-      Number(zone.hub_lat),
-      Number(zone.hub_lng),
-      deliveryLat,
-      deliveryLng,
-    );
-
-    distanceKm = distance.distanceKm;
-    distanceMethod = distance.method;
-  }
+  let distanceMethod: "osrm" | "haversine" = "haversine";
 
   const { data: result, error } = await supabase.rpc("place_cod_order", {
     p_customer_name: customerName,

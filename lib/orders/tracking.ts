@@ -70,8 +70,6 @@ export function parseLiveOrderTracking(
   const orderNumber = asString(value.order_number);
   const status = asOrderStatus(value.status);
   const paymentStatus = asPaymentStatus(value.payment_status);
-  const hubLat = asNumber(value.hub_lat);
-  const hubLng = asNumber(value.hub_lng);
   const createdAt = asString(value.created_at);
 
   if (
@@ -79,8 +77,6 @@ export function parseLiveOrderTracking(
     !orderNumber ||
     !status ||
     !paymentStatus ||
-    hubLat === null ||
-    hubLng === null ||
     !createdAt
   ) {
     return null;
@@ -100,8 +96,6 @@ export function parseLiveOrderTracking(
     delivery_lat: asNumber(value.delivery_lat),
     delivery_lng: asNumber(value.delivery_lng),
     zone_name: asString(value.zone_name),
-    hub_lat: hubLat,
-    hub_lng: hubLng,
     // Older live-tracking functions omit rider_assigned; derive it from the
     // assigned rider's profile details so tracking still works before the
     // migration is re-applied.

@@ -570,12 +570,7 @@ export default function RiderLiveGps({
         candidates.push({
           key: stop.id,
           label: stop.label,
-          kind:
-            stop.kind === "delivery"
-              ? "delivery"
-              : stop.stop_key === "hub"
-                ? "hub"
-                : "supplier",
+          kind: stop.kind === "delivery" ? "delivery" : "supplier",
           completed: false,
           point: { lat: stop.lat, lng: stop.lng },
           orderIds: stop.orders.map((order) => order.order_id),
@@ -611,7 +606,7 @@ export default function RiderLiveGps({
         }
         addCandidate({
           key: `pickup-${stop.kind}-${stop.label}-${stop.lat.toFixed(5)}-${stop.lng.toFixed(5)}`,
-          label: stop.kind === "hub" ? "Zingo hub" : stop.label,
+          label: stop.label,
           kind: stop.kind,
           completed: false,
           point: { lat: stop.lat, lng: stop.lng },

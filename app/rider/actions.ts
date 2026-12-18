@@ -221,7 +221,7 @@ function parseStops(
       continue;
     }
 
-    const kind = entry.kind === "hub" ? "hub" : "supplier";
+    const kind = "supplier" as const;
     const completedAt = asNullableString(entry.completed_at);
     stops.push({
       kind,
@@ -278,8 +278,6 @@ function parsePoolOrder(value: Json): RiderPoolOrder | null {
     delivery_lat: asNullableNumber(value.delivery_lat),
     delivery_lng: asNullableNumber(value.delivery_lng),
     zone_name: asString(value.zone_name) || "Zone",
-    hub_lat: asNullableNumber(value.hub_lat),
-    hub_lng: asNullableNumber(value.hub_lng),
     item_count: asNumber(value.item_count),
     pickup_stops: parseStops(value.pickup_stops),
     items: parsePickupItems(value.items),
@@ -340,8 +338,6 @@ function parseActiveOrder(value: Json): RiderMyOrdersPayload["active"][number] |
     delivery_lat: asNullableNumber(value.delivery_lat),
     delivery_lng: asNullableNumber(value.delivery_lng),
     zone_name: asString(value.zone_name) || "Zone",
-    hub_lat: asNullableNumber(value.hub_lat),
-    hub_lng: asNullableNumber(value.hub_lng),
     pickup_stops: parseStops(value.pickup_stops),
     items: parsePickupItems(value.items),
   };

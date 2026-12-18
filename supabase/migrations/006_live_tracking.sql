@@ -7,7 +7,7 @@
 --   * update_rider_location(order, lat, lng) — rider-only GPS heartbeat
 --   * get_live_order_tracking(phone, order_number) — customer-only snapshot
 --
--- Privacy: the customer snapshot only contains the zone hub, the customer's
+-- Privacy: the customer snapshot only contains the customer's
 -- own delivery point, and the assigned rider's name/phone/last position.
 -- Supplier names, supplier phones, purchase costs, margins, and own-vs-
 -- supplier sourcing are never returned.
@@ -155,8 +155,6 @@ BEGIN
     'delivery_lat', o.delivery_lat,
     'delivery_lng', o.delivery_lng,
     'zone_name', z.name,
-    'hub_lat', COALESCE(z.hub_lat, 22.3591),
-    'hub_lng', COALESCE(z.hub_lng, 91.8215),
     'rider_name', r.full_name,
     'rider_phone', r.phone,
     'rider_assigned', o.rider_id IS NOT NULL,

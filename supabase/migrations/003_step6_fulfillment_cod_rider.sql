@@ -66,7 +66,7 @@ GRANT EXECUTE ON FUNCTION public.admin_list_users(text) TO authenticated;
 
 -- ----------------------------------------------------------------------------
 -- mark_order_picked_up
--- Rider-only transition after collecting the packed order from the hub.
+-- Rider-only transition after collecting the packed order after pickup.
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.mark_order_picked_up(p_order_id uuid)
 RETURNS jsonb

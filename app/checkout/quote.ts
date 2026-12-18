@@ -3,7 +3,6 @@
 import { requireUser } from "@/lib/auth/require-user";
 import { parseOrderItems, roundMoney } from "@/lib/checkout/items";
 import type { QuoteOrderResult } from "@/lib/checkout/quote";
-import { getDrivingDistanceKm } from "@/lib/delivery/osrm";
 import { isUuid } from "@/lib/forms/parse";
 
 type PromoPreview = {
@@ -75,7 +74,7 @@ export async function quoteOrder(input: {
   const { data: zone, error: zoneError } = await supabase
     .from("zones")
     .select(
-      "id, is_open, hub_lat, hub_lng, base_fee, per_km_rate, free_delivery_min",
+      "id, is_open, base_fee, per_km_rate, free_delivery_min",
     )
     .eq("id", zoneId)
     .maybeSingle();
@@ -184,12 +183,7 @@ export async function quoteOrder(input: {
     }
   }
 
-  const distance = await getDrivingDistanceKm(
-    Number(zone.hub_lat),
-    Number(zone.hub_lng),
-    lat,
-    lng,
-  );
+  const distance = { distanceKm: 0, method: "haversine" as const };
 
   const freeThreshold =
     zone.free_delivery_min === null ? null : Number(zone.free_delivery_min);

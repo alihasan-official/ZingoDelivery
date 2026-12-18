@@ -94,7 +94,6 @@ export default function PickupStops({
         </p>
       )}
       {localStops.map((stop, index) => {
-        const hub = stop.kind === "hub";
         const completed = stop.completed === true;
         return (
           <div
@@ -102,9 +101,7 @@ export default function PickupStops({
             className={`rounded-xl border px-3 py-2.5 ${
               completed
                 ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"
-                : hub
-                  ? "border-brand-200 bg-brand-50 dark:border-brand-900 dark:bg-brand-950/50"
-                  : "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"
+                : "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"
             }`}
           >
             <div className="flex items-start justify-between gap-2">
@@ -113,9 +110,7 @@ export default function PickupStops({
                   className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${
                     completed
                       ? "bg-emerald-600 text-white"
-                      : hub
-                        ? "bg-brand-700 text-white"
-                        : "bg-amber-600 text-white"
+                      : "bg-amber-600 text-white"
                   }`}
                   aria-hidden="true"
                 >
@@ -123,12 +118,12 @@ export default function PickupStops({
                 </span>
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
-                    {hub ? (
+                    {false ? (
                       <Store size={13} className="text-brand-700" aria-hidden="true" />
                     ) : (
                       <Truck size={13} className="text-amber-700" aria-hidden="true" />
                     )}
-                    Stop {index + 1} · {hub ? "Zingo hub" : "Supplier"}
+                    Stop {index + 1} · {"Supplier"}
                     {completed && (
                       <span className="rounded-full bg-emerald-600 px-1.5 py-px text-[9px] font-black normal-case tracking-normal text-white">
                         Collected
@@ -145,7 +140,7 @@ export default function PickupStops({
               </div>
 
               <div className="flex shrink-0 flex-col items-end gap-1.5">
-                {!hub && stop.phone && (
+                {stop.phone && (
                   <a
                     href={`tel:${stop.phone}`}
                     className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-2 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900 dark:hover:bg-amber-900/50"

@@ -45,8 +45,6 @@ CREATE TABLE IF NOT EXISTS public.zones (
   per_km_rate numeric(10, 2) NOT NULL DEFAULT 5,
   min_order_amount numeric(10, 2) NOT NULL DEFAULT 100,
   free_delivery_min numeric(10, 2),
-  hub_lat double precision NOT NULL DEFAULT 22.3591,
-  hub_lng double precision NOT NULL DEFAULT 91.8215,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -117,6 +115,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
   subtotal numeric(10, 2) NOT NULL,
   zone_base_fee numeric(10, 2) NOT NULL,
   distance_surcharge numeric(10, 2) NOT NULL,
+  platform_fee numeric(10, 2) NOT NULL DEFAULT 0,
   total_payable numeric(10, 2) NOT NULL,
   status text NOT NULL DEFAULT 'pending'
     CONSTRAINT orders_status_check CHECK (
@@ -161,7 +160,7 @@ CREATE TABLE IF NOT EXISTS public.fulfillment_tasks (
   unit_purchase_cost numeric(10, 2) NOT NULL,
   status text NOT NULL DEFAULT 'pending'
     CONSTRAINT fulfillment_tasks_status_check CHECK (
-      status IN ('pending', 'sourced', 'at_hub', 'packed')
+      status IN ('pending', 'sourced', 'packed')
     ),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -733,22 +732,8 @@ BEGIN
     ELSE 'osrm'
   END;
 
-  v_distance := GREATEST(COALESCE(p_distance_km, 0), 0);
-
-  -- Distance can never be shorter than the straight line from the zone hub.
-  IF p_delivery_lat IS NOT NULL AND p_delivery_lng IS NOT NULL THEN
-    v_distance := GREATEST(
-      v_distance,
-      public.haversine_km(
-        v_zone.hub_lat,
-        v_zone.hub_lng,
-        p_delivery_lat,
-        p_delivery_lng
-      )::numeric
-    );
-  END IF;
-
-  v_distance := LEAST(round(v_distance, 2), 9999.99);
+  -- Distance is the client-supplied road distance (km).
+  v_distance := LEAST(round(GREATEST(COALESCE(p_distance_km, 0), 0), 2), 9999.99);
 
   -- Validate products against live DB prices, then compute the subtotal.
   -- FOR SHARE pins prices/status until this transaction finishes.
@@ -794,7 +779,7 @@ BEGIN
     v_surcharge := round(v_distance * v_zone.per_km_rate, 2);
   END IF;
 
-  v_total := round(v_subtotal + v_base_fee + v_surcharge, 2);
+  v_total := round(v_subtotal + v_base_fee + v_surcharge + 5, 2);
 
   v_order_number := 'ZG' || nextval('public.order_number_seq')::text;
 
@@ -812,6 +797,7 @@ BEGIN
     subtotal,
     zone_base_fee,
     distance_surcharge,
+    platform_fee,
     total_payable,
     status,
     payment_status
@@ -830,6 +816,7 @@ BEGIN
     v_subtotal,
     v_base_fee,
     v_surcharge,
+    5,
     v_total,
     'pending',
     'unpaid'
@@ -1227,50 +1214,48 @@ INSERT INTO public.zones (
   base_fee,
   per_km_rate,
   min_order_amount,
-  free_delivery_min,
-  hub_lat,
-  hub_lng
+  free_delivery_min
 )
 VALUES
   (
     'Zone 1 — GEC / Panchlaish / O.R. Nizam Road',
     'GEC Circle, Panchlaish, O.R. Nizam Road, Mehedibag',
-    30, 5, 100, 500, 22.3591, 91.8215
+    30, 5, 100, 500
   ),
   (
     'Zone 2 — Muradpur / Chawkbazar / Sholoshahar',
     'Muradpur, Chawkbazar, Sholoshahar, Bahaddarhat',
-    40, 6, 150, 700, 22.3591, 91.8215
+    40, 6, 150, 700
   ),
   (
     'Zone 3 — Agrabad / Kotwali / Anderkilla',
     'Agrabad, Kotwali, Anderkilla, Chittagong Port',
-    50, 6, 150, 800, 22.3591, 91.8215
+    50, 6, 150, 800
   ),
   (
     'Zone 4 — Khulshi / Nasirabad / Pahartali',
     'Khulshi, Nasirabad, Pahartali, Foy''s Lake',
-    45, 6, 150, 700, 22.3591, 91.8215
+    45, 6, 150, 700
   ),
   (
     'Zone 5 — Halishahar / Bandar / Postogola',
     'Halishahar, Bandar, Postogola, South Halishahar',
-    55, 7, 200, 900, 22.3591, 91.8215
+    55, 7, 200, 900
   ),
   (
     'Zone 6 — Sitakunda / Mirsharai / Bhatiari',
     'Sitakunda, Mirsharai, Bhatiari, Barabkunda',
-    80, 8, 300, NULL, 22.3591, 91.8215
+    80, 8, 300, NULL
   ),
   (
     'Zone 7 — Patiya / Anwara / Banshkhali',
     'Patiya, Anwara, Banshkhali, Chandanaish',
-    80, 8, 300, NULL, 22.3591, 91.8215
+    80, 8, 300, NULL
   ),
   (
     'Zone 8 — EPZ / Patenga / Airport',
     'EPZ, Patenga, Shah Amanat Airport, Patenga Sea Beach',
-    60, 7, 200, 900, 22.3591, 91.8215
+    60, 7, 200, 900
   )
 ON CONFLICT DO NOTHING;
 

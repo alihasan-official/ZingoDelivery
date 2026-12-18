@@ -216,7 +216,7 @@ CREATE POLICY trip_events_select_own_admin ON public.trip_events
 
 -- ----------------------------------------------------------------------------
 -- Internal: build (or reuse) the physical stops for one order inside a trip.
--- Shared hub/supplier stops are created once and linked to every order that
+-- Shared supplier stops are created once and linked to every order that
 -- collects there. Internal only: invoked by SECURITY DEFINER trip RPCs.
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.build_delivery_stops_for_order(
@@ -243,29 +243,21 @@ BEGIN
   SELECT
     p_trip_id,
     'pickup',
-    CASE WHEN t.source_type = 'own' THEN 'hub' ELSE 'supplier:' || t.supplier_id::text END,
-    CASE
-      WHEN t.source_type = 'own' THEN 'Zingo Central Hub'
-      ELSE COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup')
-    END,
-    CASE
-      WHEN t.source_type = 'own' THEN 'Zingo Central Hub — ' || COALESCE(z.name, 'Zone')
-      ELSE COALESCE(NULLIF(btrim(s.area), ''), 'Supplier location')
-    END,
-    CASE WHEN t.source_type = 'own' THEN NULL ELSE NULLIF(btrim(s.area), '') END,
-    CASE WHEN t.source_type = 'own' THEN NULL ELSE NULLIF(btrim(s.phone), '') END,
-    CASE WHEN t.source_type = 'own' THEN z.hub_lat ELSE s.lat END,
-    CASE WHEN t.source_type = 'own' THEN z.hub_lng ELSE s.lng END,
+    'supplier:' || t.supplier_id::text,
+    COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup'),
+    COALESCE(NULLIF(btrim(s.area), ''), 'Supplier location'),
+    NULLIF(btrim(s.area), ''),
+    NULLIF(btrim(s.phone), ''),
+    s.lat,
+    s.lng,
     NULL,
     'pending'
   FROM public.fulfillment_tasks AS t
   LEFT JOIN public.suppliers AS s ON s.id = t.supplier_id
-  LEFT JOIN public.zones AS z ON z.id = v_order.zone_id
   WHERE t.order_id = p_order_id
+    AND t.source_type = 'supplier'
   GROUP BY
-    CASE WHEN t.source_type = 'own' THEN 'hub' ELSE 'supplier:' || t.supplier_id::text END,
-    t.source_type, t.supplier_id, s.name, s.area, s.phone, s.lat, s.lng,
-    z.name, z.hub_lat, z.hub_lng
+    t.supplier_id, s.name, s.area, s.phone, s.lat, s.lng
   ON CONFLICT (trip_id, stop_key) WHERE kind = 'pickup' DO NOTHING;
 
   -- Link this order to each of its pickup stops with an item snapshot.
@@ -283,7 +275,8 @@ BEGIN
         FROM public.fulfillment_tasks AS t
         JOIN public.order_items AS oi ON oi.id = t.order_item_id
         WHERE t.order_id = p_order_id
-          AND CASE WHEN t.source_type = 'own' THEN 'hub' ELSE 'supplier:' || t.supplier_id::text END = ds.stop_key
+          AND t.source_type = 'supplier'
+          AND 'supplier:' || t.supplier_id::text = ds.stop_key
         GROUP BY oi.product_name_snapshot
       ) AS grouped
     ), '[]'::jsonb)
@@ -293,41 +286,10 @@ BEGIN
     AND EXISTS (
       SELECT 1 FROM public.fulfillment_tasks AS t
       WHERE t.order_id = p_order_id
-        AND CASE WHEN t.source_type = 'own' THEN 'hub' ELSE 'supplier:' || t.supplier_id::text END = ds.stop_key
+        AND t.source_type = 'supplier'
+        AND 'supplier:' || t.supplier_id::text = ds.stop_key
     )
   ON CONFLICT (stop_id, order_id) DO UPDATE SET items = EXCLUDED.items;
-
-  -- Fallback: an order with no fulfilment tasks still collects at the hub.
-  IF NOT EXISTS (
-    SELECT 1 FROM public.trip_stop_orders WHERE order_id = p_order_id
-  ) THEN
-    INSERT INTO public.delivery_stops (
-      trip_id, kind, stop_key, label, address, area, phone, lat, lng, order_id, status
-    )
-    SELECT
-      p_trip_id, 'pickup', 'hub', 'Zingo Central Hub',
-      'Zingo Central Hub — ' || COALESCE(z.name, 'Zone'),
-      NULL, NULL, z.hub_lat, z.hub_lng, NULL, 'pending'
-    FROM public.zones AS z
-    WHERE z.id = v_order.zone_id
-    ON CONFLICT (trip_id, stop_key) WHERE kind = 'pickup' DO NOTHING;
-
-    INSERT INTO public.trip_stop_orders (stop_id, order_id, items)
-    SELECT
-      ds.id,
-      p_order_id,
-      COALESCE((
-        SELECT jsonb_agg(
-          jsonb_build_object('name', oi.product_name_snapshot, 'quantity', oi.quantity)
-          ORDER BY oi.product_name_snapshot
-        )
-        FROM public.order_items AS oi
-        WHERE oi.order_id = p_order_id
-      ), '[]'::jsonb)
-    FROM public.delivery_stops AS ds
-    WHERE ds.trip_id = p_trip_id AND ds.kind = 'pickup' AND ds.stop_key = 'hub'
-    ON CONFLICT (stop_id, order_id) DO UPDATE SET items = EXCLUDED.items;
-  END IF;
 
   -- One delivery stop per order.
   INSERT INTO public.delivery_stops (
@@ -357,7 +319,7 @@ REVOKE ALL ON FUNCTION public.build_delivery_stops_for_order(uuid, uuid) FROM PU
 -- Internal: deterministic nearest-neighbour sequencing of the remaining
 -- (non-completed) stops. A delivery stop is only eligible once every pickup
 -- stop linked to its order has been placed or completed. Start point: last
--- completed stop, else the rider's fresh location, else the zone hub.
+-- completed stop, else the rider's fresh location, else no anchor.
 -- Distances are road estimates (Haversine x 1.35, your existing rule) at an
 -- assumed 25 km/h plus service allowances (pickup 3 min, delivery 2 min).
 -- Skipped entirely when an admin has locked any stop's sequence.
@@ -404,10 +366,6 @@ BEGIN
       AND updated_at >= now() - interval '15 minutes';
   END IF;
 
-  IF v_lat IS NULL AND v_trip.zone_id IS NOT NULL THEN
-    SELECT hub_lat, hub_lng INTO v_lat, v_lng
-    FROM public.zones WHERE id = v_trip.zone_id;
-  END IF;
 
   LOOP
     SELECT s.* INTO v_stop
@@ -1516,7 +1474,7 @@ BEGIN
           COALESCE(z.name, 'Zone') AS zone_name,
           (SELECT COUNT(*)::integer
              FROM public.order_items AS oi WHERE oi.order_id = o.id) AS item_count,
-          (SELECT COUNT(DISTINCT CASE WHEN t.source_type = 'own' THEN 'hub' ELSE 'supplier:' || t.supplier_id::text END)::integer
+          (SELECT COUNT(DISTINCT CASE WHEN t.source_type = 'supplier' THEN 'supplier:' || t.supplier_id::text END)::integer
              FROM public.fulfillment_tasks AS t WHERE t.order_id = o.id) AS pickup_stop_count
         FROM public.orders AS o
         LEFT JOIN public.zones AS z ON z.id = o.zone_id

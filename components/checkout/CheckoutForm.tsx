@@ -28,7 +28,6 @@ import type { MapPoint } from "@/components/map/mapConfig";
 import DeliveryMap from "@/components/maps/DeliveryMap";
 import { useCart } from "@/context/CartContext";
 import type { QuoteOrderResult } from "@/lib/checkout/quote";
-import { haversineKm } from "@/lib/delivery/geo";
 import { emptyFormState } from "@/lib/forms/types";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type { UserAddressRow, ZoneRow } from "@/types/database";
@@ -188,18 +187,12 @@ export default function CheckoutForm({
     );
   };
 
-  const hub = useMemo<MapPoint>(
-    () => ({
-      lat: zone ? Number(zone.hub_lat) : 22.3569,
-      lng: zone ? Number(zone.hub_lng) : 91.7832,
-    }),
-    [zone],
+  const center = useMemo<MapPoint>(
+    () => ({ lat: 22.3569, lng: 91.7832 }),
+    [],
   );
 
-  const straightKm =
-    zone && point
-      ? haversineKm(hub.lat, hub.lng, point.lat, point.lng)
-      : null;
+  const straightKm = null;
 
   const payload = JSON.stringify(
     items.map((item) => ({ product_id: item.id, quantity: item.quantity })),
@@ -1176,7 +1169,7 @@ export default function CheckoutForm({
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-6">
               <DeliveryMap
-                hub={hub}
+                hub={center}
                 value={draftPoint}
                 onChange={(next) => {
                   setDraftPoint(next);

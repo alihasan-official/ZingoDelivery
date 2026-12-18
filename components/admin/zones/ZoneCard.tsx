@@ -103,34 +103,6 @@ export default function ZoneCard({ zone }: { zone: ZoneRow }) {
             />
           </div>
 
-          <div>
-            <label className={adminLabel}>Hub latitude</label>
-            <input
-              name="hub_lat"
-              type="number"
-              required
-              min={-90}
-              max={90}
-              step="0.000001"
-              defaultValue={Number(zone.hub_lat)}
-              className={adminInput}
-            />
-          </div>
-
-          <div>
-            <label className={adminLabel}>Hub longitude</label>
-            <input
-              name="hub_lng"
-              type="number"
-              required
-              min={-180}
-              max={180}
-              step="0.000001"
-              defaultValue={Number(zone.hub_lng)}
-              className={adminInput}
-            />
-          </div>
-
           <div className="sm:col-span-2 lg:col-span-3">
             <label className={adminLabel}>Areas description</label>
             <textarea

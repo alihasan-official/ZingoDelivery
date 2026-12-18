@@ -26,7 +26,7 @@
 --   SELECT cron.unschedule('website-imports-auto-sync');
 --
 -- Run after 042_website_importer.sql. Applying migrations automatically:
--- `npm run setup:website-importer` (local) or the GitHub Action
+-- `npm run setup:website-importer` (local) or the CI workflow
 -- apply-supabase-migrations.yml (on push) both use
 -- scripts/apply-migrations.mjs with a Supabase access token.
 -- ============================================================================

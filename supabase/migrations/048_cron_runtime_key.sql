@@ -30,7 +30,7 @@ ALTER TABLE public.website_import_settings
   ADD COLUMN IF NOT EXISTS service_key_at timestamptz;
 
 COMMENT ON COLUMN public.website_import_settings.service_key IS
-  'Verified server-side Supabase service key, written by .github/workflows/repair-service-key.yml. Read at runtime only through importer_runtime_config() with the scheduler secret. Never exposed to browsers.';
+  'Verified server-side Supabase service key, written by the repair-service-key workflow. Read at runtime only through importer_runtime_config() with the scheduler secret. Never exposed to browsers.';
 
 CREATE OR REPLACE FUNCTION public.importer_runtime_config(p_secret text)
 RETURNS jsonb

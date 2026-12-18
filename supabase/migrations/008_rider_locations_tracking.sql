@@ -519,8 +519,6 @@ BEGIN
     'delivery_lat', o.delivery_lat,
     'delivery_lng', o.delivery_lng,
     'zone_name', z.name,
-    'hub_lat', COALESCE(z.hub_lat, 22.3591),
-    'hub_lng', COALESCE(z.hub_lng, 91.8215),
     'rider_id', o.rider_id,
     'rider_name', r.full_name,
     'rider_phone', r.phone,

@@ -53,7 +53,6 @@ const FULFILLMENT_TONE: Record<
 > = {
   pending: "slate",
   sourced: "blue",
-  at_hub: "amber",
   packed: "emerald",
 };
 

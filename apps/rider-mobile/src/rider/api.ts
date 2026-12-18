@@ -86,7 +86,7 @@ function parsePickupStops(value: unknown): PickupStop[] {
     }
     const completedAt = asNullableString(entry.completed_at);
     stops.push({
-      kind: entry.kind === "hub" ? "hub" : "supplier",
+      kind: "supplier",
       label: asString(entry.label),
       area: asNullableString(entry.area),
       phone: asNullableString(entry.phone),

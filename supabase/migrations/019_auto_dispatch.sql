@@ -234,12 +234,11 @@ BEGIN
       o.total_payable,
       o.pool_notified_at,
       COALESCE((
-        SELECT array_agg(DISTINCT CASE
-          WHEN t.source_type = 'own' THEN 'hub'
-          ELSE 'supplier:' || t.supplier_id::text
-        END)
+        SELECT array_agg(DISTINCT 'supplier:' || t.supplier_id::text)
         FROM public.fulfillment_tasks AS t
         WHERE t.order_id = o.id
+          AND t.source_type = 'supplier'
+          AND t.supplier_id IS NOT NULL
       ), ARRAY[]::text[]) AS pickup_stop_keys
     FROM public.orders AS o
     LEFT JOIN public.zones AS z ON z.id = o.zone_id

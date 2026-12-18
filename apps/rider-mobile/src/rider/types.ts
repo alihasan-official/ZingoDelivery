@@ -30,7 +30,7 @@ export type ItemLine = {
 };
 
 export type PickupStop = {
-  kind: "hub" | "supplier";
+  kind: "supplier";
   label: string;
   area: string | null;
   phone: string | null;

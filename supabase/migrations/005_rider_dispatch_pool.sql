@@ -94,19 +94,10 @@ BEGIN
       ) AS stops
       FROM (
         SELECT
-          CASE WHEN grouped.source_type = 'own' THEN 'hub' ELSE 'supplier' END AS kind,
-          CASE
-            WHEN grouped.source_type = 'own' THEN 'Zingo Central Hub'
-            ELSE COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup')
-          END AS label,
-          CASE
-            WHEN grouped.source_type = 'own' THEN 'Collect packed own-stock items'
-            ELSE NULLIF(btrim(s.area), '')
-          END AS area,
-          CASE
-            WHEN grouped.source_type = 'own' THEN NULL
-            ELSE NULLIF(btrim(s.phone), '')
-          END AS phone,
+          'supplier' AS kind,
+          COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup') AS label,
+          NULLIF(btrim(s.area), '') AS area,
+          NULLIF(btrim(s.phone), '') AS phone,
           COALESCE(
             jsonb_agg(
               jsonb_build_object(
@@ -224,19 +215,10 @@ BEGIN
           ) AS stops
           FROM (
             SELECT
-              CASE WHEN grouped.source_type = 'own' THEN 'hub' ELSE 'supplier' END AS kind,
-              CASE
-                WHEN grouped.source_type = 'own' THEN 'Zingo Central Hub'
-                ELSE COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup')
-              END AS label,
-              CASE
-                WHEN grouped.source_type = 'own' THEN 'Collect packed own-stock items'
-                ELSE NULLIF(btrim(s.area), '')
-              END AS area,
-              CASE
-                WHEN grouped.source_type = 'own' THEN NULL
-                ELSE NULLIF(btrim(s.phone), '')
-              END AS phone,
+              'supplier' AS kind,
+              COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup') AS label,
+              NULLIF(btrim(s.area), '') AS area,
+              NULLIF(btrim(s.phone), '') AS phone,
               COALESCE(
                 jsonb_agg(
                   jsonb_build_object('name', oi.product_name_snapshot, 'quantity', grouped.quantity)
@@ -252,12 +234,13 @@ BEGIN
                 SUM(t.quantity)::integer AS quantity
               FROM public.fulfillment_tasks AS t
               WHERE t.order_id = o.id
+                AND t.source_type = 'supplier'
               GROUP BY t.source_type, t.supplier_id, t.order_item_id
             ) AS grouped
             JOIN public.order_items AS oi ON oi.id = grouped.order_item_id
             LEFT JOIN public.suppliers AS s ON s.id = grouped.supplier_id
             GROUP BY
-              grouped.source_type,
+              grouped.supplier_id,
               COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup'),
               NULLIF(btrim(s.area), ''),
               NULLIF(btrim(s.phone), '')

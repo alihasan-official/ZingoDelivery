@@ -7,7 +7,6 @@ import {
   MapPin,
   Package,
   ShieldAlert,
-  Store,
   Truck,
   UserRound,
   X,
@@ -249,12 +248,8 @@ export default function NewRequestSheet({
                   </span>
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
-                      {stop.kind === "hub" ? (
-                        <Store size={11} aria-hidden="true" />
-                      ) : (
-                        <Truck size={11} aria-hidden="true" />
-                      )}
-                      {stop.kind === "hub" ? "Zingo hub" : "Supplier"}
+                      <Truck size={11} aria-hidden="true" />
+                      {"Supplier"}
                     </span>
                     <span className="mt-0.5 block truncate text-sm font-bold text-content">
                       {stop.label}

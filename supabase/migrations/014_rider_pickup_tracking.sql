@@ -18,7 +18,7 @@ $$;
 
 -- ----------------------------------------------------------------------------
 -- 1. Per-stop pickup completions (one row per ticked pickup stop)
---    stop_key: 'hub' for own-stock, 'supplier:<supplier_id>' otherwise.
+--    stop_key: 'supplier:<supplier_id>' for supplier pickup stops.
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.rider_pickup_completions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -118,10 +118,8 @@ BEGIN
     SELECT 1
     FROM public.fulfillment_tasks AS t
     WHERE t.order_id = p_order_id
-      AND (
-        (t.source_type = 'own' AND p_stop_key = 'hub')
-        OR (t.source_type = 'supplier' AND p_stop_key = 'supplier:' || t.supplier_id::text)
-      )
+      AND t.source_type = 'supplier'
+      AND p_stop_key = 'supplier:' || t.supplier_id::text
   ) INTO v_valid;
 
   IF NOT COALESCE(v_valid, false) THEN
@@ -197,8 +195,6 @@ BEGIN
             'delivery_lat', o.delivery_lat,
             'delivery_lng', o.delivery_lng,
             'zone_name', COALESCE(z.name, 'Zone'),
-            'hub_lat', z.hub_lat,
-            'hub_lng', z.hub_lng,
             'pickup_stops', COALESCE(stop_stats.stops, '[]'::jsonb),
             'items', COALESCE(item_stats.items, '[]'::jsonb)
           ) AS order_row,
@@ -231,37 +227,19 @@ BEGIN
                 'lng', stop.lng,
                 'items', stop.items
               )
-              ORDER BY stop.kind DESC, stop.label ASC
+              ORDER BY stop.label ASC
             ),
             '[]'::jsonb
           ) AS stops
           FROM (
             SELECT
-              CASE WHEN grouped.source_type = 'own' THEN 'hub' ELSE 'supplier' END AS kind,
-              CASE
-                WHEN grouped.source_type = 'own' THEN 'hub'
-                ELSE 'supplier:' || grouped.supplier_id::text
-              END AS stop_key,
-              CASE
-                WHEN grouped.source_type = 'own' THEN 'Zingo Central Hub'
-                ELSE COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup')
-              END AS label,
-              CASE
-                WHEN grouped.source_type = 'own' THEN 'Collect packed own-stock items'
-                ELSE NULLIF(btrim(s.area), '')
-              END AS area,
-              CASE
-                WHEN grouped.source_type = 'own' THEN NULL
-                ELSE NULLIF(btrim(s.phone), '')
-              END AS phone,
-              CASE
-                WHEN grouped.source_type = 'own' THEN z2.hub_lat
-                ELSE s.lat
-              END AS lat,
-              CASE
-                WHEN grouped.source_type = 'own' THEN z2.hub_lng
-                ELSE s.lng
-              END AS lng,
+              'supplier' AS kind,
+              'supplier:' || grouped.supplier_id::text AS stop_key,
+              COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup') AS label,
+              NULLIF(btrim(s.area), '') AS area,
+              NULLIF(btrim(s.phone), '') AS phone,
+              s.lat AS lat,
+              s.lng AS lng,
               c.completed_at AS completed_at,
               COALESCE(
                 jsonb_agg(
@@ -278,25 +256,19 @@ BEGIN
                 SUM(t.quantity)::integer AS quantity
               FROM public.fulfillment_tasks AS t
               WHERE t.order_id = o.id
+                AND t.source_type = 'supplier'
               GROUP BY t.source_type, t.supplier_id, t.order_item_id
             ) AS grouped
             JOIN public.order_items AS oi ON oi.id = grouped.order_item_id
             LEFT JOIN public.suppliers AS s ON s.id = grouped.supplier_id
-            LEFT JOIN public.zones AS z2 ON z2.id = o.zone_id
             LEFT JOIN public.rider_pickup_completions AS c
               ON c.order_id = o.id
-             AND c.stop_key = CASE
-                   WHEN grouped.source_type = 'own' THEN 'hub'
-                   ELSE 'supplier:' || grouped.supplier_id::text
-                 END
+             AND c.stop_key = 'supplier:' || grouped.supplier_id::text
             GROUP BY
-              grouped.source_type,
               grouped.supplier_id,
               COALESCE(NULLIF(btrim(s.name), ''), 'Supplier pickup'),
               NULLIF(btrim(s.area), ''),
               NULLIF(btrim(s.phone), ''),
-              z2.hub_lat,
-              z2.hub_lng,
               s.lat,
               s.lng,
               c.completed_at

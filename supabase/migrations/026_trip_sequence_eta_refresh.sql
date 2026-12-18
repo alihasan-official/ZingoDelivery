@@ -5,7 +5,7 @@
 --      sequence_delivery_trip() a permanent no-op, so eta_minutes stayed
 --      stale after stops were completed. Locked routes now keep their
 --      optimized order but recompute remaining ETAs from the last
---      completed stop (or a fresh rider location, else the zone hub).
+--      completed stop (or a fresh rider location, else no anchor).
 --   2. add_order_to_trip() inserts new stops at sequence 0; on a locked
 --      trip the old no-op left them unsequenced (sorting first). Pending
 --      stops are now unlocked and fully re-sequenced in that case only.
@@ -55,8 +55,8 @@ BEGIN
     ELSE
       -- Locked route: keep the optimized stop order, but recompute the
       -- remaining ETAs from the last completed stop (or a fresh rider
-      -- location within 2 minutes, else the zone hub) instead of leaving
-      -- stale cumulative values from the original anchor.
+      -- location within 2 minutes) instead of leaving stale cumulative
+      -- values from the original anchor.
       SELECT lat, lng INTO v_lat, v_lng
       FROM public.delivery_stops
       WHERE trip_id = p_trip_id
@@ -72,10 +72,6 @@ BEGIN
           AND updated_at >= now() - interval '2 minutes';
       END IF;
 
-      IF v_lat IS NULL AND v_trip.zone_id IS NOT NULL THEN
-        SELECT hub_lat, hub_lng INTO v_lat, v_lng
-        FROM public.zones WHERE id = v_trip.zone_id;
-      END IF;
 
       v_cum_km := 0;
       v_cum_min := 0;
@@ -126,10 +122,6 @@ BEGIN
       AND updated_at >= now() - interval '2 minutes';
   END IF;
 
-  IF v_lat IS NULL AND v_trip.zone_id IS NOT NULL THEN
-    SELECT hub_lat, hub_lng INTO v_lat, v_lng
-    FROM public.zones WHERE id = v_trip.zone_id;
-  END IF;
 
   LOOP
     SELECT s.* INTO v_stop

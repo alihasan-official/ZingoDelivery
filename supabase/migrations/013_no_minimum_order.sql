@@ -159,22 +159,8 @@ BEGIN
     ELSE 'osrm'
   END;
 
-  v_distance := GREATEST(COALESCE(p_distance_km, 0), 0);
-
-  -- Distance can never be shorter than the straight line from the zone hub.
-  IF p_delivery_lat IS NOT NULL AND p_delivery_lng IS NOT NULL THEN
-    v_distance := GREATEST(
-      v_distance,
-      public.haversine_km(
-        v_zone.hub_lat,
-        v_zone.hub_lng,
-        p_delivery_lat,
-        p_delivery_lng
-      )::numeric
-    );
-  END IF;
-
-  v_distance := LEAST(round(v_distance, 2), 9999.99);
+  -- Distance is the client-supplied road distance (km).
+  v_distance := LEAST(round(GREATEST(COALESCE(p_distance_km, 0), 0), 2), 9999.99);
 
   -- Validate products against live DB prices, then compute the subtotal.
   -- FOR SHARE pins prices/status until this transaction finishes.
@@ -219,7 +205,7 @@ BEGIN
     v_surcharge := round(v_distance * v_zone.per_km_rate, 2);
   END IF;
 
-  v_total := round(v_subtotal + v_base_fee + v_surcharge, 2);
+  v_total := round(v_subtotal + v_base_fee + v_surcharge + 5, 2);
 
   v_order_number := 'ZG' || nextval('public.order_number_seq')::text;
 
@@ -237,6 +223,7 @@ BEGIN
     subtotal,
     zone_base_fee,
     distance_surcharge,
+    platform_fee,
     total_payable,
     status,
     payment_status
@@ -255,6 +242,7 @@ BEGIN
     v_subtotal,
     v_base_fee,
     v_surcharge,
+    5,
     v_total,
     'pending',
     'unpaid'

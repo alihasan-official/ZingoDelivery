@@ -5,7 +5,7 @@
 -- tracking UI needs to stop guessing:
 --   rider_accuracy_meters / rider_location_source / rider_is_stale
 --     -- actual fix quality; stale means no fresh GPS for 60s. The UI must
---        never substitute the hub for a missing fix.
+--        never substitute a fixed location for a missing fix.
 --   my_stop_status / pickup_state
 --     -- whether MY parcel has actually been collected (trip: every pickup
 --        stop for my order completed; legacy: out_for_delivery).
@@ -54,8 +54,6 @@ BEGIN
     'delivery_lat', o.delivery_lat,
     'delivery_lng', o.delivery_lng,
     'zone_name', z.name,
-    'hub_lat', COALESCE(z.hub_lat, 22.3591),
-    'hub_lng', COALESCE(z.hub_lng, 91.8215),
     'rider_id', o.rider_id,
     'rider_name', r.full_name,
     'rider_phone', r.phone,

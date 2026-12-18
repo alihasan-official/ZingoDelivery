@@ -180,12 +180,12 @@ BEGIN
                 (
                   SELECT COUNT(*)
                   FROM (
-                    SELECT DISTINCT CASE WHEN t.source_type = 'own' THEN 'hub' ELSE 'supplier:' || t.supplier_id::text END AS k
+                    SELECT DISTINCT 'supplier:' || t.supplier_id::text AS k
                     FROM public.fulfillment_tasks AS t
                     WHERE t.order_id = o.id
                   ) AS mine
                   JOIN (
-                    SELECT DISTINCT CASE WHEN t.source_type = 'own' THEN 'hub' ELSE 'supplier:' || t.supplier_id::text END AS k
+                    SELECT DISTINCT 'supplier:' || t.supplier_id::text AS k
                     FROM public.fulfillment_tasks AS t
                     WHERE t.order_id = ANY (v_cluster)
                   ) AS theirs ON theirs.k = mine.k

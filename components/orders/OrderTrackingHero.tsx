@@ -478,12 +478,8 @@ export default function OrderTrackingHero({
   ]);
 
   const hubPoint = useMemo<MapPoint | null>(() => {
-    if (tracking === null) {
-      return null;
-    }
-
-    return { lat: tracking.hub_lat, lng: tracking.hub_lng };
-  }, [tracking]);
+    return null;
+  }, []);
 
   const customerPoint = useMemo<MapPoint | null>(() => {
     if (

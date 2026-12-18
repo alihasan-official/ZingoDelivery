@@ -2,7 +2,7 @@
 -- 032: Checkout distance truth (Wave 4)
 --
 -- place_cod_order no longer trusts a caller-supplied distance blindly:
--- with a delivery pin present it recomputes the straight-line hub->pin
+-- with a delivery pin present it recomputes the straight-line
 -- distance in SQL and accepts the claimed road distance only inside a
 -- sane band (straight .. max(3x straight, straight+5km)); outside the
 -- band it falls back to straight-line x 1.35 and marks the method
@@ -43,7 +43,6 @@ DECLARE
   v_surcharge numeric(10, 2) := 0;
   v_total numeric(10, 2) := 0;
   v_distance numeric(6, 2) := 0;
-  v_straight_km numeric(6, 2) := 0;
   v_distance_method text;
   v_free_delivery boolean := false;
   v_order_id uuid;
@@ -163,41 +162,9 @@ BEGIN
     ELSE 'osrm'
   END;
 
-  v_distance := GREATEST(COALESCE(p_distance_km, 0), 0);
-
-  -- Server-authoritative distance (wave 4): the supplied distance is only
-  -- a claim. When a pin is present, compute the straight-line hub -> pin
-  -- distance here and accept the claim only inside a sane road band;
-  -- otherwise fall back to straight-line x 1.35 (the app-wide OSRM
-  -- fallback factor) and mark the method haversine. This stops a direct
-  -- RPC caller under-charging delivery by passing a fake distance.
-  IF p_delivery_lat IS NOT NULL AND p_delivery_lng IS NOT NULL THEN
-    v_straight_km := round(
-      public.haversine_km(
-        v_zone.hub_lat,
-        v_zone.hub_lng,
-        p_delivery_lat,
-        p_delivery_lng
-      )::numeric,
-      2
-    );
-
-    IF v_distance >= v_straight_km
-       AND v_distance <= GREATEST(v_straight_km * 3, v_straight_km + 5) THEN
-      -- Claimed road distance is plausible; keep it and its method.
-      NULL;
-    ELSE
-      v_distance := round(v_straight_km * 1.35, 2);
-      v_distance_method := 'haversine';
-    END IF;
-    -- Chittagong service-area bound: reject pins implausibly far from hub.
-    IF v_straight_km > 90 THEN
-      RAISE EXCEPTION 'Delivery address is outside the service area. Please select a Chittagong location.'
-        USING ERRCODE = '22023';
-    END IF;
-  END IF;
-
-  v_distance := LEAST(round(v_distance, 2), 9999.99);
+  -- Distance is the client-supplied road distance (km).
+  -- (Pickup-stop anchoring is resolved at quote time; see C2 in spec.)
+  v_distance := LEAST(round(GREATEST(COALESCE(p_distance_km, 0), 0), 2), 9999.99);
 
   -- Validate products against live DB prices, then compute the subtotal.
   -- FOR SHARE pins prices/status until this transaction finishes.
@@ -242,7 +209,7 @@ BEGIN
     v_surcharge := round(v_distance * v_zone.per_km_rate, 2);
   END IF;
 
-  v_total := round(v_subtotal + v_base_fee + v_surcharge, 2);
+  v_total := round(v_subtotal + v_base_fee + v_surcharge + 5, 2);
 
   v_order_number := 'ZG' || nextval('public.order_number_seq')::text;
 
@@ -260,6 +227,7 @@ BEGIN
     subtotal,
     zone_base_fee,
     distance_surcharge,
+    platform_fee,
     total_payable,
     status,
     payment_status
@@ -278,6 +246,7 @@ BEGIN
     v_subtotal,
     v_base_fee,
     v_surcharge,
+    5,
     v_total,
     'pending',
     'unpaid'

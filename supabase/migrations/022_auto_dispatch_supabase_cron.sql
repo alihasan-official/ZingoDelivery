@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Migration: 022_auto_dispatch_supabase_cron.sql
 -- Optional scheduler: instead of an external cron service (cron-job.org,
--- Vercel Cron, GitHub Actions), Supabase itself calls the auto-dispatch
+-- Vercel Cron, CI Actions), Supabase itself calls the auto-dispatch
 -- endpoint every minute via pg_cron + pg_net.
 --
 -- Pieces:

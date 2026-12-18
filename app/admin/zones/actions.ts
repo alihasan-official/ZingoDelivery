@@ -61,16 +61,6 @@ export async function saveZone(
     freeDeliveryMin = parsed.value;
   }
 
-  const hubLat = readDecimal(formData, "hub_lat");
-  if (hubLat === null || hubLat < -90 || hubLat > 90) {
-    return { error: "Hub latitude must be between -90 and 90.", success: null };
-  }
-
-  const hubLng = readDecimal(formData, "hub_lng");
-  if (hubLng === null || hubLng < -180 || hubLng > 180) {
-    return { error: "Hub longitude must be between -180 and 180.", success: null };
-  }
-
   const areas = readOptionalString(formData, "areas_description");
   if (areas && areas.length > 2000) {
     return { error: "Areas description is too long.", success: null };
@@ -83,8 +73,6 @@ export async function saveZone(
       per_km_rate: perKmRate.value,
       min_order_amount: minOrder.value,
       free_delivery_min: freeDeliveryMin,
-      hub_lat: hubLat,
-      hub_lng: hubLng,
       areas_description: areas,
     })
     .eq("id", id);

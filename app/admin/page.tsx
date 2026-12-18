@@ -57,7 +57,7 @@ export default async function AdminDashboardPage() {
       supabase
         .from("fulfillment_tasks")
         .select("*", { count: "exact", head: true })
-        .in("status", ["pending", "sourced", "at_hub"]),
+        .in("status", ["pending", "sourced"]),
       supabase
         .from("orders")
         .select("*", { count: "exact", head: true })

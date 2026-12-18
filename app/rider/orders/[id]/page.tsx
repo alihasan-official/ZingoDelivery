@@ -45,12 +45,12 @@ function extractStops(payload: Json, orderId: string): RiderPickupStop[] {
     const out: RiderPickupStop[] = [];
     for (const s of stops) {
       if (!isObject(s)) continue;
-      const kind = s.kind === "hub" ? "hub" : "supplier";
+      const kind = "supplier" as const;
       const itemsRaw = Array.isArray(s.items) ? s.items : [];
       const completedAt = typeof s.completed_at === "string" ? s.completed_at : null;
       out.push({
         kind,
-        label: typeof s.label === "string" ? s.label : kind === "hub" ? "Zingo Central Hub" : "Supplier pickup",
+        label: typeof s.label === "string" ? s.label : "Supplier pickup",
         area: typeof s.area === "string" ? s.area : null,
         phone: typeof s.phone === "string" ? s.phone : null,
         lat: typeof s.lat === "number" && Number.isFinite(s.lat) ? s.lat : null,
@@ -204,7 +204,7 @@ export default async function RiderOrderPage({
     order.zone_id
       ? supabase
           .from("zones")
-          .select("name, hub_lat, hub_lng")
+          .select("name")
           .eq("id", order.zone_id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -267,8 +267,6 @@ export default async function RiderOrderPage({
         delivery_lat: order.delivery_lat,
         delivery_lng: order.delivery_lng,
         zone_name: zone?.name ?? "Zone",
-        hub_lat: zone?.hub_lat ?? null,
-        hub_lng: zone?.hub_lng ?? null,
         pickup_stops: pickupStops,
         items: items.map((item) => ({
           name: item.product_name_snapshot,
