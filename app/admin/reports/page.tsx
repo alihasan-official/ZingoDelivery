@@ -222,6 +222,27 @@ export default async function AdminReportsPage({
   const loadError = orderResult.error ?? detailError;
   const orderCount = orders.length;
 
+  const { data: platformFeeRowsRaw } = await supabase
+    .from("platform_fee_submissions" as never)
+    .select("rider_id, day, delivered_count, amount, submitted_at")
+    .gte("day", range.fromIso.slice(0, 10))
+    .lte("day", range.toIso.slice(0, 10))
+    .order("day", { ascending: false });
+  const platformFeeRows = (platformFeeRowsRaw ?? []) as unknown as Array<{
+    rider_id: string;
+    day: string;
+    delivered_count: number;
+    amount: number;
+    submitted_at: string;
+  }>;
+  const riderIds = Array.from(new Set(platformFeeRows.map((r) => r.rider_id)));
+  const { data: riderProfiles } = riderIds.length > 0
+    ? await supabase.from("profiles").select("id, full_name, phone").in("id", riderIds)
+    : { data: [] as Array<{ id: string; full_name: string | null; phone: string | null }> };
+  const riderNameById = new Map(
+    (riderProfiles ?? []).map((p) => [p.id, p.full_name || p.phone || p.id.slice(0, 8)]),
+  );
+
   let productRevenue = 0;
   let productCogs = 0;
   let deliveryRevenue = 0;
@@ -622,6 +643,41 @@ export default async function AdminReportsPage({
             );
           })}
         </div>
+      </section>
+
+      <section className="mt-4 rounded-2xl border border-line bg-surface p-4 shadow-soft sm:p-5">
+        <h2 className="text-base font-bold text-content">Platform fee submissions</h2>
+        <p className="mt-0.5 text-xs text-muted">
+          5 taka per delivered order. Rider submissions for the selected window.
+        </p>
+        {platformFeeRows.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">No platform fee submissions in this window.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-line text-xs uppercase tracking-wide text-muted">
+                  <th className="px-2 py-2">Rider</th>
+                  <th className="px-2 py-2">Day</th>
+                  <th className="px-2 py-2">Delivered</th>
+                  <th className="px-2 py-2">Total (5×)</th>
+                  <th className="px-2 py-2">Submitted</th>
+                </tr>
+              </thead>
+              <tbody>
+                {platformFeeRows.map((row) => (
+                  <tr key={`${row.rider_id}-${row.day}`} className="border-b border-line/60">
+                    <td className="px-2 py-2 font-medium text-content">{riderNameById.get(row.rider_id) ?? row.rider_id.slice(0, 8)}</td>
+                    <td className="px-2 py-2 text-muted">{row.day}</td>
+                    <td className="px-2 py-2 text-content">{row.delivered_count}</td>
+                    <td className="px-2 py-2 font-semibold text-content">{formatBdt(row.amount)}</td>
+                    <td className="px-2 py-2 text-emerald-700">Submitted</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <p className="mt-4 rounded-2xl bg-surface-2 px-3 py-2.5 text-xs text-muted">
