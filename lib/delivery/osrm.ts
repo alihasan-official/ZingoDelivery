@@ -1,4 +1,11 @@
 import { haversineRoadKm, ROAD_FACTOR } from "@/lib/delivery/geo";
+import {
+  GEO_USER_AGENT,
+  TtlLruCache,
+  UpstreamGate,
+  getOsrmOrigin,
+  singleFlight,
+} from "@/lib/geo/upstream";
 
 export type DistanceMethod = "osrm" | "haversine";
 
@@ -7,68 +14,33 @@ export type DeliveryDistance = {
   method: DistanceMethod;
 };
 
-const OSRM_BASE = "https://router.project-osrm.org/route/v1/driving";
-const OSRM_TIMEOUT_MS = 3500;
-const USER_AGENT = "ZingoDelivery-CTG/1.0";
-
-type OsrmResponse = {
-  code?: string;
-  routes?: { distance?: number }[];
-};
-
-/**
- * Driving distance from the zone hub to the delivery pin. Calls the public
- * OSRM server with a 3.5s timeout and falls back to straight-line distance
- * multiplied by 1.35 when the service is slow, offline, or returns an error.
- */
-export async function getDrivingDistanceKm(
-  hubLat: number,
-  hubLng: number,
-  lat: number,
-  lng: number,
-): Promise<DeliveryDistance> {
-  const fallbackKm = haversineRoadKm(hubLat, hubLng, lat, lng);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), OSRM_TIMEOUT_MS);
-
-  try {
-    const url =
-      `${OSRM_BASE}/${hubLng},${hubLat};${lng},${lat}` +
-      "?overview=false&alternatives=false&steps=false";
-
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      return { distanceKm: fallbackKm, method: "haversine" };
-    }
-
-    const data = (await response.json()) as OsrmResponse;
-    const metres = data.code === "Ok" ? data.routes?.[0]?.distance : undefined;
-
-    if (typeof metres !== "number" || !Number.isFinite(metres) || metres <= 0) {
-      return { distanceKm: fallbackKm, method: "haversine" };
-    }
-
-    return {
-      distanceKm: Math.max(metres / 1000, haversineRoadKm(hubLat, hubLng, lat, lng) / ROAD_FACTOR),
-      method: "osrm",
-    };
-  } catch {
-    return { distanceKm: fallbackKm, method: "haversine" };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export type OsrmMatrix = {
   /** Seconds between every pair of points; index 0 is the start point. */
   durationsSec: number[][];
   /** Metres between every pair of points; index 0 is the start point. */
   distancesM: number[][];
+};
+
+const OSRM_TIMEOUT_MS = 3500;
+// Shared public demo instances stay behind a small throttle/cooldown. Setting
+// OSRM_BASE_URL to a self-hosted origin bypasses both.
+const PUBLIC_OSRM_MIN_INTERVAL_MS = 500;
+const PUBLIC_OSRM_COOLDOWN_MS = 15_000;
+const DISTANCE_CACHE_TTL_MS = 10 * 60_000;
+const MATRIX_CACHE_TTL_MS = 60_000;
+
+const publicOsrmGate = new UpstreamGate(PUBLIC_OSRM_MIN_INTERVAL_MS);
+const distanceCache = new TtlLruCache<DeliveryDistance>(
+  500,
+  DISTANCE_CACHE_TTL_MS,
+);
+const distanceInFlight = new Map<string, Promise<DeliveryDistance>>();
+const matrixCache = new TtlLruCache<OsrmMatrix>(100, MATRIX_CACHE_TTL_MS);
+const matrixInFlight = new Map<string, Promise<OsrmMatrix | null>>();
+
+type OsrmResponse = {
+  code?: string;
+  routes?: { distance?: number }[];
 };
 
 type OsrmTableResponse = {
@@ -77,11 +49,120 @@ type OsrmTableResponse = {
   distances?: (number | null)[][];
 };
 
+function roundCoordinate(value: number): string {
+  return value.toFixed(5);
+}
+
+async function fetchDrivingDistance(
+  hubLat: number,
+  hubLng: number,
+  lat: number,
+  lng: number,
+): Promise<DeliveryDistance> {
+  const fallbackKm = haversineRoadKm(hubLat, hubLng, lat, lng);
+  const fallback: DeliveryDistance = {
+    distanceKm: fallbackKm,
+    method: "haversine",
+  };
+
+  const { origin, isPublicDemo } = getOsrmOrigin();
+  if (isPublicDemo) {
+    if (publicOsrmGate.isCoolingDown()) {
+      return fallback;
+    }
+    const turn = await publicOsrmGate.waitTurn();
+    if (!turn) {
+      return fallback;
+    }
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), OSRM_TIMEOUT_MS);
+
+  try {
+    const url =
+      `${origin}/route/v1/driving/${hubLng},${hubLat};${lng},${lat}` +
+      "?overview=false&alternatives=false&steps=false";
+
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { "User-Agent": GEO_USER_AGENT, Accept: "application/json" },
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      if (isPublicDemo) {
+        publicOsrmGate.coolDown(PUBLIC_OSRM_COOLDOWN_MS);
+      }
+      return fallback;
+    }
+
+    const data = (await response.json()) as OsrmResponse;
+    const metres = data.code === "Ok" ? data.routes?.[0]?.distance : undefined;
+
+    if (typeof metres !== "number" || !Number.isFinite(metres) || metres <= 0) {
+      if (isPublicDemo) {
+        publicOsrmGate.coolDown(PUBLIC_OSRM_COOLDOWN_MS);
+      }
+      return fallback;
+    }
+
+    return {
+      distanceKm: Math.max(
+        metres / 1000,
+        haversineRoadKm(hubLat, hubLng, lat, lng) / ROAD_FACTOR,
+      ),
+      method: "osrm",
+    };
+  } catch {
+    if (isPublicDemo) {
+      publicOsrmGate.coolDown(PUBLIC_OSRM_COOLDOWN_MS);
+    }
+    return fallback;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Driving distance from the zone hub to the delivery pin. Calls the configured
+ * OSRM origin (public demo by default, self-hosted when OSRM_BASE_URL is set)
+ * with a 3.5s timeout, TTL cache, in-flight deduplication and a 15s failure
+ * cooldown. Falls back to straight-line distance multiplied by 1.35 when the
+ * service is slow, offline, or returns an error.
+ */
+export async function getDrivingDistanceKm(
+  hubLat: number,
+  hubLng: number,
+  lat: number,
+  lng: number,
+): Promise<DeliveryDistance> {
+  const key = [
+    roundCoordinate(hubLat),
+    roundCoordinate(hubLng),
+    roundCoordinate(lat),
+    roundCoordinate(lng),
+  ].join(",");
+
+  const cached = distanceCache.get(key);
+  if (cached) {
+    return cached;
+  }
+
+  return singleFlight(distanceInFlight, key, async () => {
+    const result = await fetchDrivingDistance(hubLat, hubLng, lat, lng);
+    if (result.method === "osrm") {
+      distanceCache.set(key, result);
+    }
+    return result;
+  });
+}
+
 /**
  * Driving duration/distance matrix from the OSRM Table API for the start
- * point plus the given stop coordinates. Same timeout/fallback contract as
- * getDrivingDistanceKm: returns null on any failure so callers keep the
- * deterministic Haversine sequence from migration 016.
+ * point plus the given stop coordinates. Same cache, throttle, timeout and
+ * fallback contract as getDrivingDistanceKm: returns null on any failure so
+ * callers keep the deterministic Haversine sequence from migration 016.
  */
 export async function getOsrmTableMatrix(
   startLat: number,
@@ -91,29 +172,78 @@ export async function getOsrmTableMatrix(
   if (points.length === 0) {
     return null;
   }
+
+  const key = [
+    `${roundCoordinate(startLat)},${roundCoordinate(startLng)}`,
+    ...points.map(
+      (point) => `${roundCoordinate(point.lat)},${roundCoordinate(point.lng)}`,
+    ),
+  ].join(";");
+
+  const cached = matrixCache.get(key);
+  if (cached) {
+    return cached;
+  }
+
+  return singleFlight(matrixInFlight, key, async () => {
+    const matrix = await fetchOsrmTableMatrix(startLat, startLng, points);
+    if (matrix) {
+      matrixCache.set(key, matrix);
+    }
+    return matrix;
+  });
+}
+
+async function fetchOsrmTableMatrix(
+  startLat: number,
+  startLng: number,
+  points: { lat: number; lng: number }[],
+): Promise<OsrmMatrix | null> {
+  const { origin, isPublicDemo } = getOsrmOrigin();
+  if (isPublicDemo) {
+    if (publicOsrmGate.isCoolingDown()) {
+      return null;
+    }
+    const turn = await publicOsrmGate.waitTurn();
+    if (!turn) {
+      return null;
+    }
+  }
+
   const coordinates = [
     `${startLng},${startLat}`,
     ...points.map((point) => `${point.lng},${point.lat}`),
   ].join(";");
-  const url = `https://router.project-osrm.org/table/v1/driving/${coordinates}?annotations=duration,distance&overview=false`;
+  const url =
+    `${origin}/table/v1/driving/${coordinates}` +
+    "?annotations=duration,distance&overview=false";
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OSRM_TIMEOUT_MS);
   try {
     const response = await fetch(url, {
       signal: controller.signal,
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      headers: { "User-Agent": GEO_USER_AGENT, Accept: "application/json" },
       cache: "no-store",
     });
     if (!response.ok) {
+      if (isPublicDemo) {
+        publicOsrmGate.coolDown(PUBLIC_OSRM_COOLDOWN_MS);
+      }
       return null;
     }
     const data = (await response.json()) as OsrmTableResponse;
     if (data.code !== "Ok" || !data.durations || !data.distances) {
+      if (isPublicDemo) {
+        publicOsrmGate.coolDown(PUBLIC_OSRM_COOLDOWN_MS);
+      }
       return null;
     }
     const size = points.length + 1;
     if (data.durations.length !== size || data.distances.length !== size) {
+      if (isPublicDemo) {
+        publicOsrmGate.coolDown(PUBLIC_OSRM_COOLDOWN_MS);
+      }
       return null;
     }
     const toFiniteRows = (
@@ -138,10 +268,16 @@ export async function getOsrmTableMatrix(
     const durationsSec = toFiniteRows(data.durations);
     const distancesM = toFiniteRows(data.distances);
     if (!durationsSec || !distancesM) {
+      if (isPublicDemo) {
+        publicOsrmGate.coolDown(PUBLIC_OSRM_COOLDOWN_MS);
+      }
       return null;
     }
     return { durationsSec, distancesM };
   } catch {
+    if (isPublicDemo) {
+      publicOsrmGate.coolDown(PUBLIC_OSRM_COOLDOWN_MS);
+    }
     return null;
   } finally {
     clearTimeout(timer);

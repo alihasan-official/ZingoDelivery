@@ -19,22 +19,45 @@ export type OsrmRoute = {
   source: "osrm" | "fallback";
 };
 
-type OsrmResponse = {
-  code?: string;
-  routes?: {
-    distance?: number;
-    duration?: number;
-    geometry?: { coordinates?: [number, number][] };
-    legs?: { distance?: number; duration?: number }[];
-  }[];
+type BaseLeg = {
+  distanceKm: number;
+  durationSec: number;
 };
 
-const OSRM_BASE = "https://router.project-osrm.org/route/v1/driving";
-const OSRM_TIMEOUT_MS = 3500;
+type BaseRoute = {
+  geometry: [number, number][];
+  distanceKm: number;
+  legs: BaseLeg[];
+  source: "osrm" | "fallback";
+};
+
+type ServerRoutePayload = {
+  source?: string;
+  distanceKm?: number;
+  durationSec?: number;
+  geometry?: unknown;
+  legs?: unknown;
+};
+
+const ROUTE_ENDPOINT = "/api/geo/route";
+const ROUTE_TIMEOUT_MS = 3500;
 const CACHE_TTL_MS = 20_000;
+const SHARED_CACHE_TTL_MS = 25_000;
+const SHARED_CACHE_MAX = 160;
+const FAILURE_COOLDOWN_MS = 15_000;
+const FALLBACK_RETRY_MS = 15_000;
 const MOVE_THRESHOLD_KM = 0.05;
 const DESTINATION_THRESHOLD_KM = 0.02;
 const MIDDLE_STOP_THRESHOLD_KM = 0.05;
+
+type SharedCacheEntry = {
+  route: BaseRoute;
+  at: number;
+};
+
+const sharedCache = new Map<string, SharedCacheEntry>();
+const sharedInFlight = new Map<string, Promise<BaseRoute>>();
+let cooldownUntil = 0;
 
 function isPoint(point: RoutePoint | null | undefined): point is RoutePoint {
   return (
@@ -49,19 +72,57 @@ function isPoint(point: RoutePoint | null | undefined): point is RoutePoint {
   );
 }
 
+function pointKey(points: RoutePoint[]): string {
+  return points
+    .map((point) => `${point.lat.toFixed(6)},${point.lng.toFixed(6)}`)
+    .join(";");
+}
+
+function readSharedRoute(key: string): BaseRoute | null {
+  const entry = sharedCache.get(key);
+  if (!entry) {
+    return null;
+  }
+  if (Date.now() - entry.at > SHARED_CACHE_TTL_MS) {
+    sharedCache.delete(key);
+    return null;
+  }
+  // Refresh insertion order so the least-recently-used entry is pruned.
+  sharedCache.delete(key);
+  sharedCache.set(key, entry);
+  return entry.route;
+}
+
+function writeSharedRoute(key: string, route: BaseRoute): void {
+  sharedCache.delete(key);
+  sharedCache.set(key, { route, at: Date.now() });
+
+  const now = Date.now();
+  if (sharedCache.size > SHARED_CACHE_MAX) {
+    for (const [entryKey, entry] of sharedCache) {
+      if (now - entry.at > SHARED_CACHE_TTL_MS) {
+        sharedCache.delete(entryKey);
+      }
+    }
+  }
+  while (sharedCache.size > SHARED_CACHE_MAX) {
+    const oldest = sharedCache.keys().next().value;
+    if (typeof oldest !== "string") {
+      break;
+    }
+    sharedCache.delete(oldest);
+  }
+}
+
 export type OsrmRouteOptions = {
   /** Service minutes at each destination point (index 0 = first waypoint
    * after the origin). Added to travel time, matching the SQL sequencer. */
   serviceMinutesByDestination?: number[];
 };
 
-function fallbackRoute(
-  points: RoutePoint[],
-  serviceMinutesByDestination: number[],
-): OsrmRoute {
-  const legs: OsrmLeg[] = [];
+function fallbackBaseRoute(points: RoutePoint[]): BaseRoute {
+  const legs: BaseLeg[] = [];
   let totalKm = 0;
-  let totalMin = 0;
 
   for (let index = 1; index < points.length; index += 1) {
     const distanceKm =
@@ -71,112 +132,194 @@ function fallbackRoute(
         points[index].lat,
         points[index].lng,
       ) * 1.35;
-    const serviceMin = serviceMinutesByDestination[index - 1] ?? 0;
-    const legMin = Math.max(
-      1,
-      Math.round((distanceKm / FALLBACK_SPEED_KMH) * 60) + serviceMin,
-    );
+    const durationSec =
+      distanceKm > 0 ? (distanceKm / FALLBACK_SPEED_KMH) * 3600 : 0;
 
     totalKm += distanceKm;
-    totalMin += legMin;
-    legs.push({ distanceKm, etaMin: legMin });
+    legs.push({ distanceKm, durationSec });
   }
 
   return {
     geometry: points.map((point) => [point.lat, point.lng]),
     distanceKm: totalKm,
-    etaMin: Math.max(1, totalMin),
     legs,
     source: "fallback",
   };
 }
 
-async function fetchOsrmRoute(
-  points: RoutePoint[],
-  signal: AbortSignal,
+function applyServiceMinutes(
+  base: BaseRoute,
   serviceMinutesByDestination: number[],
-): Promise<OsrmRoute> {
-  const fallback = fallbackRoute(points, serviceMinutesByDestination);
+): OsrmRoute {
+  const legs: OsrmLeg[] = base.legs.map((leg, index) => ({
+    distanceKm: leg.distanceKm,
+    etaMin:
+      Math.max(1, Math.round(leg.durationSec / 60)) +
+      (serviceMinutesByDestination[index] ?? 0),
+  }));
+  const totalMin = legs.reduce((sum, leg) => sum + leg.etaMin, 0);
 
-  try {
-    const path = points.map((point) => `${point.lng},${point.lat}`).join(";");
-    const url =
-      `${OSRM_BASE}/${path}` +
-      "?overview=full&geometries=geojson&alternatives=false&steps=false";
+  return {
+    geometry: base.geometry,
+    distanceKm: base.distanceKm,
+    etaMin: Math.max(1, totalMin),
+    legs,
+    source: base.source,
+  };
+}
 
-    const response = await fetch(url, {
-      signal,
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
-    if (!response.ok) {
-      return fallback;
-    }
-
-    const data = (await response.json()) as OsrmResponse;
-    const route = data.code === "Ok" ? data.routes?.[0] : undefined;
-    const coordinates = route?.geometry?.coordinates;
-
-    if (!Array.isArray(coordinates) || coordinates.length < 2) {
-      return fallback;
-    }
-
-    const geometry: [number, number][] = [];
-
-    for (const coordinate of coordinates) {
-      if (
-        Array.isArray(coordinate) &&
-        typeof coordinate[0] === "number" &&
-        typeof coordinate[1] === "number"
-      ) {
-        geometry.push([coordinate[1], coordinate[0]]);
-      }
-    }
-
-    if (geometry.length < 2) {
-      return fallback;
-    }
-
-    const legs: OsrmLeg[] = points.slice(1).map((_, index) => {
-      const leg = route?.legs?.[index];
-      const fallbackLeg = fallback.legs[index];
-      const serviceMin = serviceMinutesByDestination[index] ?? 0;
-
-      return {
-        distanceKm:
-          typeof leg?.distance === "number" && leg.distance >= 0
-            ? leg.distance / 1000
-            : fallbackLeg.distanceKm,
-        etaMin:
-          typeof leg?.duration === "number" && leg.duration >= 0
-            ? Math.max(1, Math.round(leg.duration / 60)) + serviceMin
-            : fallbackLeg.etaMin,
-      };
-    });
-
-    const distanceKm =
-      typeof route?.distance === "number" && route.distance > 0
-        ? route.distance / 1000
-        : fallback.distanceKm;
-    // Total ETA is the sum of leg ETAs (each leg already includes its
-    // destination's service minutes) so rider/customer/admin cannot show
-    // a total that disagrees with the leg breakdown.
-    const etaMin =
-      legs.length > 0
-        ? legs.reduce((sum, leg) => sum + leg.etaMin, 0)
-        : fallback.etaMin;
-
-    return {
-      geometry,
-      distanceKm,
-      etaMin: Math.max(1, Math.round(etaMin)),
-      legs,
-      source: "osrm",
-    };
-  } catch {
-    return fallback;
+function parseServerRoute(
+  value: unknown,
+  expectedLegs: number,
+): BaseRoute | null {
+  if (!isRecord(value)) {
+    return null;
   }
+  const payload = value as ServerRoutePayload;
+  if (payload.source !== "osrm") {
+    return null;
+  }
+  const distanceKm = payload.distanceKm;
+  if (
+    typeof distanceKm !== "number" ||
+    !Number.isFinite(distanceKm) ||
+    distanceKm <= 0
+  ) {
+    return null;
+  }
+
+  const rawGeometry = payload.geometry;
+  if (!Array.isArray(rawGeometry) || rawGeometry.length < 2) {
+    return null;
+  }
+  const geometry: [number, number][] = [];
+  for (const coordinate of rawGeometry) {
+    if (!Array.isArray(coordinate) || coordinate.length < 2) {
+      return null;
+    }
+    const lat = coordinate[0];
+    const lng = coordinate[1];
+    if (
+      typeof lat !== "number" ||
+      typeof lng !== "number" ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      return null;
+    }
+    geometry.push([lat, lng]);
+  }
+
+  const rawLegs = payload.legs;
+  if (!Array.isArray(rawLegs) || rawLegs.length !== expectedLegs) {
+    return null;
+  }
+  const legs: BaseLeg[] = [];
+  for (const rawLeg of rawLegs) {
+    if (!isRecord(rawLeg)) {
+      return null;
+    }
+    const legDistanceKm = rawLeg.distanceKm;
+    const legDurationSec = rawLeg.durationSec;
+    if (
+      typeof legDistanceKm !== "number" ||
+      !Number.isFinite(legDistanceKm) ||
+      legDistanceKm < 0 ||
+      typeof legDurationSec !== "number" ||
+      !Number.isFinite(legDurationSec) ||
+      legDurationSec < 0
+    ) {
+      return null;
+    }
+    legs.push({ distanceKm: legDistanceKm, durationSec: legDurationSec });
+  }
+
+  return {
+    geometry,
+    distanceKm,
+    legs,
+    source: "osrm",
+  };
+}
+
+async function fetchSharedRoute(
+  key: string,
+  points: RoutePoint[],
+): Promise<BaseRoute> {
+  const cached = readSharedRoute(key);
+  if (cached) {
+    return cached;
+  }
+
+  if (Date.now() < cooldownUntil) {
+    return fallbackBaseRoute(points);
+  }
+
+  const existing = sharedInFlight.get(key);
+  if (existing) {
+    return existing;
+  }
+
+  const promise = (async (): Promise<BaseRoute> => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(
+      () => controller.abort(),
+      ROUTE_TIMEOUT_MS,
+    );
+
+    try {
+      const url = new URL(ROUTE_ENDPOINT, window.location.origin);
+      url.searchParams.set(
+        "points",
+        points.map((point) => `${point.lat},${point.lng}`).join(";"),
+      );
+
+      const response = await fetch(url.toString(), {
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        cooldownUntil = Date.now() + FAILURE_COOLDOWN_MS;
+        return fallbackBaseRoute(points);
+      }
+
+      const parsed = parseServerRoute(
+        (await response.json()) as unknown,
+        points.length - 1,
+      );
+      if (!parsed) {
+        cooldownUntil = Date.now() + FAILURE_COOLDOWN_MS;
+        return fallbackBaseRoute(points);
+      }
+
+      writeSharedRoute(key, parsed);
+      return parsed;
+    } catch {
+      cooldownUntil = Date.now() + FAILURE_COOLDOWN_MS;
+      return fallbackBaseRoute(points);
+    } finally {
+      window.clearTimeout(timer);
+    }
+  })();
+
+  sharedInFlight.set(key, promise);
+  void promise.finally(() => {
+    if (sharedInFlight.get(key) === promise) {
+      sharedInFlight.delete(key);
+    }
+  });
+
+  return promise;
 }
 
 function similarRoute(
@@ -224,10 +367,13 @@ function similarRoute(
 }
 
 /**
- * Driving route through an ordered list of waypoints with a 3.5s timeout, a
- * 20s cache and a 50m movement threshold. Both the customer tracking map (two
- * points) and the rider map (rider -> pickup stops -> customer) use this so
- * they show the same road geometry, distance and per-leg ETA.
+ * Driving route through an ordered list of waypoints. Requests go through the
+ * authenticated /api/geo/route proxy, which uses the configured OSRM origin
+ * (self-hosted by default when OSRM_BASE_URL is set), caches identical routes,
+ * deduplicates concurrent requests and applies the public-demo rate limit.
+ * A 3.5s timeout, shared 25s cache, per-hook 20s cache and 50m movement
+ * threshold keep both customer tracking and rider maps in sync without
+ * hammering the routing service.
  */
 export function useOsrmRoute(
   points: (RoutePoint | null)[],
@@ -236,14 +382,26 @@ export function useOsrmRoute(
   const [route, setRoute] = useState<OsrmRoute | null>(null);
   const cacheRef = useRef<{
     points: RoutePoint[];
+    serviceKey: string;
     at: number;
     result: OsrmRoute;
   } | null>(null);
   const inFlightRef = useRef(false);
   const pendingKeyRef = useRef<string | null>(null);
+  const retryTimerRef = useRef<number | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const pointsRef = useRef(points);
   pointsRef.current = points;
+
+  useEffect(
+    () => () => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    },
+    [],
+  );
 
   const serviceMinutesByDestination =
     options?.serviceMinutesByDestination ?? [];
@@ -257,6 +415,11 @@ export function useOsrmRoute(
     const current = pointsRef.current.filter(isPoint);
 
     if (current.length < 2) {
+      cacheRef.current = null;
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
       setRoute(null);
       return;
     }
@@ -266,6 +429,7 @@ export function useOsrmRoute(
 
     if (
       cache &&
+      cache.serviceKey === serviceKey &&
       now - cache.at < CACHE_TTL_MS &&
       similarRoute(cache.points, current)
     ) {
@@ -281,36 +445,49 @@ export function useOsrmRoute(
       return;
     }
 
-    const controller = new AbortController();
-    const timer = window.setTimeout(
-      () => controller.abort(),
-      OSRM_TIMEOUT_MS,
-    );
-
     inFlightRef.current = true;
     let cancelled = false;
 
-    void fetchOsrmRoute(current, controller.signal, serviceMinutesByDestination)
-      .then((result) => {
+    void fetchSharedRoute(pointKey(current), current)
+      .then((base) => {
         if (cancelled) {
           return;
         }
 
-        cacheRef.current = {
-          points: current,
-          at: Date.now(),
-          result,
-        };
+        const result = applyServiceMinutes(
+          base,
+          serviceMinutesByDestination,
+        );
+        if (result.source === "osrm") {
+          if (retryTimerRef.current !== null) {
+            window.clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = null;
+          }
+          cacheRef.current = {
+            points: current,
+            serviceKey,
+            at: Date.now(),
+            result,
+          };
+        } else {
+          // Do not pin the straight-line fallback in the component cache:
+          // retry in the background so the road route replaces it as soon as
+          // the routing origin recovers, even if the rider is stationary.
+          cacheRef.current = null;
+          if (retryTimerRef.current === null) {
+            retryTimerRef.current = window.setTimeout(() => {
+              retryTimerRef.current = null;
+              setRetryNonce((n) => n + 1);
+            }, FALLBACK_RETRY_MS);
+          }
+        }
         setRoute(result);
       })
       .finally(() => {
         inFlightRef.current = false;
-        window.clearTimeout(timer);
-        if (
-          pendingKeyRef.current !== null &&
-          pendingKeyRef.current !== key
-        ) {
-          pendingKeyRef.current = null;
+        const pending = pendingKeyRef.current;
+        pendingKeyRef.current = null;
+        if (pending !== null && pending !== key) {
           setRetryNonce((n) => n + 1);
         }
       });

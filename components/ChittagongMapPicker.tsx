@@ -13,7 +13,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   CHITTAGONG_CENTER,
-  CHITTAGONG_SEARCH_VIEWBOX,
   addChittagongBaseLayer,
   createCustomerPinIcon,
   createHubPinIcon,
@@ -31,21 +30,27 @@ type NominatimResult = {
 };
 
 function parseResults(value: unknown): NominatimResult[] {
-  if (!Array.isArray(value)) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return [];
+  }
+
+  const record = value as Record<string, unknown>;
+  const rawResults = record.results;
+  if (!Array.isArray(rawResults)) {
     return [];
   }
 
   const results: NominatimResult[] = [];
 
-  for (const entry of value) {
+  for (const entry of rawResults) {
     if (typeof entry !== "object" || entry === null) {
       continue;
     }
 
-    const record = entry as Record<string, unknown>;
-    const displayName = record.display_name;
-    const lat = record.lat;
-    const lon = record.lon;
+    const item = entry as Record<string, unknown>;
+    const displayName = item.display_name;
+    const lat = item.lat;
+    const lon = item.lon;
 
     if (
       typeof displayName !== "string" ||
@@ -101,6 +106,7 @@ export default function ChittagongMapPicker({
   const valueRef = useRef(value);
   const hubRef = useRef(hub);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const searchCacheRef = useRef<Map<string, NominatimResult[]>>(new Map());
   const searchBoxRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lastSearchedRef = useRef("");
@@ -363,6 +369,22 @@ export default function ChittagongMapPicker({
     lastSearchedRef.current = trimmed;
 
     searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+
+    const cacheKey = trimmed.toLowerCase();
+    const cached = searchCacheRef.current.get(cacheKey);
+    if (cached) {
+      setSearching(false);
+      setResults(cached);
+      setResultsOpen(true);
+      setSearchError(
+        cached.length === 0
+          ? "No place found inside Chittagong. Try a nearby landmark."
+          : null,
+      );
+      return;
+    }
+
     const controller = new AbortController();
     searchAbortRef.current = controller;
 
@@ -370,15 +392,8 @@ export default function ChittagongMapPicker({
     setSearchError(null);
 
     try {
-      const url = new URL("https://nominatim.openstreetmap.org/search");
-      url.searchParams.set("format", "jsonv2");
+      const url = new URL("/api/geo/search", window.location.origin);
       url.searchParams.set("q", trimmed);
-      url.searchParams.set("viewbox", CHITTAGONG_SEARCH_VIEWBOX);
-      url.searchParams.set("bounded", "1");
-      url.searchParams.set("countrycodes", "bd");
-      url.searchParams.set("limit", "6");
-      url.searchParams.set("addressdetails", "1");
-      url.searchParams.set("accept-language", "en");
 
       const response = await fetch(url.toString(), {
         signal: controller.signal,
@@ -390,6 +405,17 @@ export default function ChittagongMapPicker({
       }
 
       const parsed = parseResults(await response.json());
+      if (parsed.length > 0) {
+        const cache = searchCacheRef.current;
+        cache.set(cacheKey, parsed);
+        while (cache.size > 60) {
+          const oldest = cache.keys().next().value;
+          if (typeof oldest !== "string") {
+            break;
+          }
+          cache.delete(oldest);
+        }
+      }
       setResults(parsed);
       setResultsOpen(true);
 

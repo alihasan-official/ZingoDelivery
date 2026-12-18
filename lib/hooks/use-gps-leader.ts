@@ -31,14 +31,35 @@ function scheduleRetry() {
   if (retryTimer !== null || !started) {
     return;
   }
+  if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+    return;
+  }
   retryTimer = window.setTimeout(() => {
     retryTimer = null;
     void tryAcquire();
   }, RETRY_MS);
 }
 
+function onVisibilityChange(): void {
+  if (!started) {
+    return;
+  }
+  if (document.visibilityState === "visible") {
+    void tryAcquire();
+    return;
+  }
+  // Release leadership when this tab goes to the background so a visible
+  // tab can take over instead of waiting on a throttled hidden publisher.
+  abortController?.abort();
+  abortController = null;
+  setLeader(false);
+}
+
 async function tryAcquire(): Promise<void> {
   if (!started || isLeader) {
+    return;
+  }
+  if (typeof document !== "undefined" && document.visibilityState !== "visible") {
     return;
   }
 
@@ -88,11 +109,17 @@ function startLeaderManager() {
     return;
   }
   started = true;
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onVisibilityChange);
+  }
   void tryAcquire();
 }
 
 function teardownLeaderManager() {
   started = false;
+  if (typeof document !== "undefined") {
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+  }
   if (retryTimer !== null) {
     window.clearTimeout(retryTimer);
     retryTimer = null;

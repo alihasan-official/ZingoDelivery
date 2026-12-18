@@ -45,34 +45,54 @@ const ACTIVE_STATUSES: OrderStatus[] = [
 ];
 
 const FALLBACK_POLL_MS = 15000;
+// Matches get_live_order_tracking()'s 60-second staleness definition.
+const RIDER_STALE_MS = 60_000;
 
 type RiderLocationRealtimeRow = {
   rider_id: string;
   latitude: number;
   longitude: number;
+  accuracy_meters: number | null;
   updated_at: string;
 };
 
-function isRiderLocationRow(
+function parseRiderLocationRow(
   value: unknown,
-): value is RiderLocationRealtimeRow {
+): RiderLocationRealtimeRow | null {
   if (typeof value !== "object" || value === null) {
-    return false;
+    return null;
   }
 
   const record = value as Record<string, unknown>;
-  return (
-    typeof record.rider_id === "string" &&
-    typeof record.latitude === "number" &&
-    Number.isFinite(record.latitude) &&
-    record.latitude >= -90 &&
-    record.latitude <= 90 &&
-    typeof record.longitude === "number" &&
-    Number.isFinite(record.longitude) &&
-    record.longitude >= -180 &&
-    record.longitude <= 180 &&
-    typeof record.updated_at === "string"
-  );
+  const accuracy = record.accuracy_meters;
+
+  if (
+    typeof record.rider_id !== "string" ||
+    typeof record.latitude !== "number" ||
+    !Number.isFinite(record.latitude) ||
+    record.latitude < -90 ||
+    record.latitude > 90 ||
+    typeof record.longitude !== "number" ||
+    !Number.isFinite(record.longitude) ||
+    record.longitude < -180 ||
+    record.longitude > 180 ||
+    typeof record.updated_at !== "string" ||
+    (accuracy !== null &&
+      accuracy !== undefined &&
+      (typeof accuracy !== "number" ||
+        !Number.isFinite(accuracy) ||
+        accuracy < 0))
+  ) {
+    return null;
+  }
+
+  return {
+    rider_id: record.rider_id,
+    latitude: record.latitude,
+    longitude: record.longitude,
+    accuracy_meters: typeof accuracy === "number" ? accuracy : null,
+    updated_at: record.updated_at,
+  };
 }
 
 function stageIndex(status: OrderStatus): number {
@@ -202,6 +222,7 @@ export default function OrderTrackingHero({
   const isMountedRef = useRef(false);
   const loadInFlightRef = useRef(false);
   const latestLocationAtRef = useRef(0);
+  const assignedRiderRef = useRef<string | null>(null);
   const statusRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -256,15 +277,30 @@ export default function OrderTrackingHero({
         return;
       }
 
-      const parsedTimestamp = parsed.rider_location_updated_at
-        ? Date.parse(parsed.rider_location_updated_at)
-        : null;
+      const parsedTimestamp =
+        parsed.rider_location_updated_at !== null &&
+        Number.isFinite(Date.parse(parsed.rider_location_updated_at))
+          ? Date.parse(parsed.rider_location_updated_at)
+          : null;
+
+      // Reassignment must not let the previous rider's newer timestamp block
+      // the new rider's first Realtime fix.
+      if (assignedRiderRef.current !== parsed.rider_id) {
+        assignedRiderRef.current = parsed.rider_id;
+        latestLocationAtRef.current = 0;
+      }
+
       const latestTimestamp = latestLocationAtRef.current;
       const hasNewerRealtimeLocation =
         latestTimestamp > 0 &&
-        (parsedTimestamp === null ||
-          !Number.isFinite(parsedTimestamp) ||
-          parsedTimestamp < latestTimestamp);
+        (parsedTimestamp === null || parsedTimestamp < latestTimestamp);
+
+      if (parsedTimestamp !== null) {
+        latestLocationAtRef.current = Math.max(
+          latestLocationAtRef.current,
+          parsedTimestamp,
+        );
+      }
 
       setTracking((previous) => {
         if (
@@ -283,14 +319,10 @@ export default function OrderTrackingHero({
             rider_lat: previous.rider_lat,
             rider_lng: previous.rider_lng,
             rider_location_updated_at: previous.rider_location_updated_at,
+            rider_accuracy_meters: previous.rider_accuracy_meters,
+            rider_location_source: previous.rider_location_source,
+            rider_is_stale: previous.rider_is_stale,
           };
-        }
-
-        if (parsedTimestamp !== null && Number.isFinite(parsedTimestamp)) {
-          latestLocationAtRef.current = Math.max(
-            latestLocationAtRef.current,
-            parsedTimestamp,
-          );
         }
 
         return parsed;
@@ -341,6 +373,15 @@ export default function OrderTrackingHero({
   const trackingOrderId = tracking?.id ?? null;
   const trackingStatus = tracking?.status ?? null;
 
+  // Reset the timestamp watermark as soon as the assigned rider changes, so a
+  // previous rider's newer fix cannot suppress the new rider's first event.
+  useEffect(() => {
+    if (assignedRiderRef.current !== assignedRiderId) {
+      assignedRiderRef.current = assignedRiderId;
+      latestLocationAtRef.current = 0;
+    }
+  }, [assignedRiderId]);
+
   // Realtime is filtered to the rider returned by the authenticated snapshot.
   // Reassignment changes assignedRiderId, which tears down the old channel
   // and subscribes to the new rider; terminal orders do not subscribe.
@@ -355,21 +396,23 @@ export default function OrderTrackingHero({
     }
 
     const handleLocationChange = (value: unknown) => {
-      if (!isMountedRef.current || !isRiderLocationRow(value)) {
+      if (!isMountedRef.current) {
         return;
       }
 
-      if (value.rider_id !== assignedRiderId) {
+      const row = parseRiderLocationRow(value);
+      if (!row || row.rider_id !== assignedRiderId) {
         return;
       }
 
-      const updatedAt = Date.parse(value.updated_at);
-      if (Number.isFinite(updatedAt)) {
-        if (updatedAt < latestLocationAtRef.current) {
-          return;
-        }
-        latestLocationAtRef.current = updatedAt;
+      const updatedAt = Date.parse(row.updated_at);
+      if (!Number.isFinite(updatedAt)) {
+        return;
       }
+      if (updatedAt < latestLocationAtRef.current) {
+        return;
+      }
+      latestLocationAtRef.current = updatedAt;
 
       setTracking((previous) => {
         if (
@@ -383,9 +426,13 @@ export default function OrderTrackingHero({
 
         return {
           ...previous,
-          rider_lat: value.latitude,
-          rider_lng: value.longitude,
-          rider_location_updated_at: value.updated_at,
+          rider_assigned: true,
+          rider_lat: row.latitude,
+          rider_lng: row.longitude,
+          rider_location_updated_at: row.updated_at,
+          rider_accuracy_meters: row.accuracy_meters,
+          rider_location_source: "live",
+          rider_is_stale: Date.now() - updatedAt > RIDER_STALE_MS,
         };
       });
     };
@@ -471,10 +518,10 @@ export default function OrderTrackingHero({
   const riderAge = tracking ? agoLabel(tracking.rider_location_updated_at) : null;
   const riderStale =
     tracking?.rider_is_stale === true ||
-    tracking?.rider_location_updated_at !== null &&
-    tracking?.rider_location_updated_at !== undefined &&
-    Date.now() - new Date(tracking.rider_location_updated_at).getTime() >
-      120_000;
+    (tracking?.rider_location_updated_at !== null &&
+      tracking?.rider_location_updated_at !== undefined &&
+      Date.now() - new Date(tracking.rider_location_updated_at).getTime() >
+        RIDER_STALE_MS);
 
   // The route (and any ETA badge) only makes sense with a live rider fix.
   // With no fix, show the status/stops-before text and no ETA.

@@ -192,14 +192,31 @@ export default function LiveTrackingMapInner({
       return;
     }
 
-    const className = `zingo-marker${riderStale ? " zingo-marker-stale" : ""}`;
-
     if (riderRef.current) {
-      // Animate marker movement smoothly
-      const startPos = currentRiderPosRef.current || { lat: rider.lat, lng: rider.lng };
+      // Animate marker movement smoothly.
+      const startPos = currentRiderPosRef.current || {
+        lat: rider.lat,
+        lng: rider.lng,
+      };
       const endPos = { lat: rider.lat, lng: rider.lng };
 
-      // Cancel any existing animation
+      riderRef.current
+        .getElement()
+        ?.classList.toggle("zingo-marker-stale", riderStale);
+
+      // Do not recreate the marker icon or restart the animation when only
+      // the stale flag changed or the rider is stationary.
+      const unchanged =
+        Math.abs(startPos.lat - endPos.lat) < 1e-7 &&
+        Math.abs(startPos.lng - endPos.lng) < 1e-7;
+
+      if (unchanged) {
+        riderRef.current.setLatLng([endPos.lat, endPos.lng]);
+        currentRiderPosRef.current = endPos;
+        return;
+      }
+
+      // Cancel any existing animation.
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
@@ -211,11 +228,13 @@ export default function LiveTrackingMapInner({
         const elapsed = currentTime - startTime;
         const progress = Math.min(elapsed / duration, 1);
 
-        // Easing function for smooth movement
+        // Easing function for smooth movement.
         const easeOutCubic = 1 - Math.pow(1 - progress, 3);
 
-        const currentLat = startPos.lat + (endPos.lat - startPos.lat) * easeOutCubic;
-        const currentLng = startPos.lng + (endPos.lng - startPos.lng) * easeOutCubic;
+        const currentLat =
+          startPos.lat + (endPos.lat - startPos.lat) * easeOutCubic;
+        const currentLng =
+          startPos.lng + (endPos.lng - startPos.lng) * easeOutCubic;
 
         if (riderRef.current) {
           riderRef.current.setLatLng([currentLat, currentLng]);
@@ -231,12 +250,6 @@ export default function LiveTrackingMapInner({
       };
 
       animationRef.current = requestAnimationFrame(animate);
-
-      riderRef.current.setIcon(createRiderBikeIcon());
-      riderRef.current.getElement()?.classList.toggle(
-        "zingo-marker-stale",
-        riderStale,
-      );
     } else {
       const marker = L.marker([rider.lat, rider.lng], {
         icon: createRiderBikeIcon(),
@@ -244,7 +257,6 @@ export default function LiveTrackingMapInner({
         zIndexOffset: 600,
       }).addTo(map);
       marker.bindTooltip("Rider", { direction: "top", offset: [0, -20] });
-      marker.getElement()?.setAttribute("data-marker", className);
       marker.getElement()?.classList.toggle("zingo-marker-stale", riderStale);
       riderRef.current = marker;
       currentRiderPosRef.current = { lat: rider.lat, lng: rider.lng };

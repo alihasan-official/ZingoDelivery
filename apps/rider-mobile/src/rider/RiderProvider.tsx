@@ -14,7 +14,6 @@ import { AppState } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { RIDER_DEFAULTS } from "@/config";
-import { uuidV4 } from "@/lib/base64";
 import {
   emptyEarningsSummary,
   emptyMyOrders,
@@ -238,9 +237,8 @@ export function RiderProvider({ children }: { children: ReactNode }) {
   const watchActiveRef = useRef(false);
   const stopWatcherRef = useRef<(() => void) | null>(null);
   const promptBackgroundRef = useRef(false);
-  const sessionIdRef = useRef<string | null>(null);
-  const sequenceRef = useRef(0);
   const lastPublishedRef = useRef<{ coords: Coords; at: number } | null>(null);
+  const lastFixCapturedAtRef = useRef(0);
   const locationRefreshRef = useRef<{ coords: Coords; at: number } | null>(
     null,
   );
@@ -366,6 +364,8 @@ export function RiderProvider({ children }: { children: ReactNode }) {
     setRefreshing(false);
     setLocation(IDLE_LOCATION);
     coordsRef.current = null;
+    lastPublishedRef.current = null;
+    lastFixCapturedAtRef.current = 0;
     setDataLoading(true);
   }, []);
 
@@ -453,6 +453,13 @@ export function RiderProvider({ children }: { children: ReactNode }) {
     if (!trackingWantedRef.current) {
       return;
     }
+    // Cached/last-known fixes can arrive after a newer live fix (for example
+    // when the app resumes). Never move the rider, or the server, backwards.
+    if (fix.capturedAt < lastFixCapturedAtRef.current) {
+      return;
+    }
+    lastFixCapturedAtRef.current = fix.capturedAt;
+
     const nextCoords: Coords = { lat: fix.lat, lng: fix.lng };
     coordsRef.current = nextCoords;
     setLocation((prev) => ({
@@ -480,20 +487,21 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       return;
     }
     lastPublishedRef.current = { coords: nextCoords, at: now };
-    sequenceRef.current += 1;
-    if (!sessionIdRef.current) {
-      sessionIdRef.current = uuidV4();
-    }
-    const sessionId = sessionIdRef.current;
-    void publishRiderLocation(fix, sessionId, sequenceRef.current).then(
-      (result) => {
-        if (!result.ok) {
-          // "No active delivery" can race with the final delivery completing;
-          // retry on the next fix instead of surfacing a transient error.
-          lastPublishedRef.current = null;
-        }
-      },
-    );
+    void publishRiderLocation(fix).then((result) => {
+      if (!result.ok) {
+        // "No active delivery" can race with the final delivery completing;
+        // retry on the next fix instead of surfacing a transient error.
+        lastPublishedRef.current = null;
+        return;
+      }
+      if (
+        !result.accepted &&
+        result.reason !== "stale_capture" &&
+        result.reason !== "stale_sequence"
+      ) {
+        lastPublishedRef.current = null;
+      }
+    });
   }, []);
 
   const startTracking = useCallback(
@@ -547,8 +555,6 @@ export function RiderProvider({ children }: { children: ReactNode }) {
           stopWatcherRef.current = () => subscription.remove();
           watchActiveRef.current = true;
         }
-        sessionIdRef.current = null;
-        sequenceRef.current = 0;
         lastPublishedRef.current = null;
 
         if (promptBackgroundRef.current) {
@@ -651,7 +657,9 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       if (shouldTrackRef.current && !watchActiveRef.current) {
         void startTracking({ requestPermission: false });
       }
-      return { lat: result.fix.lat, lng: result.fix.lng };
+      // handleFix ignores a cached fix older than the current one, so return
+      // the live coordinates actually held by the provider.
+      return coordsRef.current;
     }
     setLocation((prev) => ({
       ...prev,
@@ -1014,8 +1022,6 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       stopWatcherRef.current = null;
       watchActiveRef.current = false;
       trackingStartingRef.current = false;
-      sessionIdRef.current = null;
-      sequenceRef.current = 0;
       lastPublishedRef.current = null;
       coordsRef.current = null;
       setLocation(IDLE_LOCATION);

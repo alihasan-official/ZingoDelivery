@@ -15,6 +15,19 @@ export const LOCATION_TASK_NAME = "zingo-rider-gps-publish";
  */
 const ACTIVE_WORK_KEY = "zingo_rider_active_work_v1";
 
+/**
+ * One persisted GPS session id shared by the foreground watcher and the
+ * headless background task. Combined with the device capture timestamp as the
+ * sequence number, this keeps both publishers moving forward instead of each
+ * context resetting the sequence and getting its later fixes rejected.
+ */
+const GPS_SESSION_KEY = "zingo_rider_gps_session_v1";
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+let cachedSessionId: string | null = null;
+let sessionPromise: Promise<string> | null = null;
+
 export type RiderFix = {
   lat: number;
   lng: number;
@@ -214,12 +227,72 @@ export async function watchRiderLocation(
   }
 }
 
+export type RiderLocationPublishResult = {
+  /** The RPC call itself completed (even if the server rejected the fix). */
+  ok: boolean;
+  accepted: boolean;
+  reason: string | null;
+  message: string | null;
+};
+
+function parsePublishResult(data: unknown): {
+  accepted: boolean;
+  reason: string | null;
+} {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    return { accepted: true, reason: null };
+  }
+  const record = data as { [key: string]: unknown };
+  const reason = typeof record.reason === "string" ? record.reason : null;
+  return {
+    accepted: record.accepted !== false,
+    reason,
+  };
+}
+
+async function getOrCreateGpsSessionId(): Promise<string> {
+  if (cachedSessionId) {
+    return cachedSessionId;
+  }
+  if (!sessionPromise) {
+    sessionPromise = (async (): Promise<string> => {
+      try {
+        const stored = await SecureStore.getItemAsync(GPS_SESSION_KEY);
+        if (stored && UUID_PATTERN.test(stored)) {
+          cachedSessionId = stored;
+          return stored;
+        }
+      } catch {
+        // Fall through to a fresh id; the capture timestamp still keeps the
+        // sequence monotonic even when secure storage is unavailable.
+      }
+      const created = uuidV4();
+      try {
+        await SecureStore.setItemAsync(GPS_SESSION_KEY, created);
+      } catch {
+        // Best effort only.
+      }
+      cachedSessionId = created;
+      return created;
+    })().finally(() => {
+      sessionPromise = null;
+    });
+  }
+  return sessionPromise;
+}
+
+/**
+ * Publishes one fix. The sequence is the device capture time (milliseconds),
+ * which is monotonic across the foreground watcher, background task and app
+ * restarts. Re-sending the same fix is therefore rejected as a duplicate
+ * instead of poisoning the sequence for the next fresh fix.
+ */
 export async function publishRiderLocation(
   fix: RiderFix,
-  sessionId: string,
-  sequence: number,
-): Promise<{ ok: boolean; message: string | null }> {
-  const { error } = await supabase.rpc("update_rider_location", {
+): Promise<RiderLocationPublishResult> {
+  const sessionId = await getOrCreateGpsSessionId();
+  const sequence = Math.max(1, Math.floor(fix.capturedAt));
+  const { data, error } = await supabase.rpc("update_rider_location", {
     p_lat: fix.lat,
     p_lng: fix.lng,
     p_accuracy_meters: fix.accuracy,
@@ -230,9 +303,24 @@ export async function publishRiderLocation(
     p_captured_at: new Date(fix.capturedAt).toISOString(),
   });
   if (error) {
-    return { ok: false, message: error.message };
+    return {
+      ok: false,
+      accepted: false,
+      reason: null,
+      message: error.message,
+    };
   }
-  return { ok: true, message: null };
+  const parsed = parsePublishResult(data);
+  return {
+    ok: true,
+    accepted: parsed.accepted,
+    reason: parsed.reason,
+    message: parsed.accepted
+      ? null
+      : parsed.reason === "stale_capture" || parsed.reason === "stale_sequence"
+        ? "A newer GPS fix is already stored."
+        : "The server did not accept the last GPS fix.",
+  };
 }
 
 export async function markActiveWorkStored(active: boolean): Promise<void> {
@@ -344,9 +432,10 @@ if (!TaskManager.isTaskDefined(LOCATION_TASK_NAME)) {
         if (activeWork !== "1") {
           return;
         }
-        // A fresh session id keeps headless fixes independent from the
-        // foreground watcher's sequence counter.
-        await publishRiderLocation(fix, uuidV4(), Date.now());
+        // Same persisted session + capture-time sequence as the foreground
+        // watcher, so both contexts can interleave without stale-sequence
+        // lockout.
+        await publishRiderLocation(fix);
       } catch {
         // Headless task runs cannot surface errors; the next fix retries.
       }

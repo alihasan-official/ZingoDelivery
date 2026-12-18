@@ -132,6 +132,7 @@ export default function RiderLiveGps({
   );
 
   const fixRef = useRef<RiderFix | null>(null);
+  const lastFixCapturedAtRef = useRef(0);
   const ordersRef = useRef<RiderActiveOrder[]>(orders);
   const pushInFlightRef = useRef(false);
   const lastAttemptAtRef = useRef(0);
@@ -391,6 +392,7 @@ export default function RiderLiveGps({
     if (!hasActiveOrders) {
       setFix(null);
       fixRef.current = null;
+      lastFixCapturedAtRef.current = 0;
       setGpsState("starting");
       void releaseWakeLock();
       return;
@@ -447,6 +449,12 @@ export default function RiderLiveGps({
         ) {
           return;
         }
+
+        // Ignore an older cached callback that arrived after a newer fix.
+        if (next.capturedAt < lastFixCapturedAtRef.current) {
+          return;
+        }
+        lastFixCapturedAtRef.current = next.capturedAt;
 
         fixRef.current = next;
         setFix(next);

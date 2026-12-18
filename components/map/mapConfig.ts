@@ -2,41 +2,42 @@
 
 import L from "leaflet";
 
-export type MapPoint = { lat: number; lng: number };
+import {
+  CHITTAGONG_BOUNDS,
+  CHITTAGONG_CENTER,
+  CHITTAGONG_SEARCH_VIEWBOX,
+  isWithinChittagong,
+  type GeoPoint,
+} from "@/lib/geo/chittagong";
 
-export const CHITTAGONG_CENTER: MapPoint = { lat: 22.3569, lng: 91.7832 };
-
-/** Generous box around Chittagong City used to keep the map local. */
-export const CHITTAGONG_BOUNDS = {
-  south: 22.1,
-  west: 91.6,
-  north: 22.6,
-  east: 92.0,
-};
-
-/** Nominatim viewbox: left,top,right,bottom (lon,lat,lon,lat). */
-export const CHITTAGONG_SEARCH_VIEWBOX = [
-  CHITTAGONG_BOUNDS.west,
-  CHITTAGONG_BOUNDS.north,
-  CHITTAGONG_BOUNDS.east,
-  CHITTAGONG_BOUNDS.south,
-].join(",");
-
-/** True when a point is inside the delivery city shown on the map. */
-export function isWithinChittagong(point: MapPoint): boolean {
-  return (
-    point.lat >= CHITTAGONG_BOUNDS.south &&
-    point.lat <= CHITTAGONG_BOUNDS.north &&
-    point.lng >= CHITTAGONG_BOUNDS.west &&
-    point.lng <= CHITTAGONG_BOUNDS.east
-  );
-}
+export type MapPoint = GeoPoint;
+export { CHITTAGONG_BOUNDS, CHITTAGONG_CENTER, isWithinChittagong };
+export { CHITTAGONG_SEARCH_VIEWBOX };
 
 export const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-/** Standard OpenStreetMap raster tiles. No API key, no watermark. */
-const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const DEFAULT_OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+/**
+ * OSM raster tiles by default (no API key). Point this at a self-hosted or
+ * policy-approved OSM tile server in production when traffic grows.
+ */
+function resolveTileUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_MAP_TILE_URL?.trim();
+  if (
+    configured &&
+    /^https?:\/\//i.test(configured) &&
+    configured.includes("{z}") &&
+    configured.includes("{x}") &&
+    configured.includes("{y}")
+  ) {
+    return configured;
+  }
+  return DEFAULT_OSM_TILES;
+}
+
+const MAP_TILE_URL = resolveTileUrl();
 
 export type QuickArea = MapPoint & { name: string };
 
@@ -73,8 +74,23 @@ export function isValidPoint(point: MapPoint | null | undefined): point is MapPo
  * vendor watermark is injected into the tiles.
  */
 export function addChittagongBaseLayer(map: L.Map): L.TileLayer {
-  return L.tileLayer(OSM_TILES, {
+  // Only request tiles that can appear inside the Chittagong map bounds.
+  const tileFetchBounds = L.latLngBounds(
+    [CHITTAGONG_BOUNDS.south - 0.15, CHITTAGONG_BOUNDS.west - 0.15],
+    [CHITTAGONG_BOUNDS.north + 0.15, CHITTAGONG_BOUNDS.east + 0.15],
+  );
+  return L.tileLayer(MAP_TILE_URL, {
+    minZoom: 10,
     maxZoom: 19,
+    maxNativeZoom: 19,
+    bounds: tileFetchBounds,
+    noWrap: true,
+    updateWhenIdle: true,
+    updateWhenZooming: false,
+    keepBuffer: 2,
+    // Keep 1x tiles to avoid doubling tile requests on high-DPI phones.
+    detectRetina: false,
+    crossOrigin: false,
     attribution: OSM_ATTRIBUTION,
   }).addTo(map);
 }
