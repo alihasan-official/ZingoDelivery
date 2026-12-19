@@ -1,4 +1,4 @@
--- Migration 060: rider-first order flow
+-- Migration 063: rider-first order flow
 -- Allow riders to see and claim pending orders (admin not required for confirmation).
 -- When a rider claims a pending/confirmed order, it is assigned and moved to
 -- ready_for_pickup so the rider can proceed straight to pickup.
