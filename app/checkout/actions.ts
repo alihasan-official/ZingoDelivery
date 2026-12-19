@@ -135,9 +135,9 @@ export async function placeOrder(
       }
     }
 
-    if (merchants.size > 1 || (merchants.size === 1 && hasPlatform)) {
+    if (hasPlatform && merchants.size > 0) {
       return {
-        error: "Order from one merchant at a time to use a promo code.",
+        error: "Please separate platform items from merchant items.",
         success: null,
       };
     }

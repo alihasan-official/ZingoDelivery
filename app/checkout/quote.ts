@@ -141,11 +141,11 @@ export async function quoteOrder(input: {
     subtotal += Number(product.selling_price) * item.quantity;
   }
 
-  if (merchantIds.size > 1 || (merchantIds.size === 1 && hasPlatformItem)) {
+  if (hasPlatformItem && merchantIds.size > 0) {
     return {
       ok: false,
       error:
-        "Please order from one merchant at a time (or separate merchant items from platform items).",
+        "Please separate platform items from merchant items.",
     };
   }
 
