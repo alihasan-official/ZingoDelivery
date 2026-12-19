@@ -3,7 +3,7 @@
 **Date:** 2026-12-19
 **Repository:** ZingoDelivery, `main`
 **Final code commit:** `bcaab73`
-**Branch:** `full-delivery-recovery-2026-12-19` (not yet merged to `main`)
+**Branch:** merged to `main` (`full-delivery-recovery-2026-12-19`)
 **Production project:** Supabase `igdmsrigpymmdtbbwaih`
 **Method:** read-only production SQL, repository-wide static tracing, build/typecheck, one-off regression checks. No destructive SQL, no customer/financial record modification, no database reset, no migration-history deletion.
 
