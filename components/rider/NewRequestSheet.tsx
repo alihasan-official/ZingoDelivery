@@ -5,6 +5,7 @@ import {
   Bike,
   Clock3,
   MapPin,
+  Navigation,
   Package,
   ShieldAlert,
   Truck,
@@ -15,7 +16,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import { claimOrder } from "@/app/rider/actions";
 import { emptyFormState } from "@/lib/forms/types";
-import { estimateMinutesForKm } from "@/lib/delivery/geo";
+import { estimateMinutesForKm, haversineRoadKm } from "@/lib/delivery/geo";
 import { formatBdt, formatNumber } from "@/lib/utils/format";
 import type { RiderPoolOrder } from "@/types/database";
 
@@ -86,6 +87,17 @@ export default function NewRequestSheet({
 
   pendingRef.current = pending;
 
+  const [riderPoint, setRiderPoint] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
+    const id = navigator.geolocation.watchPosition(
+      (pos) => setRiderPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 },
+    );
+    return () => navigator.geolocation.clearWatch(id);
+  }, []);
+
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -124,6 +136,10 @@ export default function NewRequestSheet({
   const etaMinutes = estimateMinutesForKm(order.distance_km);
   const previewItems = order.items.slice(0, 4);
   const extraItems = Math.max(0, order.items.length - previewItems.length);
+  const distanceFromRiderKm =
+    riderPoint && order.delivery_lat != null && order.delivery_lng != null
+      ? haversineRoadKm(riderPoint.lat, riderPoint.lng, order.delivery_lat, order.delivery_lng)
+      : null;
 
   const accept = () => {
     setError(null);
@@ -206,6 +222,12 @@ export default function NewRequestSheet({
               <Clock3 size={11} aria-hidden="true" />
               ~{formatNumber(etaMinutes)} min
             </span>
+            {distanceFromRiderKm != null && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-950/40 dark:text-brand-200 dark:ring-brand-900">
+                <Navigation size={11} aria-hidden="true" />
+                {distanceFromRiderKm.toFixed(1)} km from you
+              </span>
+            )}
             <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-muted ring-1 ring-inset ring-line">
               <Package size={11} aria-hidden="true" />
               {formatNumber(order.item_count)} item
@@ -276,12 +298,25 @@ export default function NewRequestSheet({
             <p className="mt-0.5 text-xs leading-relaxed text-muted">
               {order.delivery_address}
             </p>
-            <a
-              href={`tel:${order.customer_phone}`}
-              className="mt-2 inline-flex min-h-9 items-center rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold text-content hover:bg-surface-2"
-            >
-              Call {order.customer_phone}
-            </a>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <a
+                href={`tel:${order.customer_phone}`}
+                className="inline-flex min-h-9 items-center rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold text-content hover:bg-surface-2"
+              >
+                Call {order.customer_phone}
+              </a>
+              {order.delivery_lat != null && order.delivery_lng != null && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${order.delivery_lat},${order.delivery_lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold text-content hover:bg-surface-2"
+                >
+                  <MapPin size={12} aria-hidden="true" />
+                  Open GPS pin
+                </a>
+              )}
+            </div>
           </section>
 
           {previewItems.length > 0 && (
