@@ -118,7 +118,7 @@ export function OrderCard({
               <ZingoText variant="bodySmall" style={{ fontWeight: "700" }}>
                 {pickupCount > 0
                   ? `${pickupCount} pickup ${pickupCount === 1 ? "stop" : "stops"}`
-                  : "Pickup from origin"}
+                  : "Pickup stop (see order note)"}
                 {order.pickup_distance_km !== null
                   ? ` · ${formatKm(order.pickup_distance_km)}`
                   : ""}

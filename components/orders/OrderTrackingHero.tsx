@@ -3,6 +3,7 @@
 import {
   Bike,
   Clock3,
+  MapPin,
   Phone,
   RefreshCw,
   Route,
@@ -152,7 +153,7 @@ function headlineFor(
       return riderAssigned
         ? {
             title: "Rider assigned",
-            detail: "Heading to pickup — your delivery partner is on the way to the origin.",
+            detail: "Your delivery partner is on the way to collect your order.",
           }
         : {
             title: "Order confirmed",
@@ -162,7 +163,7 @@ function headlineFor(
       return riderAssigned
         ? {
             title: "Rider assigned",
-            detail: "Heading to pickup — your delivery partner will collect it at the origin.",
+            detail: "Your delivery partner will collect your order shortly.",
           }
         : {
             title: "Preparing your order",
@@ -477,10 +478,6 @@ export default function OrderTrackingHero({
     trackingStatus,
   ]);
 
-  const originPoint = useMemo<MapPoint | null>(() => {
-    return null;
-  }, []);
-
   const customerPoint = useMemo<MapPoint | null>(() => {
     if (
       tracking === null ||
@@ -546,9 +543,9 @@ export default function OrderTrackingHero({
   return (
     <div className="relative">
       <div className="relative h-[340px] w-full overflow-hidden rounded-b-4xl bg-surface-2 shadow-soft sm:h-[420px]">
-        {tracking && originPoint ? (
+        {tracking && (customerPoint || riderPoint) ? (
           <LiveTrackingMapInner
-            origin={originPoint}
+            origin={customerPoint ?? riderPoint}
             customer={customerPoint}
             rider={riderPoint}
             riderStale={riderStale}
@@ -563,12 +560,22 @@ export default function OrderTrackingHero({
             <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-surface-2 via-surface to-surface-2" />
             <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center">
               <span className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold text-muted shadow-sm">
-                <RefreshCw
-                  size={13}
-                  className={error ? "" : "animate-spin"}
-                  aria-hidden="true"
-                />
-                {error ? "Reconnecting live map…" : "Connecting live tracking…"}
+                {error ? (
+                  <RefreshCw size={13} aria-hidden="true" />
+                ) : !tracking ? (
+                  <RefreshCw
+                    size={13}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <MapPin size={13} aria-hidden="true" />
+                )}
+                {error
+                  ? "Reconnecting live map…"
+                  : !tracking
+                    ? "Connecting live tracking…"
+                    : "Location will appear once the rider is on the way."}
               </span>
             </div>
           </>

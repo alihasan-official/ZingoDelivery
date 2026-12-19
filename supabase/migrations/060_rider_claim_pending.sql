@@ -1,6 +1,7 @@
 -- Migration 060: rider-first order flow
 -- Allow riders to see and claim pending orders (admin not required for confirmation).
--- When a rider claims a pending order, it is confirmed and assigned.
+-- When a rider claims a pending/confirmed order, it is assigned and moved to
+-- ready_for_pickup so the rider can proceed straight to pickup.
 
 CREATE OR REPLACE FUNCTION public.get_available_rider_orders()
 RETURNS jsonb
@@ -258,7 +259,7 @@ BEGIN
   RETURN jsonb_build_object(
     'order_id', p_order_id,
     'order_number', v_order.order_number,
-    'status', v_order.status,
+    'status', CASE WHEN v_order.status IN ('pending', 'confirmed') THEN 'ready_for_pickup' ELSE v_order.status END,
     'claimed_by', v_uid
   );
 END;

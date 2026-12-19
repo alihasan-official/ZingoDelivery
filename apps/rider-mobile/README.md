@@ -38,9 +38,9 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
   search radius (1/2/3.5/5/8/12 km), COD limit meter, daily earnings, rating and
   quick links. Auto-refreshes every 15 seconds while on duty or carrying active
   work.
-- **Proximity pool**: Zingo website orders (`confirmed`, `preparing`,
+- **Proximity pool**: Zingo website orders (`pending`, `confirmed`, `preparing`,
   `ready_for_pickup` in the open pool) appear in **Available** when the nearest
-  pickup stop/hub or drop-off pin is within the chosen radius of the rider's
+  pickup stop or drop-off pin is within the chosen radius of the rider's
   GPS position. The app calls the additive `get_nearby_rider_orders` RPC from
   `supabase/migrations/057_rider_nearby_orders.sql` when deployed, and otherwise
   falls back to `get_available_rider_orders` plus the same haversine filter on

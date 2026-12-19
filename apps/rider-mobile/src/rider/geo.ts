@@ -53,21 +53,13 @@ function nearestPickupCoords(order: RiderPoolOrder, from: Coords): number | null
     }
   }
 
-  if (best === null && isValidCoords(order.origin_lat, order.origin_lng)) {
-    best = haversineKm(from, {
-      lat: order.origin_lat as number,
-      lng: order.origin_lng as number,
-    });
-  }
-
   return best;
 }
 
 /**
  * Computes proximity metrics for a pool order against the rider's current
- * coordinates. Proximity is the closer of the pickup plan (origin or supplier
- * stops) and the customer's drop-off pin, so an order is surfaced when either
- * end is near the rider.
+ * coordinates. Proximity is the closer of the pickup stops and the customer's
+ * drop-off pin, so an order is surfaced when either end is near the rider.
  */
 export function attachDistance(
   order: RiderPoolOrder,

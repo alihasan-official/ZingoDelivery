@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 import {
   addChittagongBaseLayer,
+  CHITTAGONG_CENTER,
   createCustomerPinIcon,
   createMap,
   createRiderBikeIcon,
@@ -15,7 +16,8 @@ import {
 } from "@/components/map/mapConfig";
 
 export type LiveTrackingMapInnerProps = {
-  origin: MapPoint;
+  /** Optional starting center. Falls back to the customer/rider pin, then the city center. */
+  origin?: MapPoint | null;
   customer: MapPoint | null;
   rider: MapPoint | null;
   riderStale: boolean;
@@ -30,14 +32,13 @@ export type LiveTrackingMapInnerProps = {
 };
 
 type MapData = {
-  origin: MapPoint;
   customer: MapPoint | null;
   rider: MapPoint | null;
   route: [number, number][] | null;
 };
 
 export default function LiveTrackingMapInner({
-  origin: _origin,
+  origin,
   customer,
   rider,
   riderStale,
@@ -49,20 +50,27 @@ export default function LiveTrackingMapInner({
 }: LiveTrackingMapInnerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const originRef = useRef<L.Marker | null>(null);
   const customerRef = useRef<L.Marker | null>(null);
   const riderRef = useRef<L.Marker | null>(null);
   const routeRef = useRef<L.Polyline | null>(null);
   const routeCasingRef = useRef<L.Polyline | null>(null);
   const hasFitRef = useRef(false);
-  const initialOriginRef = useRef(_origin);
-  const dataRef = useRef<MapData>({ origin: _origin, customer, rider, route });
+  const initialCenterRef = useRef<MapPoint>(
+    isValidPoint(origin)
+      ? origin
+      : isValidPoint(customer)
+        ? customer
+        : isValidPoint(rider)
+          ? rider
+          : CHITTAGONG_CENTER,
+  );
+  const dataRef = useRef<MapData>({ customer, rider, route });
   const animationRef = useRef<number | null>(null);
   const currentRiderPosRef = useRef<MapPoint | null>(null);
 
   useEffect(() => {
-    dataRef.current = { origin: _origin, customer, rider, route };
-  }, [_origin, customer, rider, route]);
+    dataRef.current = { customer, rider, route };
+  }, [customer, rider, route]);
 
   const recenter = useCallback(() => {
     const map = mapRef.current;
@@ -83,7 +91,7 @@ export default function LiveTrackingMapInner({
       return;
     }
 
-    const map = createMap(container, initialOriginRef.current);
+    const map = createMap(container, initialCenterRef.current);
     map.zoomControl.setPosition("topright");
     addChittagongBaseLayer(map);
     mapRef.current = map;
@@ -105,7 +113,6 @@ export default function LiveTrackingMapInner({
       }
       map.remove();
       mapRef.current = null;
-      originRef.current = null;
       customerRef.current = null;
       riderRef.current = null;
       routeRef.current = null;

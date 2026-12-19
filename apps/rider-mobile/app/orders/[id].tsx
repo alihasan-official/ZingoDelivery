@@ -448,7 +448,7 @@ export default function RiderOrderDetailScreen() {
                   {stop.label}
                 </ZingoText>
                 <ZingoText variant="caption" tone="muted">
-                  {stop.kind === "origin" ? "Zingo origin" : "Supplier"}
+                  Supplier pickup
                   {stop.area ? ` · ${stop.area}` : ""}
                 </ZingoText>
                 {stop.items.length > 0 ? (
