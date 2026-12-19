@@ -358,3 +358,4 @@ $$;
 REVOKE ALL ON FUNCTION public.place_cod_order(text, text, uuid, text, jsonb, double precision, double precision, numeric, text)
   FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.place_cod_order(text, text, uuid, text, jsonb, double precision, double precision, numeric, text)
+  TO authenticated;
