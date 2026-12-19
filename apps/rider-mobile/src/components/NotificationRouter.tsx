@@ -22,13 +22,18 @@ export function NotificationRouter() {
     if (lastHandledRef.current === identifier) {
       return;
     }
-    lastHandledRef.current = identifier;
     const data: unknown = lastResponse.notification.request.content.data;
     const type =
       typeof data === "object" && data !== null && "type" in data
         ? (data as { type?: unknown }).type
         : null;
-    if (access === "ready" && (type === "nearby_offer" || type === undefined)) {
+    if (access !== "ready") {
+      // Cold start: keep the response pending until the rider profile is
+      // ready, then this effect runs again because access changed.
+      return;
+    }
+    lastHandledRef.current = identifier;
+    if (type === "nearby_offer" || type === undefined) {
       void refresh(true);
       router.push("/(tabs)/available");
     }
