@@ -15,7 +15,7 @@ import { formatBdt } from "@/lib/format";
 import {
   completeDelivery,
   markOrderPickedUp,
-  setPickupStopCompleted,
+  setOrderItemPickedUp,
 } from "@/rider/api";
 import { mapsDirectionsUrl, mapsSearchUrl, telUrl } from "@/rider/geo";
 import { useRider } from "@/rider/RiderProvider";
@@ -29,36 +29,31 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
   const { refresh, showToast } = useRider();
   const { colors, spacing } = useZingoTheme();
 
-  const [busyStopKey, setBusyStopKey] = useState<string | null>(null);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [busyPickup, setBusyPickup] = useState(false);
   const [busyDelivery, setBusyDelivery] = useState(false);
   const [pickupError, setPickupError] = useState<string | null>(null);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [cashConfirmed, setCashConfirmed] = useState(false);
 
-  const stops = order.pickup_stops;
-  const hasStopKeys = stops.some((stop) => stop.stop_key);
-  const completedStops = stops.filter((stop) => stop.completed).length;
-  const allTicked =
-    !hasStopKeys ||
-    stops.length === 0 ||
-    stops.every((stop) => stop.completed);
+  const pickedItemCount = order.items.filter(
+    (item) => item.item_status === "purchased",
+  ).length;
+  const allItemsPicked =
+    order.items.length > 0 &&
+    order.items.every((item) => item.item_status === "purchased");
   const pickupDone = order.status === "out_for_delivery";
   const pickupReady = order.status === "ready_for_pickup";
   const codDue = order.total_payable > 0;
 
-  async function toggleStop(stopKey: string, nextCompleted: boolean) {
-    if (busyStopKey || busyPickup) {
+  async function toggleItem(itemId: string) {
+    if (!itemId || busyItemId || busyPickup) {
       return;
     }
-    setBusyStopKey(stopKey);
+    setBusyItemId(itemId);
     setPickupError(null);
-    const result = await setPickupStopCompleted(
-      order.id,
-      stopKey,
-      nextCompleted,
-    );
-    setBusyStopKey(null);
+    const result = await setOrderItemPickedUp(order.id, itemId);
+    setBusyItemId(null);
     if (!result.ok) {
       setPickupError(result.message);
       return;
@@ -70,9 +65,9 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
     if (busyPickup) {
       return;
     }
-    if (!allTicked) {
+    if (!allItemsPicked) {
       setPickupError(
-        "Tick every pickup stop as collected first, then hold to confirm pickup.",
+        "Tick every item as collected first, then hold to confirm pickup.",
       );
       return;
     }
@@ -120,13 +115,6 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
     void Linking.openURL(url).catch(() => showToast("error", failure));
   }
 
-  function directionsForStop(stop: (typeof stops)[number]): string {
-    if (stop.lat !== null && stop.lng !== null) {
-      return mapsDirectionsUrl(stop.lat, stop.lng);
-    }
-    return mapsSearchUrl([stop.label, stop.area].filter(Boolean).join(", "));
-  }
-
   function customerDirections(): string {
     if (order.delivery_lat !== null && order.delivery_lng !== null) {
       return mapsDirectionsUrl(order.delivery_lat, order.delivery_lng);
@@ -157,32 +145,22 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
           >
             <ZingoText variant="cardTitle">Pickup checklist</ZingoText>
             <ZingoText variant="label" tone="brand">
-              {hasStopKeys
-                ? `${completedStops}/${stops.length} collected`
-                : `${stops.length} ${stops.length === 1 ? "stop" : "stops"}`}
+              {order.items.length} {order.items.length === 1 ? "item" : "items"} ·{" "}
+              {pickedItemCount} collected
             </ZingoText>
           </View>
 
-          {stops.length === 0 ? (
-            <ZingoNotice tone="info">
-              No separate pickup stops are listed for this order. Check the
-              order note for pickup location, then confirm pickup.
-            </ZingoNotice>
-          ) : null}
-
-          {stops.map((stop, index) => {
-            const stopKey = stop.stop_key;
-            const busy = busyStopKey === stopKey;
+          {order.items.map((item, index) => {
+            const isPicked = item.item_status === "purchased";
+            const busy = busyItemId === item.id;
             return (
               <View
-                key={stopKey ?? `${stop.kind}:${stop.label}:${index}`}
+                key={item.id || `item-${index}`}
                 style={{
                   borderRadius: 14,
                   borderWidth: 1,
-                  borderColor: stop.completed ? colors.brand200 : colors.line,
-                  backgroundColor: stop.completed
-                    ? colors.brand50
-                    : colors.surface2,
+                  borderColor: isPicked ? colors.brand200 : colors.line,
+                  backgroundColor: isPicked ? colors.brand50 : colors.surface2,
                   padding: 11,
                   gap: 8,
                 }}
@@ -191,25 +169,21 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
                   <Pressable
                     accessibilityRole="checkbox"
                     accessibilityState={{
-                      checked: stop.completed,
-                      disabled: !stopKey || busy,
+                      checked: isPicked,
+                      disabled: busy || !item.id,
                     }}
-                    accessibilityLabel={`Mark ${stop.label} as collected`}
-                    disabled={!stopKey || busy}
-                    onPress={() => {
-                      if (stopKey) {
-                        void toggleStop(stopKey, !stop.completed);
-                      }
-                    }}
+                    accessibilityLabel={`Mark ${item.name} as collected`}
+                    disabled={busy || !item.id}
+                    onPress={() => void toggleItem(item.id)}
                     style={{
                       width: 28,
                       height: 28,
                       borderRadius: 9,
                       borderWidth: 1.5,
-                      borderColor: stop.completed
+                      borderColor: isPicked
                         ? colors.brand700
                         : colors.line,
-                      backgroundColor: stop.completed
+                      backgroundColor: isPicked
                         ? colors.brand700
                         : colors.surface,
                       alignItems: "center",
@@ -217,76 +191,33 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
                       marginTop: 1,
                     }}
                   >
-                    {stop.completed ? (
+                    {isPicked ? (
                       <Icon name="checkmark" size={17} color={colors.white} />
                     ) : null}
                   </Pressable>
                   <View style={{ flex: 1, gap: 2 }}>
                     <ZingoText variant="body" style={{ fontWeight: "800" }}>
-                      {stop.label}
+                      {item.name}
                     </ZingoText>
                     <ZingoText variant="caption" tone="muted">
-                      Supplier pickup
-                      {stop.area ? ` · ${stop.area}` : ""}
+                      Qty {item.quantity} ·{" "}
+                      {isPicked ? "Collected" : "Pending collection"}
                     </ZingoText>
-                    {stop.items.length > 0 ? (
-                      <ZingoText variant="caption" tone="subtle">
-                        {stop.items
-                          .map((item) => `${item.name} ×${item.quantity}`)
-                          .join(", ")}
-                      </ZingoText>
-                    ) : null}
-                    {!stopKey ? (
-                      <ZingoText variant="caption" tone="subtle">
-                        Tick becomes available after the next sync.
-                      </ZingoText>
-                    ) : null}
                   </View>
-                </View>
-
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <PillButton
-                      label="Navigate"
-                      icon="navigate-outline"
-                      tone="brand"
-                      onPress={() =>
-                        openUrl(
-                          directionsForStop(stop),
-                          "No maps app could open that pickup stop.",
-                        )
-                      }
-                    />
-                  </View>
-                  {stop.phone ? (
-                    <View style={{ flex: 1 }}>
-                      <PillButton
-                        label="Call"
-                        icon="call-outline"
-                        onPress={() =>
-                          openUrl(
-                            telUrl(stop.phone as string),
-                            "Calling is not available on this device.",
-                          )
-                        }
-                      />
-                    </View>
-                  ) : null}
                 </View>
               </View>
             );
           })}
 
+          {order.items.length === 0 ? (
+            <ZingoNotice tone="info">No items are listed for this order.</ZingoNotice>
+          ) : null}
+
           {!pickupReady ? (
             <ZingoNotice tone="info">
-              The store is still preparing this order (
-              {order.status === "confirmed"
-                ? "confirmed"
-                : order.status === "preparing"
-                  ? "preparing"
-                  : order.status.replace(/_/g, " ")}
-              ). You can tick collected pickup stops now; pickup confirmation
-              unlocks when the order is ready for pickup.
+              The order is still ({order.status.replace(/_/g, " ")}). You can
+              tick items as collected now; pickup confirmation unlocks when
+              the order is ready for pickup and every item is collected.
             </ZingoNotice>
           ) : null}
 
@@ -294,21 +225,54 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
             <ZingoNotice tone="danger">{pickupError}</ZingoNotice>
           ) : null}
 
+          {allItemsPicked ? (
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <PillButton
+                  label="Navigate to customer"
+                  icon="navigate-outline"
+                  tone="brand"
+                  onPress={() =>
+                    openUrl(
+                      customerDirections(),
+                      "No maps app could open the customer location.",
+                    )
+                  }
+                />
+              </View>
+              {order.customer_phone ? (
+                <View style={{ flex: 1 }}>
+                  <PillButton
+                    label="Call customer"
+                    icon="call-outline"
+                    tone="brand"
+                    onPress={() =>
+                      openUrl(
+                        telUrl(order.customer_phone as string),
+                        "Calling is not available on this device.",
+                      )
+                    }
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
           <HoldToConfirmButton
             title="Hold to confirm pickup"
             hint={
               !pickupReady
                 ? "Waiting for the order to be marked ready for pickup."
-                : hasStopKeys && !allTicked
-                  ? "Tick every pickup stop as collected to unlock confirmation."
-                  : "Hold until the bar fills once you have every item for this order."
+                : allItemsPicked
+                  ? "Hold until the bar fills once you have every item for this order."
+                  : "Tick every item as collected to unlock confirmation."
             }
             busy={busyPickup}
             disabled={
               busyPickup ||
-              busyStopKey !== null ||
+              busyItemId !== null ||
               !pickupReady ||
-              (hasStopKeys && !allTicked)
+              !allItemsPicked
             }
             onConfirm={() => void confirmPickup()}
           />

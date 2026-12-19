@@ -558,6 +558,8 @@ export type OrderItemRow = {
   product_name_snapshot: string;
   quantity: number;
   unit_price: number;
+  item_status?: string;
+  purchased_at?: string | null;
 };
 
 export type OrderItemInsert = {
@@ -1429,8 +1431,11 @@ export type AdminUserRow = {
 };
 
 export type RiderPickupItem = {
+  id?: string;
   name: string;
   quantity: number;
+  item_status?: string;
+  purchased_at?: string | null;
 };
 
 export type RiderPickupStop = {
@@ -2608,6 +2613,13 @@ export type Database = {
           p_order_id: string;
           p_stop_key: string;
           p_completed: boolean;
+        };
+        Returns: Json;
+      };
+      set_order_item_picked_up: {
+        Args: {
+          p_order_id: string;
+          p_item_id: string;
         };
         Returns: Json;
       };

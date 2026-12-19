@@ -18,7 +18,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import IssueReportForm from "@/components/rider/IssueReportForm";
-import PickupStops from "@/components/rider/PickupStops";
+import PickupItems from "@/components/rider/PickupItems";
+import type { PickupItemRow } from "@/components/rider/PickupItems";
 import ProofUpload from "@/components/rider/ProofUpload";
 import { DeliveryForm, PickupForm } from "@/components/rider/RiderOrderActions";
 import RiderLiveGps from "@/components/rider/RiderLiveGps";
@@ -86,7 +87,7 @@ function statusHeadline(status: string, customerName: string): string {
     case "out_for_delivery":
       return `On the way to ${customerName}`;
     case "ready_for_pickup":
-      return "Collect your pickup stops";
+      return "Collect your pickup items";
     case "confirmed":
     case "preparing":
       return "Order being prepared";
@@ -104,10 +105,10 @@ function statusHint(status: string): string {
     case "out_for_delivery":
       return "Keep GPS on and hand over the parcel to collect COD.";
     case "ready_for_pickup":
-      return "Tick every stop as collected, then start the trip below.";
+      return "Tick every item as collected, then start the trip below.";
     case "confirmed":
     case "preparing":
-      return "Head to your pickup stops. The pickup button unlocks when the order is ready.";
+      return "Collect your pickup items. The pickup button unlocks when the order is ready.";
     case "delivered":
       return "Cash is logged in your COD ledger.";
     default:
@@ -193,7 +194,7 @@ export default async function RiderOrderPage({
   const [itemsResult, codResult, zoneResult, myOrdersResult] = await Promise.all([
     supabase
       .from("order_items")
-      .select("id, product_name_snapshot, quantity, unit_price")
+      .select("id, product_name_snapshot, quantity, unit_price, item_status, purchased_at")
       .eq("order_id", order.id)
       .order("id", { ascending: true }),
     supabase
@@ -212,6 +213,13 @@ export default async function RiderOrderPage({
   ]);
 
   const items = itemsResult.data ?? [];
+  const pickupItems: PickupItemRow[] = items.map((item) => ({
+    id: item.id,
+    name: item.product_name_snapshot,
+    quantity: item.quantity,
+    item_status: item.item_status ?? "pending",
+    purchased_at: item.purchased_at ?? null,
+  }));
   const cod = codResult.data;
   const zone = zoneResult.data;
   const pickupStops = myOrdersResult.data ? extractStops(myOrdersResult.data, order.id) : [];
@@ -269,8 +277,11 @@ export default async function RiderOrderPage({
         zone_name: zone?.name ?? "Zone",
         pickup_stops: pickupStops,
         items: items.map((item) => ({
+          id: item.id,
           name: item.product_name_snapshot,
           quantity: item.quantity,
+          item_status: item.item_status ?? "pending",
+          purchased_at: item.purchased_at ?? null,
         })),
       }
     : null;
@@ -460,17 +471,17 @@ export default async function RiderOrderPage({
         </section>
       )}
 
-      {pickupStops.length > 0 && !inTrip && !delivered && !cancelled && (
+      {!inTrip && !delivered && !cancelled && pickupItems.length > 0 && (
         <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-soft">
           <h2 className="text-sm font-black tracking-tight text-content">
             Pickup checklist
           </h2>
           <p className="mt-0.5 text-xs text-muted">
-            Tick each stop as you collect its items. Pickup can be confirmed
-            once every stop is collected.
+            Tick each item as you collect it. Pickup can be confirmed once
+            every item is collected.
           </p>
           <div className="mt-3">
-            <PickupStops stops={pickupStops} orderId={order.id} />
+            <PickupItems items={pickupItems} orderId={order.id} mapsHref={mapsHref} />
           </div>
         </section>
       )}
@@ -478,14 +489,14 @@ export default async function RiderOrderPage({
       {canPickup && (
         <section className="mt-4 rounded-3xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/50">
           <p className="text-sm font-bold text-brand-900 dark:text-brand-200">
-            Collect the packed order from every pickup stop
+            Collect the packed order from every item
           </p>
           <p className="mt-0.5 text-xs leading-relaxed text-brand-800 dark:text-brand-300">
             Confirm pickup only after all items are with you. This moves the
             order to “out for delivery”.
           </p>
           <p className="mt-2 text-xs font-semibold text-brand-800 dark:text-brand-300">
-            Use the button pinned at the bottom once every stop above is ticked
+            Use the button pinned at the bottom once every item above is ticked
             as collected.
           </p>
         </section>

@@ -25,8 +25,11 @@ export type OrderStatus =
   | "cancelled";
 
 export type ItemLine = {
+  id: string;
   name: string;
   quantity: number;
+  item_status: string;
+  purchased_at: string | null;
 };
 
 export type PickupStop = {

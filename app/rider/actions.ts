@@ -1099,6 +1099,57 @@ export async function reportDeliveryIssue(
   };
 }
 
+export async function setOrderItemPickedUp(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { supabase } = await requireRider();
+  const orderId = readString(formData, "order_id");
+  const itemId = readString(formData, "item_id");
+
+  if (!isUuid(orderId) || !isUuid(itemId)) {
+    return { error: "Invalid order or item.", success: null };
+  }
+
+  // Trip pickup items are collected from the trip stop list, in sequence.
+  if ((await orderBelongsToTrip(supabase, orderId)) === true) {
+    return { error: TRIP_ORDER_ACTION_ERROR, success: null };
+  }
+
+  const { error } = await supabase.rpc("set_order_item_picked_up", {
+    p_order_id: orderId,
+    p_item_id: itemId,
+  });
+
+  if (error) {
+    if (/function .*set_order_item_picked_up.*does not exist|42883/i.test(error.message)) {
+      return {
+        error: "Item pickup ticking is not available yet. Confirm pickup once every item is with you.",
+        success: null,
+      };
+    }
+    if (/not assigned/i.test(error.message)) {
+      return { error: "This delivery is not assigned to you. Refresh the list.", success: null };
+    }
+    if (/only be ticked before pickup/i.test(error.message)) {
+      return { error: "Item pickup can only be ticked before pickup.", success: null };
+    }
+    if (/Order item not found/.test(error.message)) {
+      return { error: "This order item could not be found.", success: null };
+    }
+    return {
+      error:
+        error.message.length <= 180
+          ? error.message
+          : "Could not update the item. Try again.",
+      success: null,
+    };
+  }
+
+  revalidateOrder(orderId);
+  return { error: null, success: "Item marked as collected." };
+}
+
 export async function setPickupStopCompleted(
   _prevState: FormState,
   formData: FormData,

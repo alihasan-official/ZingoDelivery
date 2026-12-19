@@ -35,8 +35,9 @@ function ActiveOrderCard({
   onOpen: () => void;
 }) {
   const { colors, spacing } = useZingoTheme();
-  const stops = order.pickup_stops;
-  const collected = stops.filter((stop) => stop.completed).length;
+  const collected = order.items.filter(
+    (item) => item.item_status === "purchased",
+  ).length;
   const pickupDone = order.status === "out_for_delivery";
 
   return (
@@ -118,7 +119,7 @@ function ActiveOrderCard({
         </View>
       </View>
 
-      {!pickupDone && stops.length > 0 ? (
+      {!pickupDone && order.items.length > 0 ? (
         <View style={{ gap: 5 }}>
           <View
             style={{
@@ -128,13 +129,13 @@ function ActiveOrderCard({
             }}
           >
             <ZingoText variant="caption" tone="muted">
-              Pickup stops collected
+              Items collected
             </ZingoText>
             <ZingoText variant="caption" style={{ color: colors.brand700 }}>
-              {collected}/{stops.length}
+              {collected}/{order.items.length}
             </ZingoText>
           </View>
-          <ProgressBar value={collected} max={stops.length} />
+          <ProgressBar value={collected} max={order.items.length} />
         </View>
       ) : null}
 

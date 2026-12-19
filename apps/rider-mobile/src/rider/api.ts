@@ -70,7 +70,13 @@ function parseItems(value: unknown): ItemLine[] {
     if (!name) {
       continue;
     }
-    items.push({ name, quantity: asNumber(entry.quantity) });
+    items.push({
+      id: asString(entry.id),
+      name,
+      quantity: asNumber(entry.quantity),
+      item_status: asString(entry.item_status) || "pending",
+      purchased_at: asNullableString(entry.purchased_at),
+    });
   }
   return items;
 }
@@ -986,6 +992,30 @@ export async function setPickupStopCompleted(
     };
   }
   return { ok: true, message: completed ? "Stop marked as collected." : "Stop unticked." };
+}
+
+export async function setOrderItemPickedUp(
+  orderId: string,
+  itemId: string,
+): Promise<{ ok: boolean; message: string }> {
+  const { error } = await supabase.rpc("set_order_item_picked_up", {
+    p_order_id: orderId,
+    p_item_id: itemId,
+  });
+  if (error) {
+    const message = errorMessage(error, "");
+    if (/not assigned/i.test(message)) {
+      return { ok: false, message: "This delivery is not assigned to you. Refresh the list." };
+    }
+    if (/only be ticked before pickup/i.test(message)) {
+      return { ok: false, message: "Item pickup can only be ticked before pickup." };
+    }
+    if (/Order item not found/.test(message)) {
+      return { ok: false, message: "This order item could not be found." };
+    }
+    return { ok: false, message: message.length <= 180 ? message : "Could not update the item. Try again." };
+  }
+  return { ok: true, message: "Item marked as picked up." };
 }
 
 export async function markOrderPickedUp(orderId: string): Promise<{ ok: boolean; message: string }> {

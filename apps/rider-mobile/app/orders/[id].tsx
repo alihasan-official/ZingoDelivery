@@ -431,7 +431,7 @@ export default function RiderOrderDetailScreen() {
           </ZingoText>
           {pickupCount === 0 ? (
             <ZingoText variant="bodySmall" tone="muted">
-              Collect this order from the Zingo Central Origin.
+              Collect the items for this order, then deliver to the customer.
             </ZingoText>
           ) : (
             poolOrder.pickup_stops.map((stop, index) => (

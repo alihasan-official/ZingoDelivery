@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-19
 **Repository:** ZingoDelivery, `main`
-**Final code commit:** `c4851d7`
+**Final code commit:** `main` HEAD (includes the item-level pickup fix)
 **Branch:** merged to `main` (`full-delivery-recovery-2026-12-19`)
 **Production project:** Supabase `igdmsrigpymmdtbbwaih`
 **Method:** read-only production SQL, repository-wide static tracing, build/typecheck, one-off regression checks. No destructive SQL, no customer/financial record modification, no database reset, no migration-history deletion.
@@ -160,6 +160,14 @@ Terminal: delivered, cancelled
 - `supabase/migrations/066_relax_single_merchant_constraint.sql`
 - `supabase/migrations/067_add_preferred_store_ids.sql`
 - `supabase/migrations/068_wire_preferred_store_ids.sql`
+- `supabase/migrations/069_set_order_item_picked_up.sql`
+- `components/rider/PickupItems.tsx` (new; replaces the removed stop-based `components/rider/PickupStops.tsx`)
+- `apps/rider-mobile/src/components/ActiveOrderActions.tsx`
+- `apps/rider-mobile/app/(tabs)/active.tsx`
+- `apps/rider-mobile/app/orders/[id].tsx`
+- `apps/rider-mobile/src/rider/types.ts`
+- `types/database.ts`
+- `app/rider/orders/[id]/page.tsx`
 - `app/checkout/stores.ts`
 - `docs/superpowers/plans/2026-12-19-order-lifecycle-audit-repair.md`
 - `docs/superpowers/plans/2026-12-19-multi-store-shopping-and-single-merchant-relaxation.md`
@@ -173,6 +181,7 @@ Terminal: delivered, cancelled
 - **066_relax_single_merchant_constraint.sql** — relaxes the DB trigger `order_items_assign_merchant` so orders may contain products from multiple merchants.
 - **067_add_preferred_store_ids.sql** — adds `orders.preferred_store_ids uuid[]` and creates `parse_preferred_stores(text)` to parse store names/slugs from an order note.
 - **068_wire_preferred_store_ids.sql** — `attach_order_delivery_note` now also stores parsed preferred store ids on the order.
+- **069_set_order_item_picked_up.sql** — adds item-level pickup tracking: `set_order_item_picked_up(p_order_id, p_item_id)` marks an order item `purchased` (rider-only, assigned order, before pickup), and `get_rider_my_orders` item payloads now include `id`, `item_status`, and `purchased_at`. Applied to production and recorded in `schema_migrations`.
 - Previously applied in this work: `062_platform_fee_submissions`, `063_rider_claim_pending`, `064_restore_checkout_pricing`.
 
 ---
@@ -186,18 +195,20 @@ Terminal: delivered, cancelled
 5. Documented migration collisions, branch content drift and dormant legacy configuration.
 6. Relaxed the single-merchant DB constraint so orders can mix merchants (migration 066).
 7. Added store-note parsing: `app/checkout/stores.ts` (`parsePreferredStoresFromNote`) plus migration 067 (`orders.preferred_store_ids`, `parse_preferred_stores`) and migration 068 (wire parsing into `attach_order_delivery_note`).
+8. Replaced the stop/store-based pickup checklist with an item-based one in both rider apps: the rider ticks each order item as collected (persisted via migration 069), pickup confirmation unlocks only when every item is collected, and navigation to the customer is shown once all items are picked. The Active tab progress now counts collected items.
 
 ---
 
 ## 14. Tests actually executed
 
-- `node /data/data/com.termux/files/usr/tmp/opencode/zingo_lifecycle_checks.mjs` — regression groups: promo banner, platform-fee submission, obsolete RPC revocation, multi-merchant relaxation, store note parser, migration 067; observed RED before each fix, GREEN afterwards.
+- `node /data/data/com.termux/files/usr/tmp/opencode/zingo_lifecycle_checks.mjs` — regression groups: promo banner, platform-fee submission, obsolete RPC revocation, multi-merchant relaxation, store note parser, migration 067, migration 069 item pickup; observed RED before each fix, GREEN afterwards.
 - `npx tsc --noEmit` — clean.
 - `npm run build` — successful production build (exit 0).
 - `apps/rider-mobile npm run typecheck` — clean.
 - Read-only production SQL probes:
-  - migration versions `001`–`068` contiguous (68 rows);
-  - `065`–`068` recorded;
+  - migration versions `001`–`069` contiguous (69 rows);
+  - `065`–`069` recorded;
+  - `set_order_item_picked_up` exists; live `get_rider_my_orders` body exposes item `id`/`item_status`/`purchased_at`;
   - privileges revoked/functions retained as intended;
   - pricing formula `30 + 5 * (v_distance - 3)` and platform fee `5` present in 9-arg `place_cod_order`;
   - rider pool includes `pending`; claim has atomic guards and transitions to `ready_for_pickup`;
