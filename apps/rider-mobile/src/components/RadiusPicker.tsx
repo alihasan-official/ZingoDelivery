@@ -20,7 +20,8 @@ export function RadiusPicker() {
             accessibilityLabel={`Search within ${radius} kilometres`}
             onPress={() => updatePrefs({ radiusKm: radius })}
             style={{
-              minHeight: 38,
+              minHeight: 48,
+              minWidth: 48,
               paddingHorizontal: 14,
               borderRadius: 999,
               alignItems: "center",

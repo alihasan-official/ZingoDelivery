@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import {
   ZingoBadge,
@@ -10,7 +10,11 @@ import {
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
+import { useAuth } from "@/auth/AuthProvider";
 import { RadiusPicker } from "@/components/RadiusPicker";
+import { TileMap } from "@/components/map/TileMap";
+import { poolMapMarkers } from "@/components/map/markers";
+import { OrderCard } from "@/components/OrderCard";
 import {
   Icon,
   ProgressBar,
@@ -19,7 +23,6 @@ import {
   StatTile,
 } from "@/components/ui";
 import { RIDER_DEFAULTS } from "@/config";
-import { useAuth } from "@/auth/AuthProvider";
 import {
   firstName,
   formatBdt,
@@ -45,7 +48,7 @@ function locationSummary(
       accuracy !== null && Number.isFinite(accuracy)
         ? ` · ±${Math.round(accuracy)} m`
         : "";
-    return `GPS active (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})${accuracyText}`;
+    return `GPS active${accuracyText}`;
   }
   if (status === "unavailable") {
     return "Location unavailable";
@@ -53,7 +56,7 @@ function locationSummary(
   return "Location not started yet";
 }
 
-export default function DutyScreen() {
+export default function HomeScreen() {
   const { session } = useAuth();
   const {
     profile,
@@ -92,6 +95,21 @@ export default function DutyScreen() {
     stats.rating_count > 0
       ? `${stats.rating_count} ${stats.rating_count === 1 ? "rating" : "ratings"}`
       : "No ratings yet";
+  const nearbyPreview = [...pool]
+    .sort(
+      (a, b) =>
+        (a.nearest_distance_km ?? Number.POSITIVE_INFINITY) -
+        (b.nearest_distance_km ?? Number.POSITIVE_INFINITY),
+    )
+    .slice(0, 2);
+  const markers = poolMapMarkers(pool, location.coords, 4);
+  const gpsReady = location.coords !== null;
+  const cashTone =
+    mine.cash.pending_total >= cashLimit
+      ? "danger"
+      : mine.cash.pending_total >= cashLimit * 0.8
+        ? "amber"
+        : "brand";
 
   async function toggleDuty() {
     const result = await setDuty(!online);
@@ -125,7 +143,7 @@ export default function DutyScreen() {
       <View
         style={{
           flexDirection: "row",
-          alignItems: "flex-start",
+          alignItems: "center",
           justifyContent: "space-between",
           gap: spacing.sm,
         }}
@@ -134,17 +152,32 @@ export default function DutyScreen() {
           <ZingoText variant="eyebrow" tone="muted">
             {greetingForNow().toUpperCase()}
           </ZingoText>
-          <ZingoText variant="title1">
-            {firstName(profile?.full_name)}
-          </ZingoText>
-          <ZingoText variant="bodySmall" tone="muted">
-            {zoneName ? `Default zone · ${zoneName}` : "ZingoDelivery rider"}
+          <ZingoText variant="title1">{firstName(profile?.full_name)}</ZingoText>
+          <ZingoText variant="caption" tone="muted">
+            {zoneName ? `Zone · ${zoneName}` : "ZingoDelivery rider"}
             {session?.user.email ? ` · ${session.user.email}` : ""}
           </ZingoText>
         </View>
-        <ZingoBadge tone={online ? "success" : "neutral"}>
-          {online ? "On duty" : "Off duty"}
-        </ZingoBadge>
+        <View
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            backgroundColor: online ? colors.brand700 : colors.brand50,
+            borderWidth: 2,
+            borderColor: online ? colors.brand500 : colors.brand200,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+          accessibilityLabel={online ? "On duty" : "Off duty"}
+        >
+          <ZingoText
+            variant="cardTitle"
+            style={{ color: online ? colors.white : colors.brand700 }}
+          >
+            {firstName(profile?.full_name).slice(0, 1).toUpperCase()}
+          </ZingoText>
+        </View>
       </View>
 
       {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
@@ -164,44 +197,64 @@ export default function DutyScreen() {
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 10,
+            gap: 8,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <View
               style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: online
-                  ? "rgba(34,229,138,0.16)"
-                  : colors.brand50,
-                alignItems: "center",
-                justifyContent: "center",
+                width: 12,
+                height: 12,
+                borderRadius: 6,
+                backgroundColor: online ? "#22E58A" : colors.subtle,
               }}
-            >
-              <Icon
-                name="power"
-                size={22}
-                color={online ? "#22E58A" : colors.brand700}
-              />
-            </View>
+            />
             <View style={{ gap: 1 }}>
               <ZingoText
                 variant="title2"
                 tone={online ? "onDark" : "content"}
               >
-                {online ? "You are on duty" : "You are off duty"}
+                {online ? "You are online" : "You are offline"}
               </ZingoText>
               <ZingoText
                 variant="caption"
                 tone={online ? "onDarkMuted" : "muted"}
               >
                 {online
-                  ? `Nearby website orders within ${prefs.radiusKm} km alert you automatically.`
-                  : "Go online to see and claim nearby Zingo orders."}
+                  ? `Receiving orders within ${prefs.radiusKm} km`
+                  : "Go online to receive nearby Zingo orders"}
               </ZingoText>
             </View>
+          </View>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: online ? "rgba(255,255,255,0.22)" : colors.line,
+              backgroundColor: online
+                ? "rgba(255,255,255,0.08)"
+                : colors.surface2,
+              paddingHorizontal: 9,
+              paddingVertical: 4,
+            }}
+          >
+            <Icon
+              name={gpsReady ? "navigate" : "navigate-outline"}
+              size={12}
+              color={online ? "#A7F3D0" : gpsReady ? colors.brand700 : colors.muted}
+            />
+            <ZingoText
+              variant="caption"
+              style={{
+                fontSize: 10,
+                color: online ? "#A7F3D0" : colors.muted,
+              }}
+            >
+              {gpsReady ? "GPS on" : "No GPS"}
+            </ZingoText>
           </View>
         </View>
 
@@ -209,35 +262,108 @@ export default function DutyScreen() {
           title={
             dutyBusy
               ? online
-                ? "Going off duty…"
+                ? "Going offline…"
                 : "Going online…"
               : online
-                ? "Go off duty"
+                ? "Go offline"
                 : "Go online"
           }
           variant={online ? "secondary" : "primary"}
           size="lg"
           loading={dutyBusy}
           disabled={dutyBusy}
+          accessibilityLabel={
+            online ? "Go offline and stop new order offers" : "Go online and receive nearby orders"
+          }
           onPress={() => void toggleDuty()}
         />
 
-        {online ? (
-          <ZingoText variant="caption" tone="onDarkMuted">
-            Duty status is saved to your Zingo rider profile, so website orders
-            start appearing as soon as you are online and inside your radius.
-          </ZingoText>
-        ) : null}
+        <ZingoText variant="caption" tone={online ? "onDarkMuted" : "muted"}>
+          {online
+            ? "Duty status is saved to your rider profile. Keep the app open for offers, or enable background GPS for locked-screen tracking."
+            : "Your status is saved on the server, so website orders only reach you while you are online."}
+        </ZingoText>
       </View>
 
-      <ZingoCard style={{ gap: 12 }}>
+      <View style={{ gap: 10 }}>
         <SectionTitle
-          title="Location & search area"
+          title="Today"
+          subtitle={
+            loading ? "Loading today's activity…" : "Your live delivery overview"
+          }
+        />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          <StatTile
+            label="Earnings"
+            value={formatBdt(earnings.today.earnings)}
+            hint={`${earnings.today.count} ${
+              earnings.today.count === 1 ? "delivery" : "deliveries"
+            } today`}
+            icon="wallet-outline"
+            tone="brand"
+          />
+          <StatTile
+            label="Completed"
+            value={String(stats.total_deliveries)}
+            hint={`${stats.rating_count} ${
+              stats.rating_count === 1 ? "rating" : "ratings"
+            } · ${ratingText}`}
+            icon="checkmark-done-outline"
+          />
+          <StatTile
+            label="COD cash in hand"
+            value={formatBdt(mine.cash.pending_total)}
+            hint={`Limit ${formatBdt(cashLimit)}`}
+            icon="cash-outline"
+            tone={mine.cash.pending_total >= cashLimit ? "amber" : "default"}
+          />
+          <StatTile
+            label="Nearby now"
+            value={String(pool.length)}
+            hint={
+              openTrips.length > 0
+                ? `${openTrips.length} open ${
+                    openTrips.length === 1 ? "trip" : "trips"
+                  }`
+                : `Within ${prefs.radiusKm} km`
+            }
+            icon="bicycle-outline"
+            tone="amber"
+          />
+        </View>
+      </View>
+
+      <ZingoCard style={{ gap: 10 }}>
+        <SectionTitle
+          title="Your area"
           subtitle={locationSummary(
             location.status,
             location.coords,
             location.accuracy_meters,
           )}
+          action={
+            <ZingoBadge tone={gpsReady ? "success" : "neutral"}>
+              {prefs.radiusKm} km
+            </ZingoBadge>
+          }
+        />
+
+        <TileMap
+          center={location.coords}
+          markers={markers}
+          radiusKm={prefs.radiusKm}
+          height={230}
+          emptyTitle="Waiting for your GPS"
+          emptyBody="Allow location access so Zingo can show nearby orders around you."
+          emptyAction={
+            <ZingoButton
+              title="Find my location"
+              size="sm"
+              loading={location.status === "requesting"}
+              onPress={() => void handleUpdateLocation()}
+            />
+          }
+          accessibilityLabel={`Map showing your position, a ${prefs.radiusKm} kilometre search area and ${pool.length} nearby orders`}
         />
 
         {location.error ? (
@@ -246,24 +372,10 @@ export default function DutyScreen() {
 
         <RadiusPicker />
 
-        <ZingoText variant="caption" tone="muted">
-          {location.coords
-            ? `Searching ${prefs.radiusKm} km around your live GPS position.`
-            : `Orders within ${prefs.radiusKm} km of your position appear when GPS is available.`}
-        </ZingoText>
-
-        {location.coords ? (
-          <ZingoText variant="caption" tone="subtle">
-            Last GPS fix {timeAgo(
-              location.updated_at ? new Date(location.updated_at).toISOString() : null,
-            )}
-          </ZingoText>
-        ) : null}
-
         <View style={{ flexDirection: "row", gap: 8 }}>
           <View style={{ flex: 1 }}>
             <ZingoButton
-              title={location.coords ? "Update location" : "Find my location"}
+              title={gpsReady ? "Update location" : "Find my location"}
               variant="secondary"
               size="sm"
               loading={location.status === "requesting"}
@@ -289,48 +401,193 @@ export default function DutyScreen() {
                 gap: 5,
               }}
             >
-              <Icon name="shield-checkmark-outline" size={15} color={colors.brand700} />
+              <Icon
+                name="shield-checkmark-outline"
+                size={15}
+                color={colors.brand700}
+              />
               <ZingoText variant="caption" style={{ color: colors.brand700 }}>
-                Background GPS on
+                Background on
               </ZingoText>
             </View>
           )}
         </View>
+
+        {location.coords ? (
+          <ZingoText variant="caption" tone="subtle">
+            Last fix{" "}
+            {timeAgo(
+              location.updated_at
+                ? new Date(location.updated_at).toISOString()
+                : null,
+            )}{" "}
+            · {pool.length} nearby{" "}
+            {pool.length === 1 ? "order" : "orders"}
+          </ZingoText>
+        ) : null}
       </ZingoCard>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        <StatTile
-          label="Today's earnings"
-          value={formatBdt(earnings.today.earnings)}
-          hint={`${earnings.today.count} ${
-            earnings.today.count === 1 ? "delivery" : "deliveries"
-          } today`}
-          icon="wallet-outline"
-          tone="brand"
+      <View style={{ gap: 10 }}>
+        <SectionTitle
+          title="Current work"
+          subtitle={
+            activeCount > 0
+              ? `${activeCount} in progress`
+              : "Nothing assigned right now"
+          }
+          action={
+            activeCount > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open active deliveries"
+                onPress={() => router.push("/(tabs)/active")}
+                hitSlop={8}
+                style={{ minHeight: 44, justifyContent: "center" }}
+              >
+                <ZingoText variant="label" tone="brand">
+                  View all
+                </ZingoText>
+              </Pressable>
+            ) : undefined
+          }
         />
-        <StatTile
-          label="Rating"
-          value={ratingText}
-          hint={ratingHint}
-          icon="star-outline"
-          tone="amber"
-        />
+
+        {activeCount > 0 ? (
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: colors.brand200,
+              padding: spacing.md,
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: colors.brand50,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name="navigate" size={20} color={colors.brand700} />
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <ZingoText variant="cardTitle">
+                  {activeTrip
+                    ? "Delivery trip in progress"
+                    : `${activeOrders.length} active ${
+                        activeOrders.length === 1 ? "delivery" : "deliveries"
+                      }`}
+                </ZingoText>
+                <ZingoText variant="caption" tone="muted">
+                  {activeTrip
+                    ? `${activeTrip.stops.filter((stop) => stop.status !== "completed").length} stops remaining · ${formatKm(
+                        activeTrip.estimated_distance_km,
+                      )} route`
+                    : `Cash to collect ${formatBdt(
+                        activeOrders.reduce(
+                          (sum, order) => sum + order.total_payable,
+                          0,
+                        ),
+                      )}`}
+                </ZingoText>
+              </View>
+              <ZingoBadge tone="brand">Live</ZingoBadge>
+            </View>
+            <ZingoButton
+              title="Continue delivery"
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push("/(tabs)/active")}
+            />
+          </View>
+        ) : (
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: colors.line,
+              padding: spacing.md,
+              gap: 8,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Icon name="checkmark-circle-outline" size={18} color={colors.brand700} />
+              <ZingoText variant="body" style={{ fontWeight: "800" }}>
+                All clear — no active delivery
+              </ZingoText>
+            </View>
+            <ZingoText variant="caption" tone="muted">
+              {online
+                ? "New nearby orders will appear in Orders and alert you automatically."
+                : "Go online to start receiving nearby website orders."}
+            </ZingoText>
+            <ZingoButton
+              title={online ? "Browse orders" : "Go to Orders"}
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push("/(tabs)/available")}
+            />
+          </View>
+        )}
       </View>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        <StatTile
-          label="Deliveries total"
-          value={String(stats.total_deliveries)}
-          hint="Completed with Zingo"
-          icon="checkmark-done-outline"
+      <View style={{ gap: 10 }}>
+        <SectionTitle
+          title="Nearby orders"
+          subtitle={
+            online
+              ? `${pool.length} within ${prefs.radiusKm} km · nearest first`
+              : "Go online to unlock the order pool"
+          }
+          action={
+            pool.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="See all nearby orders"
+                onPress={() => router.push("/(tabs)/available")}
+                hitSlop={8}
+                style={{ minHeight: 44, justifyContent: "center" }}
+              >
+                <ZingoText variant="label" tone="brand">
+                  See all
+                </ZingoText>
+              </Pressable>
+            ) : undefined
+          }
         />
-        <StatTile
-          label="COD to deposit"
-          value={formatBdt(mine.cash.pending_total)}
-          hint={`Limit ${formatBdt(cashLimit)}`}
-          icon="cash-outline"
-          tone={mine.cash.pending_total >= cashLimit ? "amber" : "default"}
-        />
+
+        {!online ? (
+          <ZingoNotice tone="info">
+            You are offline. Nearby orders appear after you go online.
+          </ZingoNotice>
+        ) : nearbyPreview.length === 0 ? (
+          <ZingoNotice tone="info">
+            No orders inside your radius right now. Widen the search area or
+            move closer to the pickup zone.
+          </ZingoNotice>
+        ) : (
+          nearbyPreview.map((order) => (
+            <OrderCard
+              key={order.id}
+              order={order}
+              compact
+              showClaim={false}
+              onOpen={() =>
+                router.push({
+                  pathname: "/orders/[id]",
+                  params: { id: order.id },
+                })
+              }
+            />
+          ))
+        )}
       </View>
 
       <ZingoCard style={{ gap: 8 }}>
@@ -342,7 +599,7 @@ export default function DutyScreen() {
           }}
         >
           <ZingoText variant="label" tone="muted">
-            Cash limit usage
+            COD cash limit
           </ZingoText>
           <ZingoText variant="label">
             {formatBdt(mine.cash.pending_total)} / {formatBdt(cashLimit)}
@@ -351,90 +608,38 @@ export default function DutyScreen() {
         <ProgressBar
           value={mine.cash.pending_total}
           max={cashLimit}
-          tone={mine.cash.pending_total >= cashLimit ? "danger" : "brand"}
+          tone={cashTone}
         />
         <ZingoText variant="caption" tone="muted">
-          Hand cash to the admin team and record a deposit request in Earnings to
-          free up your COD limit.
+          Cash you collected is held separately from earnings. Deposit it with
+          the admin team from Wallet to free up your limit.
         </ZingoText>
       </ZingoCard>
 
-      <View style={{ gap: 10 }}>
-        <SectionTitle
-          title="Your work now"
-          subtitle={`${activeCount} active · ${pool.length} nearby ${
-            openTrips.length > 0
-              ? `+ ${openTrips.length} ${openTrips.length === 1 ? "trip" : "trips"}`
-              : ""
-          }`}
-        />
-
-        {activeCount > 0 ? (
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: colors.brand200,
-              padding: spacing.md,
-              gap: 8,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Icon name="navigate" size={18} color={colors.brand700} />
-              <ZingoText variant="cardTitle" style={{ flex: 1 }}>
-                {activeTrip
-                  ? "Delivery trip in progress"
-                  : `${activeOrders.length} active ${
-                      activeOrders.length === 1 ? "delivery" : "deliveries"
-                    }`}
-              </ZingoText>
-            </View>
-            <ZingoButton
-              title="Open active deliveries"
-              variant="secondary"
-              size="sm"
-              onPress={() => router.push("/(tabs)/active")}
-            />
-          </View>
-        ) : null}
-
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <ZingoButton
-              title={
-                pool.length > 0
-                  ? `${pool.length} nearby ${
-                      pool.length === 1 ? "order" : "orders"
-                    }`
-                  : "View available"
-              }
-              variant="secondary"
-              onPress={() => router.push("/(tabs)/available")}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <ZingoButton
-              title={unreadCount > 0 ? `${unreadCount} new alerts` : "Notifications"}
-              variant="ghost"
-              onPress={() => router.push("/notifications")}
-            />
-          </View>
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <ZingoButton
+            title={unreadCount > 0 ? `Alerts · ${unreadCount}` : "Alerts"}
+            variant="ghost"
+            onPress={() => router.push("/notifications")}
+          />
         </View>
-
-        {activeTrip ? (
-          <ZingoText variant="caption" tone="muted">
-            Trip route estimate {formatKm(activeTrip.estimated_distance_km)} ·{" "}
-            {formatBdt(activeTrip.total_payout)} payout
-          </ZingoText>
-        ) : null}
+        <View style={{ flex: 1 }}>
+          <ZingoButton
+            title="Wallet"
+            variant="ghost"
+            onPress={() => router.push("/(tabs)/earnings")}
+          />
+        </View>
       </View>
 
       <ZingoText variant="caption" tone="subtle">
         {loading
           ? "Loading your latest deliveries…"
           : lastSyncedAt
-            ? `Synced ${timeAgo(new Date(lastSyncedAt).toISOString())} · updates automatically every 15 seconds while on duty`
+            ? `Synced ${timeAgo(
+                new Date(lastSyncedAt).toISOString(),
+              )} · updates every 15 seconds while online`
             : "Pull down to refresh."}
       </ZingoText>
     </ScreenScroll>

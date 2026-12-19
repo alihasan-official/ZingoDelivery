@@ -11,6 +11,7 @@ import {
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
+import { useAuth } from "@/auth/AuthProvider";
 import {
   EmptyState,
   Icon,
@@ -19,13 +20,8 @@ import {
   SectionTitle,
   StatTile,
 } from "@/components/ui";
-import { useAuth } from "@/auth/AuthProvider";
 import { RIDER_DEFAULTS } from "@/config";
-import {
-  formatBdt,
-  formatDateTime,
-  timeAgo,
-} from "@/lib/format";
+import { formatBdt, formatDateTime, timeAgo } from "@/lib/format";
 import {
   loadDepositRequests,
   loadRiderHistory,
@@ -33,10 +29,7 @@ import {
   submitPlatformFee,
 } from "@/rider/api";
 import { useRider } from "@/rider/RiderProvider";
-import type {
-  CodDepositRequest,
-  RiderHistoryRow,
-} from "@/rider/types";
+import type { CodDepositRequest, RiderHistoryRow } from "@/rider/types";
 
 function depositStatusTone(
   status: CodDepositRequest["status"],
@@ -50,7 +43,7 @@ function depositStatusTone(
   return "warning";
 }
 
-export default function EarningsScreen() {
+export default function WalletScreen() {
   const { session } = useAuth();
   const {
     mine,
@@ -117,12 +110,21 @@ export default function EarningsScreen() {
   const cashLimit =
     mine.cash.limit > 0 ? mine.cash.limit : RIDER_DEFAULTS.cashLimitFallback;
   const pendingCash = Math.max(earnings.pending_cash, mine.cash.pending_total);
+  const pendingRequestTotal = deposits
+    .filter((deposit) => deposit.status === "pending")
+    .reduce((sum, deposit) => sum + deposit.amount, 0);
   const activeOrderPayouts = Array.from(payouts.active.values()).reduce(
     (sum, value) => sum + value,
     0,
   );
   const visibleHistory = showAllHistory ? history : history.slice(0, 12);
   const recentDeliveries = earnings.recent.slice(0, 8);
+  const cashTone =
+    pendingCash >= cashLimit
+      ? "danger"
+      : pendingCash >= cashLimit * 0.8
+        ? "amber"
+        : "brand";
 
   async function submitDeposit() {
     if (!riderId || depositBusy) {
@@ -132,6 +134,24 @@ export default function EarningsScreen() {
     const amount = Number(normalized);
     if (!Number.isFinite(amount) || amount <= 0) {
       setDepositError("Enter the amount of cash you handed to the admin team.");
+      return;
+    }
+    if (amount > pendingCash) {
+      setDepositError(
+        `You only hold ${formatBdt(
+          pendingCash,
+        )} in COD cash. Reduce the amount to match what you actually collected.`,
+      );
+      return;
+    }
+    if (pendingRequestTotal > 0 && amount + pendingRequestTotal > pendingCash) {
+      setDepositError(
+        `You already have ${formatBdt(
+          pendingRequestTotal,
+        )} waiting for admin verification. Submit at most ${formatBdt(
+          Math.max(0, pendingCash - pendingRequestTotal),
+        )} more to avoid a duplicate deposit.`,
+      );
       return;
     }
     setDepositBusy(true);
@@ -180,8 +200,8 @@ export default function EarningsScreen() {
   return (
     <ScreenScroll refreshing={refreshing} onRefresh={() => void handleRefresh()}>
       <SectionTitle
-        title="Earnings & cash"
-        subtitle="Payouts, COD ledger and delivery history"
+        title="Wallet"
+        subtitle="Earnings and customer cash are tracked separately"
       />
 
       {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
@@ -194,9 +214,60 @@ export default function EarningsScreen() {
           gap: 12,
         }}
       >
-        <ZingoText variant="eyebrow" tone="onDarkMuted">
-          TODAY&apos;S EARNINGS
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          <ZingoText variant="eyebrow" tone="onDarkMuted">
+            TODAY&apos;S EARNINGS
+          </ZingoText>
+          <ZingoBadge tone="warning">
+            {earnings.today.count}{" "}
+            {earnings.today.count === 1 ? "delivery" : "deliveries"}
+          </ZingoBadge>
+        </View>
+        <ZingoText variant="title1" tone="onDark">
+          {formatBdt(earnings.today.earnings)}
         </ZingoText>
+        <ZingoText variant="caption" tone="onDarkMuted">
+          Your delivery earnings. This is separate from the cash you collect
+          from customers.
+        </ZingoText>
+
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <Period label="Yesterday" period={earnings.yesterday} />
+          <Period label="Last 7 days" period={earnings.last7} />
+          <Period label="Last 30 days" period={earnings.last30} />
+        </View>
+      </View>
+
+      <View
+        style={{
+          backgroundColor: colors.warningBackground,
+          borderRadius: 22,
+          borderWidth: 1,
+          borderColor: colors.warningBorder,
+          padding: spacing.lg,
+          gap: 10,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          <ZingoText variant="eyebrow" style={{ color: colors.warningForeground }}>
+            COD CASH IN HAND
+          </ZingoText>
+          <ZingoBadge tone="warning">Not earnings</ZingoBadge>
+        </View>
         <View
           style={{
             flexDirection: "row",
@@ -205,50 +276,27 @@ export default function EarningsScreen() {
             gap: 10,
           }}
         >
-          <ZingoText variant="title1" tone="onDark">
-            {formatBdt(earnings.today.earnings)}
+          <ZingoText variant="title1" style={{ color: colors.warningForeground }}>
+            {formatBdt(pendingCash)}
           </ZingoText>
-          <ZingoBadge tone="warning">
-            {earnings.today.count}{" "}
-            {earnings.today.count === 1 ? "delivery" : "deliveries"}
-          </ZingoBadge>
+          <ZingoText variant="caption" style={{ color: colors.warningForeground }}>
+            Limit {formatBdt(cashLimit)}
+          </ZingoText>
         </View>
-
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <View style={{ flex: 1, gap: 1 }}>
-            <ZingoText variant="caption" tone="onDarkMuted">
-              Yesterday
-            </ZingoText>
-            <ZingoText variant="cardTitle" tone="onDark">
-              {formatBdt(earnings.yesterday.earnings)}
-            </ZingoText>
-            <ZingoText variant="caption" tone="onDarkMuted">
-              {earnings.yesterday.count} delivered
-            </ZingoText>
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <ZingoText variant="caption" tone="onDarkMuted">
-              Last 7 days
-            </ZingoText>
-            <ZingoText variant="cardTitle" tone="onDark">
-              {formatBdt(earnings.last7.earnings)}
-            </ZingoText>
-            <ZingoText variant="caption" tone="onDarkMuted">
-              {earnings.last7.count} delivered
-            </ZingoText>
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <ZingoText variant="caption" tone="onDarkMuted">
-              Last 30 days
-            </ZingoText>
-            <ZingoText variant="cardTitle" tone="onDark">
-              {formatBdt(earnings.last30.earnings)}
-            </ZingoText>
-            <ZingoText variant="caption" tone="onDarkMuted">
-              {earnings.last30.count} delivered
-            </ZingoText>
-          </View>
-        </View>
+        <ProgressBar value={pendingCash} max={cashLimit} tone={cashTone} />
+        <ZingoText variant="caption" style={{ color: colors.warningForeground }}>
+          {pendingCash >= cashLimit
+            ? "You reached the COD holding limit. Deposit cash with the admin team before claiming more orders."
+            : `You can hold ${formatBdt(
+                Math.max(0, cashLimit - pendingCash),
+              )} more customer cash. Deposit it from this screen to free your limit.`}
+        </ZingoText>
+        {pendingRequestTotal > 0 ? (
+          <ZingoText variant="caption" style={{ color: colors.warningForeground }}>
+            {formatBdt(pendingRequestTotal)} is already waiting for admin
+            verification.
+          </ZingoText>
+        ) : null}
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
@@ -269,7 +317,9 @@ export default function EarningsScreen() {
         />
         <StatTile
           label="Rider rating"
-          value={stats.rating_avg !== null ? `${stats.rating_avg.toFixed(1)} ★` : "New"}
+          value={
+            stats.rating_avg !== null ? `${stats.rating_avg.toFixed(1)} ★` : "New"
+          }
           hint={`${stats.rating_count} ${
             stats.rating_count === 1 ? "rating" : "ratings"
           } · ${stats.total_deliveries} total deliveries`}
@@ -286,72 +336,8 @@ export default function EarningsScreen() {
 
       <ZingoCard style={{ gap: 10 }}>
         <SectionTitle
-          title="Platform fee"
-          subtitle="Submit ৳5 for every delivery completed today"
-        />
-        <ZingoText variant="caption" tone="muted">
-          {mine.earnings.deliveries_today} delivery
-          {mine.earnings.deliveries_today === 1 ? "" : "ies"} today · due ৳
-          {(mine.earnings.deliveries_today * 5).toFixed(2)}
-        </ZingoText>
-        {feeError ? <ZingoNotice tone="danger">{feeError}</ZingoNotice> : null}
-        {feeSuccess ? (
-          <ZingoNotice tone="success">{feeSuccess}</ZingoNotice>
-        ) : null}
-        <ZingoButton
-          title={feeBusy ? "Submitting…" : "Submit platform fee"}
-          loading={feeBusy}
-          disabled={feeBusy || !riderId}
-          onPress={() => void handleSubmitPlatformFee()}
-        />
-      </ZingoCard>
-
-      <ZingoCard style={{ gap: 10 }}>
-        <SectionTitle
-          title="Cash on delivery ledger"
-          subtitle="Cash you collected that has not been deposited yet"
-        />
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
-        >
-          <View style={{ gap: 1 }}>
-            <ZingoText variant="caption" tone="muted">
-              Pending with you
-            </ZingoText>
-            <ZingoText variant="title2" style={{ color: colors.brand800 }}>
-              {formatBdt(pendingCash)}
-            </ZingoText>
-          </View>
-          <View style={{ alignItems: "flex-end", gap: 1 }}>
-            <ZingoText variant="caption" tone="muted">
-              Holding limit
-            </ZingoText>
-            <ZingoText variant="cardTitle">{formatBdt(cashLimit)}</ZingoText>
-          </View>
-        </View>
-        <ProgressBar
-          value={pendingCash}
-          max={cashLimit}
-          tone={pendingCash >= cashLimit ? "danger" : pendingCash >= cashLimit * 0.8 ? "amber" : "brand"}
-        />
-        <ZingoText variant="caption" tone="muted">
-          {pendingCash >= cashLimit
-            ? "You reached the COD holding limit. Deposit cash with the admin team before claiming more orders."
-            : `You can hold up to ${formatBdt(
-                Math.max(0, cashLimit - pendingCash),
-              )} more cash before hitting the ${formatBdt(cashLimit)} limit.`}
-        </ZingoText>
-      </ZingoCard>
-
-      <ZingoCard style={{ gap: 10 }}>
-        <SectionTitle
           title="Record a cash deposit"
-          subtitle="Tell admin how much cash you handed over for verification"
+          subtitle="Hand COD cash to admin, then record it here for verification"
         />
 
         <ZingoInput
@@ -401,9 +387,14 @@ export default function EarningsScreen() {
         <ZingoButton
           title={depositBusy ? "Sending request…" : "Send deposit request"}
           loading={depositBusy}
-          disabled={depositBusy || !amountText.trim()}
+          disabled={depositBusy || !amountText.trim() || pendingCash <= 0}
           onPress={() => void submitDeposit()}
         />
+
+        <ZingoText variant="caption" tone="muted">
+          Deposits are verified by the admin team before your COD ledger is
+          reconciled. The server remains the source of truth for every balance.
+        </ZingoText>
 
         {depositsError ? (
           <ZingoNotice tone="danger">{depositsError}</ZingoNotice>
@@ -447,6 +438,28 @@ export default function EarningsScreen() {
             ))}
           </View>
         ) : null}
+      </ZingoCard>
+
+      <ZingoCard style={{ gap: 10 }}>
+        <SectionTitle
+          title="Platform fee"
+          subtitle="Submit ৳5 for every delivery completed today"
+        />
+        <ZingoText variant="caption" tone="muted">
+          {mine.earnings.deliveries_today} delivery
+          {mine.earnings.deliveries_today === 1 ? "" : "ies"} today · due ৳
+          {(mine.earnings.deliveries_today * 5).toFixed(2)}
+        </ZingoText>
+        {feeError ? <ZingoNotice tone="danger">{feeError}</ZingoNotice> : null}
+        {feeSuccess ? (
+          <ZingoNotice tone="success">{feeSuccess}</ZingoNotice>
+        ) : null}
+        <ZingoButton
+          title={feeBusy ? "Submitting…" : "Submit platform fee"}
+          loading={feeBusy}
+          disabled={feeBusy || !riderId}
+          onPress={() => void handleSubmitPlatformFee()}
+        />
       </ZingoCard>
 
       <View style={{ gap: 10 }}>
@@ -595,5 +608,27 @@ export default function EarningsScreen() {
         )}
       </View>
     </ScreenScroll>
+  );
+}
+
+function Period({
+  label,
+  period,
+}: {
+  label: string;
+  period: { count: number; earnings: number };
+}) {
+  return (
+    <View style={{ flex: 1, gap: 1 }}>
+      <ZingoText variant="caption" tone="onDarkMuted">
+        {label}
+      </ZingoText>
+      <ZingoText variant="cardTitle" tone="onDark">
+        {formatBdt(period.earnings)}
+      </ZingoText>
+      <ZingoText variant="caption" tone="onDarkMuted">
+        {period.count} delivered
+      </ZingoText>
+    </View>
   );
 }

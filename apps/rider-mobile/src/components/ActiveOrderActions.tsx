@@ -174,6 +174,7 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
                     }}
                     accessibilityLabel={`Mark ${item.name} as collected`}
                     disabled={busy || !item.id}
+                    hitSlop={10}
                     onPress={() => void toggleItem(item.id)}
                     style={{
                       width: 28,

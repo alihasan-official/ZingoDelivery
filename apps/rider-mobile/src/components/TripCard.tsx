@@ -22,22 +22,24 @@ export function TripCard({
   fresh = false,
   onClaim,
   claiming = false,
+  claimDisabled = false,
 }: {
   trip: TripWithDistance;
   fresh?: boolean;
   onClaim: () => void;
   claiming?: boolean;
+  claimDisabled?: boolean;
 }) {
   const { colors, spacing } = useZingoTheme();
   return (
     <View
       style={{
         backgroundColor: colors.surface,
-        borderRadius: 18,
-        borderWidth: fresh ? 1.5 : 1,
+        borderRadius: 20,
+        borderWidth: fresh ? 2 : 1,
         borderColor: fresh ? colors.brand500 : colors.line,
         padding: spacing.md,
-        gap: 10,
+        gap: 11,
       }}
     >
       <View
@@ -49,9 +51,9 @@ export function TripCard({
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Icon name="git-network-outline" size={17} color={colors.brand700} />
+          <Icon name="git-network-outline" size={15} color={colors.brand700} />
           <ZingoText variant="eyebrow" tone="brand">
-            DELIVERY TRIP
+            TRIP · {trip.order_count} ORDERS
           </ZingoText>
           {fresh ? <ZingoBadge tone="warning">New</ZingoBadge> : null}
         </View>
@@ -61,29 +63,25 @@ export function TripCard({
       <View
         style={{
           flexDirection: "row",
-          alignItems: "center",
+          alignItems: "flex-end",
           justifyContent: "space-between",
           gap: 10,
         }}
       >
         <View style={{ flex: 1, gap: 2 }}>
-          <ZingoText variant="title2" style={{ color: colors.brand800 }}>
-            {formatBdt(trip.total_payout)}
-          </ZingoText>
           <ZingoText variant="caption" tone="muted">
-            Total payout for {trip.order_count}{" "}
-            {trip.order_count === 1 ? "order" : "orders"}
+            Trip payout
+          </ZingoText>
+          <ZingoText variant="title1" style={{ color: colors.brand800 }}>
+            {formatBdt(trip.total_payout)}
           </ZingoText>
         </View>
         <View style={{ alignItems: "flex-end", gap: 3 }}>
           <ZingoText variant="label" style={{ color: colors.brand700 }}>
-            {formatKm(trip.estimated_distance_km)} route
+            {formatKm(trip.distance_km ?? trip.estimated_distance_km)}
           </ZingoText>
           <ZingoText variant="caption" tone="subtle">
-            {trip.distance_km !== null
-              ? `${formatKm(trip.distance_km)} from you · `
-              : ""}
-            {formatMinutes(trip.estimated_duration_min)}
+            {formatMinutes(trip.estimated_duration_min)} route
           </ZingoText>
         </View>
       </View>
@@ -92,72 +90,76 @@ export function TripCard({
         style={{
           flexDirection: "row",
           flexWrap: "wrap",
-          gap: 8,
+          gap: 6,
         }}
       >
-        <TripFact
-          icon="location-outline"
-          label={`${trip.stop_count} ${trip.stop_count === 1 ? "stop" : "stops"}`}
-        />
-        <TripFact
+        <Chip icon="location-outline" label={`${trip.stop_count} stops`} />
+        <Chip
           icon="time-outline"
           label={`${trip.pending_stop_count} pending`}
         />
-        <TripFact
+        <Chip
           icon="cash-outline"
-          label={`${formatBdt(trip.total_cod)} COD`}
+          label={`Collect ${formatBdt(trip.total_cod)}`}
         />
       </View>
 
-      <View style={{ gap: 5 }}>
-        {trip.orders.slice(0, 3).map((order) => (
-          <View
-            key={order.id}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-              borderRadius: 10,
-              backgroundColor: colors.surface2,
-              paddingHorizontal: 10,
-              paddingVertical: 7,
-            }}
-          >
-            <Icon name="cube-outline" size={14} color={colors.muted} />
-            <View style={{ flex: 1, gap: 1 }}>
-              <ZingoText variant="label">{order.order_number}</ZingoText>
-              <ZingoText variant="caption" tone="muted" numberOfLines={1}>
-                {order.customer_name || "Customer"} · {order.delivery_address}
+      {trip.orders.length > 0 ? (
+        <View style={{ gap: 4 }}>
+          {trip.orders.slice(0, 3).map((order) => (
+            <View
+              key={order.id}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
+              <View
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: 3,
+                  backgroundColor: colors.brand500,
+                }}
+              />
+              <ZingoText
+                variant="caption"
+                tone="muted"
+                numberOfLines={1}
+                style={{ flex: 1 }}
+              >
+                {order.order_number} · {order.delivery_address || "Drop-off"}
+              </ZingoText>
+              <ZingoText variant="caption" tone="subtle">
+                {formatTime(order.created_at)}
               </ZingoText>
             </View>
-            <ZingoText variant="label" tone="muted">
-              COD {formatBdt(order.total_payable)}
+          ))}
+          {trip.orders.length > 3 ? (
+            <ZingoText variant="caption" tone="subtle">
+              +{trip.orders.length - 3} more orders in this trip
             </ZingoText>
-          </View>
-        ))}
-        {trip.orders.length > 3 ? (
-          <ZingoText variant="caption" tone="muted">
-            +{trip.orders.length - 3} more{" "}
-            {trip.orders.length - 3 === 1 ? "order" : "orders"}
-          </ZingoText>
-        ) : null}
-      </View>
-
-      <ZingoText variant="caption" tone="subtle">
-        Claimed at {formatTime(trip.claimed_at)} · drops must follow stop order
-      </ZingoText>
+          ) : null}
+        </View>
+      ) : null}
 
       <ZingoButton
-        title={claiming ? "Claiming trip…" : "Claim trip"}
+        title={
+          claiming
+            ? "Claiming trip…"
+            : claimDisabled
+              ? "Another claim is in progress"
+              : `Claim trip · ${formatBdt(trip.total_payout)}`
+        }
         loading={claiming}
-        disabled={claiming}
+        disabled={claiming || claimDisabled}
+        accessibilityLabel={`Claim trip with ${trip.order_count} orders for ${formatBdt(
+          trip.total_payout,
+        )}`}
         onPress={onClaim}
       />
     </View>
   );
 }
 
-function TripFact({
+function Chip({
   icon,
   label,
 }: {
@@ -172,15 +174,14 @@ function TripFact({
         alignItems: "center",
         gap: 4,
         borderRadius: 999,
-        backgroundColor: colors.brand50,
         borderWidth: 1,
-        borderColor: colors.brand100,
-        paddingHorizontal: 9,
-        paddingVertical: 4,
+        borderColor: colors.line,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
       }}
     >
-      <Icon name={icon} size={12} color={colors.brand700} />
-      <ZingoText variant="caption" style={{ color: colors.brand800 }}>
+      <Icon name={icon} size={12} color={colors.muted} />
+      <ZingoText variant="caption" tone="muted">
         {label}
       </ZingoText>
     </View>

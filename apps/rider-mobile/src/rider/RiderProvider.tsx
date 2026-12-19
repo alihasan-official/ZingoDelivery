@@ -251,6 +251,8 @@ export function RiderProvider({ children }: { children: ReactNode }) {
   const offersRef = useRef<OrderWithDistance[]>([]);
   const refreshInFlightRef = useRef(false);
   const pendingRefreshRef = useRef(false);
+  const dataGenerationRef = useRef(0);
+  const dutyBusyRef = useRef(false);
   const hasLoadedRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -341,6 +343,10 @@ export function RiderProvider({ children }: { children: ReactNode }) {
   // Profile / access
   // -------------------------------------------------------------------------
   const resetRiderData = useCallback(() => {
+    // Invalidate any in-flight snapshot so a signed-out or switched account
+    // never receives the previous rider's deliveries.
+    dataGenerationRef.current += 1;
+    lastFixCapturedAtRef.current = 0;
     hasLoadedRef.current = false;
     initializedRef.current = false;
     knownPoolIdsRef.current = new Set();
@@ -624,7 +630,7 @@ export function RiderProvider({ children }: { children: ReactNode }) {
     if (!enabled) {
       showToast(
         "info",
-        "Background location is allowed but could not start right now. Try again from the Duty tab.",
+        "Background location is allowed but could not start right now. Try again from the Home tab.",
       );
     }
     return enabled;
@@ -727,6 +733,7 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       if (!silent) {
         setRefreshing(true);
       }
+      const requestGeneration = dataGenerationRef.current;
       try {
         const riderCoords = coordsRef.current;
         const currentPrefs = prefsRef.current;
@@ -736,6 +743,11 @@ export function RiderProvider({ children }: { children: ReactNode }) {
           loadDispatchSnapshot(),
           loadNotifications(userId),
         ]);
+        if (requestGeneration !== dataGenerationRef.current) {
+          // Access changed (sign-out, profile reset or account switch) while
+          // the snapshot was in flight; discard it instead of leaking data.
+          return;
+        }
         const now = Date.now();
 
         const annotatedPool = onlineNow
@@ -914,12 +926,19 @@ export function RiderProvider({ children }: { children: ReactNode }) {
   // -------------------------------------------------------------------------
   const setDuty = useCallback(
     async (available: boolean): Promise<ActionResult> => {
+      if (dutyBusyRef.current) {
+        return {
+          ok: false,
+          message: "Your duty status is already updating. Please wait a moment.",
+        };
+      }
       if (!userId || accessRef.current !== "ready") {
         return {
           ok: false,
           message: "Sign in with an active rider account first.",
         };
       }
+      dutyBusyRef.current = true;
       setDutyBusy(true);
       try {
         if (available) {
@@ -982,6 +1001,7 @@ export function RiderProvider({ children }: { children: ReactNode }) {
         }
         return result;
       } finally {
+        dutyBusyRef.current = false;
         setDutyBusy(false);
       }
     },

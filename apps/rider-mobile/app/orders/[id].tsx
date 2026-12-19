@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, View } from "react-native";
+import { Alert, Linking, View } from "react-native";
 
 import {
   ZingoBadge,
@@ -13,6 +13,16 @@ import {
 
 import { ActiveOrderActions } from "@/components/ActiveOrderActions";
 import { IssueReportForm } from "@/components/IssueReportForm";
+import { TileMap } from "@/components/map/TileMap";
+import {
+  activeOrderMapMarkers,
+  poolMapMarkers,
+} from "@/components/map/markers";
+import {
+  SINGLE_ORDER_STEPS,
+  WorkflowStepper,
+  singleOrderStepIndex,
+} from "@/components/WorkflowStepper";
 import {
   EmptyState,
   Icon,
@@ -46,6 +56,8 @@ export default function RiderOrderDetailScreen() {
     mine,
     activeTrip,
     profile,
+    location,
+    prefs,
     loading,
     refreshing,
     refresh,
@@ -109,7 +121,7 @@ export default function RiderOrderDetailScreen() {
     void Linking.openURL(url).catch(() => showToast("error", failure));
   }
 
-  async function handleClaimPoolOrder() {
+  async function doClaimPoolOrder() {
     if (!poolOrder || claiming) {
       return;
     }
@@ -123,6 +135,22 @@ export default function RiderOrderDetailScreen() {
     }
     showToast("success", result.message);
     await refresh(true);
+  }
+
+  function confirmClaimPoolOrder() {
+    if (!poolOrder || claiming) {
+      return;
+    }
+    Alert.alert(
+      `Claim ${poolOrder.order_number}?`,
+      `You earn ${formatBdt(poolOrder.rider_cost)} and collect ${formatBdt(
+        poolOrder.total_payable,
+      )} cash from the customer. The order is reserved for you once claimed.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Claim order", onPress: () => void doClaimPoolOrder() },
+      ],
+    );
   }
 
   async function handleRefresh() {
@@ -194,6 +222,28 @@ export default function RiderOrderDetailScreen() {
             {orderStatusLabel(activeOrder.status)}
           </ZingoBadge>
         </View>
+
+        <ZingoCard style={{ gap: 10 }}>
+          <WorkflowStepper
+            steps={SINGLE_ORDER_STEPS}
+            currentIndex={singleOrderStepIndex(activeOrder)}
+            accessibilityLabel={`${activeOrder.order_number} delivery progress`}
+          />
+          <TileMap
+            center={location.coords}
+            markers={activeOrderMapMarkers(activeOrder, location.coords)}
+            height={200}
+            initialZoom={14}
+            emptyTitle="Waiting for GPS"
+            emptyBody="Pickup and drop-off pins still show when your location is available."
+            accessibilityLabel={`Map of pickup stops and drop-off for ${activeOrder.order_number}`}
+          />
+          <ZingoText variant="caption" tone="muted">
+            {activeOrder.status === "out_for_delivery"
+              ? "Head to the customer, collect cash, then complete the delivery below."
+              : "Collect every item at the pickup stop, tick the checklist, then hold to confirm pickup."}
+          </ZingoText>
+        </ZingoCard>
 
         <View style={{ flexDirection: "row", gap: 10 }}>
           <StatTile
@@ -389,6 +439,23 @@ export default function RiderOrderDetailScreen() {
           </ZingoBadge>
         </View>
 
+        <ZingoCard style={{ gap: 8 }}>
+          <TileMap
+            center={location.coords}
+            markers={poolMapMarkers([poolOrder], location.coords, 1)}
+            radiusKm={prefs.radiusKm}
+            height={200}
+            initialZoom={14}
+            emptyTitle="Waiting for GPS"
+            emptyBody="Allow location access to see pickup and drop-off pins for this order."
+            accessibilityLabel={`Map preview of pickup and drop-off for ${poolOrder.order_number}`}
+          />
+          <ZingoText variant="caption" tone="muted">
+            Pickup stops are amber, the customer drop-off is red and your
+            position is green. Distances are straight-line estimates.
+          </ZingoText>
+        </ZingoCard>
+
         <View style={{ flexDirection: "row", gap: 10 }}>
           <StatTile
             label="Rider earning"
@@ -420,7 +487,7 @@ export default function RiderOrderDetailScreen() {
 
         {!online ? (
           <ZingoNotice tone="info">
-            You are off duty. Go online from the Duty tab to claim this order
+            You are offline. Go online from the Home tab to claim this order
             before another rider does.
           </ZingoNotice>
         ) : null}
@@ -523,7 +590,7 @@ export default function RiderOrderDetailScreen() {
             loading={claiming}
             disabled={claiming}
             size="lg"
-            onPress={() => void handleClaimPoolOrder()}
+            onPress={confirmClaimPoolOrder}
           />
         ) : null}
 

@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import {
   ZingoBadge,
@@ -10,6 +10,16 @@ import {
 } from "@zingo/design-system/react-native";
 
 import { ActiveTripPanel } from "@/components/ActiveTripPanel";
+import { TileMap, type MapMarker } from "@/components/map/TileMap";
+import {
+  activeOrderMapMarkers,
+  tripMapMarkers,
+} from "@/components/map/markers";
+import {
+  SINGLE_ORDER_STEPS,
+  WorkflowStepper,
+  singleOrderStepIndex,
+} from "@/components/WorkflowStepper";
 import {
   EmptyState,
   Icon,
@@ -19,6 +29,7 @@ import {
 } from "@/components/ui";
 import {
   formatBdt,
+  formatKm,
   formatTime,
   orderStatusHint,
   orderStatusLabel,
@@ -26,6 +37,19 @@ import {
 } from "@/lib/format";
 import { useRider } from "@/rider/RiderProvider";
 import type { RiderActiveOrder } from "@/rider/types";
+
+function nextActionFor(order: RiderActiveOrder): string {
+  if (order.status === "out_for_delivery") {
+    return "Head to the customer, collect the cash, then hold to complete the delivery.";
+  }
+  const allPicked =
+    order.items.length > 0 &&
+    order.items.every((item) => item.item_status === "purchased");
+  if (allPicked) {
+    return "Every item is collected. Hold to confirm pickup and unlock navigation.";
+  }
+  return "Collect each item at the pickup stop and tick it in the checklist.";
+}
 
 function ActiveOrderCard({
   order,
@@ -39,19 +63,18 @@ function ActiveOrderCard({
     (item) => item.item_status === "purchased",
   ).length;
   const pickupDone = order.status === "out_for_delivery";
+  const stepIndex = singleOrderStepIndex(order);
+  const nextStop = order.pickup_stops.find((stop) => !stop.completed);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Open active delivery ${order.order_number}`}
-      onPress={onOpen}
+    <View
       style={{
         backgroundColor: colors.surface,
-        borderRadius: 18,
+        borderRadius: 20,
         borderWidth: 1,
-        borderColor: colors.line,
+        borderColor: colors.brand200,
         padding: spacing.md,
-        gap: 9,
+        gap: 12,
       }}
     >
       <View
@@ -62,13 +85,24 @@ function ActiveOrderCard({
           gap: 8,
         }}
       >
-        <ZingoText variant="eyebrow" tone="brand">
-          {order.order_number}
-        </ZingoText>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <ZingoText variant="eyebrow" tone="brand">
+            {order.order_number}
+          </ZingoText>
+          <ZingoText variant="caption" tone="subtle">
+            {formatTime(order.created_at)}
+          </ZingoText>
+        </View>
         <ZingoBadge tone={orderStatusTone(order.status)}>
           {orderStatusLabel(order.status)}
         </ZingoBadge>
       </View>
+
+      <WorkflowStepper
+        steps={SINGLE_ORDER_STEPS}
+        currentIndex={stepIndex}
+        accessibilityLabel={`${order.order_number} delivery progress`}
+      />
 
       <View style={{ gap: 3 }}>
         <ZingoText variant="cardTitle">
@@ -77,46 +111,20 @@ function ActiveOrderCard({
         <ZingoText variant="bodySmall" tone="muted" numberOfLines={2}>
           {order.delivery_address}
         </ZingoText>
-        <ZingoText variant="caption" tone="subtle">
-          {orderStatusHint(order.status)} · placed {formatTime(order.created_at)}
+        <ZingoText variant="caption" tone="muted">
+          {pickupDone
+            ? `Deliver to customer · ${formatKm(order.distance_km)} route`
+            : nextStop
+              ? `Pickup: ${nextStop.label}${
+                  nextStop.area ? ` · ${nextStop.area}` : ""
+                }`
+              : orderStatusHint(order.status)}
         </ZingoText>
       </View>
 
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <View
-          style={{
-            flex: 1,
-            borderRadius: 12,
-            backgroundColor: colors.surface2,
-            paddingHorizontal: 10,
-            paddingVertical: 8,
-            gap: 2,
-          }}
-        >
-          <ZingoText variant="caption" tone="muted">
-            Collect cash
-          </ZingoText>
-          <ZingoText variant="cardTitle" style={{ color: colors.brand800 }}>
-            {formatBdt(order.total_payable)}
-          </ZingoText>
-        </View>
-        <View
-          style={{
-            flex: 1,
-            borderRadius: 12,
-            backgroundColor: colors.surface2,
-            paddingHorizontal: 10,
-            paddingVertical: 8,
-            gap: 2,
-          }}
-        >
-          <ZingoText variant="caption" tone="muted">
-            Your earning
-          </ZingoText>
-          <ZingoText variant="cardTitle" style={{ color: colors.brand800 }}>
-            {formatBdt(order.rider_cost)}
-          </ZingoText>
-        </View>
+        <InfoBox label="Collect cash" value={formatBdt(order.total_payable)} />
+        <InfoBox label="You earn" value={formatBdt(order.rider_cost)} />
       </View>
 
       {!pickupDone && order.items.length > 0 ? (
@@ -141,17 +149,56 @@ function ActiveOrderCard({
 
       <View
         style={{
+          borderRadius: 12,
+          backgroundColor: colors.brand50,
+          borderWidth: 1,
+          borderColor: colors.brand200,
+          paddingHorizontal: 10,
+          paddingVertical: 8,
           flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
+          gap: 7,
         }}
       >
-        <ZingoText variant="label" tone="brand">
-          {pickupDone ? "Complete drop-off" : "Open pickup checklist"}
+        <Icon name="arrow-forward-circle" size={16} color={colors.brand700} />
+        <ZingoText
+          variant="caption"
+          style={{ flex: 1, color: colors.brand800 }}
+        >
+          {nextActionFor(order)}
         </ZingoText>
-        <Icon name="chevron-forward" size={18} color={colors.brand700} />
       </View>
-    </Pressable>
+
+      <ZingoButton
+        title={pickupDone ? "Complete delivery" : "Continue pickup"}
+        onPress={onOpen}
+        accessibilityLabel={`Open ${order.order_number} ${
+          pickupDone ? "delivery completion" : "pickup checklist"
+        }`}
+      />
+    </View>
+  );
+}
+
+function InfoBox({ label, value }: { label: string; value: string }) {
+  const { colors } = useZingoTheme();
+  return (
+    <View
+      style={{
+        flex: 1,
+        borderRadius: 12,
+        backgroundColor: colors.surface2,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+        gap: 2,
+      }}
+    >
+      <ZingoText variant="caption" tone="muted">
+        {label}
+      </ZingoText>
+      <ZingoText variant="cardTitle" style={{ color: colors.brand800 }}>
+        {value}
+      </ZingoText>
+    </View>
   );
 }
 
@@ -165,6 +212,7 @@ export default function ActiveScreen() {
     error,
     loading,
     openTrips,
+    location,
   } = useRider();
   const { spacing } = useZingoTheme();
   const router = useRouter();
@@ -178,14 +226,48 @@ export default function ActiveScreen() {
   const totalActive = singleOrders.length + (activeTrip ? 1 : 0);
   const online = profile?.is_available === true;
 
+  const markers: MapMarker[] = [];
+  singleOrders.forEach((order) => {
+    markers.push(...activeOrderMapMarkers(order, null));
+  });
+  if (activeTrip) {
+    markers.push(...tripMapMarkers(activeTrip, null));
+  }
+  if (location.coords) {
+    markers.push({
+      id: "rider",
+      lat: location.coords.lat,
+      lng: location.coords.lng,
+      kind: "rider",
+      label: "You",
+    });
+  }
+  const mapCenter =
+    location.coords ??
+    (markers.length > 0
+      ? {
+          lat:
+            markers.reduce((sum, marker) => sum + marker.lat, 0) /
+            markers.length,
+          lng:
+            markers.reduce((sum, marker) => sum + marker.lng, 0) /
+            markers.length,
+        }
+      : null);
+
   return (
     <ScreenScroll refreshing={refreshing} onRefresh={() => void refresh()}>
       <SectionTitle
-        title="Active deliveries"
+        title="Active delivery"
         subtitle={
           totalActive > 0
-            ? `${totalActive} in progress · location sharing is on`
-            : "Claim an available order to start delivering"
+            ? `${totalActive} in progress · guided steps keep you on track`
+            : "Claim an order to start the guided delivery flow"
+        }
+        action={
+          totalActive > 0 ? (
+            <ZingoBadge tone="success">{totalActive} live</ZingoBadge>
+          ) : undefined
         }
       />
 
@@ -193,7 +275,7 @@ export default function ActiveScreen() {
 
       {!online && totalActive > 0 ? (
         <ZingoNotice tone="info">
-          You are off duty, but your active deliveries keep sharing GPS and stay
+          You are offline, but your active deliveries keep sharing GPS and stay
           visible here until completed.
         </ZingoNotice>
       ) : null}
@@ -205,7 +287,7 @@ export default function ActiveScreen() {
           body={
             online
               ? "When you claim a nearby order or trip it appears here with the pickup checklist, proof photo and hold-to-confirm delivery steps."
-              : "Go online on the Duty tab to see nearby Zingo website orders, then claim one to begin."
+              : "Go online from Home to see nearby Zingo website orders, then claim one to begin."
           }
           action={
             <ZingoButton
@@ -214,7 +296,7 @@ export default function ActiveScreen() {
                   ? openTrips.length > 0
                     ? "Browse available work"
                     : "View available orders"
-                  : "Go to Duty tab"
+                  : "Go to Home"
               }
               onPress={() =>
                 online
@@ -224,31 +306,43 @@ export default function ActiveScreen() {
             />
           }
         />
-      ) : null}
+      ) : (
+        <>
+          <TileMap
+            center={mapCenter}
+            markers={markers}
+            height={210}
+            initialZoom={13}
+            emptyTitle="Waiting for GPS"
+            emptyBody="Your route pins still show below. Turn on location for live positioning."
+            accessibilityLabel={`Map of ${totalActive} active deliveries and their stops`}
+          />
 
-      {activeTrip ? <ActiveTripPanel /> : null}
+          {activeTrip ? <ActiveTripPanel /> : null}
 
-      {singleOrders.length > 0 ? (
-        <View style={{ gap: spacing.md }}>
-          {activeTrip ? (
-            <ZingoText variant="eyebrow" tone="muted">
-              SINGLE ORDER DELIVERIES
-            </ZingoText>
+          {singleOrders.length > 0 ? (
+            <View style={{ gap: spacing.md }}>
+              {activeTrip ? (
+                <ZingoText variant="eyebrow" tone="muted">
+                  SINGLE ORDER DELIVERIES
+                </ZingoText>
+              ) : null}
+              {singleOrders.map((order) => (
+                <ActiveOrderCard
+                  key={order.id}
+                  order={order}
+                  onOpen={() =>
+                    router.push({
+                      pathname: "/orders/[id]",
+                      params: { id: order.id },
+                    })
+                  }
+                />
+              ))}
+            </View>
           ) : null}
-          {singleOrders.map((order) => (
-            <ActiveOrderCard
-              key={order.id}
-              order={order}
-              onOpen={() =>
-                router.push({
-                  pathname: "/orders/[id]",
-                  params: { id: order.id },
-                })
-              }
-            />
-          ))}
-        </View>
-      ) : null}
+        </>
+      )}
 
       {loading ? (
         <ZingoText variant="caption" tone="subtle">

@@ -27,15 +27,15 @@ const TABS: ReadonlyArray<{
 }> = [
   {
     name: "index",
-    title: "Duty",
-    icon: "power-outline",
-    activeIcon: "power",
+    title: "Home",
+    icon: "home-outline",
+    activeIcon: "home",
   },
   {
     name: "available",
-    title: "Available",
-    icon: "bicycle-outline",
-    activeIcon: "bicycle",
+    title: "Orders",
+    icon: "receipt-outline",
+    activeIcon: "receipt",
   },
   {
     name: "active",
@@ -45,7 +45,7 @@ const TABS: ReadonlyArray<{
   },
   {
     name: "earnings",
-    title: "Earnings",
+    title: "Wallet",
     icon: "wallet-outline",
     activeIcon: "wallet",
   },
@@ -101,11 +101,11 @@ export default function TabsLayout() {
                 : "Notifications"
             }
             onPress={() => router.push("/notifications")}
-            hitSlop={10}
+            hitSlop={8}
             style={{
               marginRight: 12,
-              width: 40,
-              height: 40,
+              width: 48,
+              height: 48,
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -150,7 +150,9 @@ export default function TabsLayout() {
           backgroundColor: colors.surface,
           borderTopColor: colors.line,
         },
+        tabBarItemStyle: { minHeight: 48, paddingVertical: 2 },
         tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+        tabBarIconStyle: { marginTop: 2 },
       }}
     >
       {TABS.map((tab) => (

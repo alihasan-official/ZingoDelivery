@@ -6,6 +6,7 @@ import { ZINGO_MOBILE_COLORS } from "@zingo/design-system";
 import { ZingoThemeProvider } from "@zingo/design-system/react-native";
 
 import { AuthProvider } from "@/auth/AuthProvider";
+import { NotificationRouter } from "@/components/NotificationRouter";
 import { NewOfferSheet } from "@/components/NewOfferSheet";
 import { ToastHost } from "@/components/ToastHost";
 import { RiderProvider } from "@/rider/RiderProvider";
@@ -43,6 +44,7 @@ export default function RootLayout() {
               <Stack.Screen name="+not-found" />
             </Stack>
             <ToastHost />
+            <NotificationRouter />
             <NewOfferSheet />
           </RiderProvider>
         </AuthProvider>

@@ -315,7 +315,7 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(option.value)}
             style={{
               flex: 1,
-              minHeight: 42,
+              minHeight: 48,
               borderRadius: 11,
               alignItems: "center",
               justifyContent: "center",
@@ -366,7 +366,8 @@ export function ToggleRow({
         alignItems: "center",
         justifyContent: "space-between",
         gap: 14,
-        paddingVertical: 8,
+        paddingVertical: 10,
+        minHeight: 48,
       }}
     >
       <View style={{ flex: 1, gap: 2 }}>
@@ -414,6 +415,7 @@ export function LinkRow({
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.sm,
+        minHeight: 48,
         paddingVertical: 10,
         paddingHorizontal: 6,
         borderRadius: 12,
@@ -493,7 +495,7 @@ export function PillButton({
         alignItems: "center",
         justifyContent: "center",
         gap: 6,
-        minHeight: 44,
+        minHeight: 48,
         paddingHorizontal: 14,
         paddingVertical: 8,
         borderRadius: 12,

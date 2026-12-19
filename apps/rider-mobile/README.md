@@ -33,13 +33,19 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
 
 - **Account gate**: reads `profiles` for the signed-in user. Non-rider,
   deactivated, or missing profiles see an access screen instead of the tabs.
-- **Duty tab**: greeting, live on/off duty switch backed by
-  `profiles.is_available` (same field the web rider console uses), GPS status,
-  search radius (1/2/3.5/5/8/12 km), COD limit meter, daily earnings, rating and
-  quick links. Auto-refreshes every 15 seconds while on duty or carrying active
-  work.
+- **Home tab**: online/offline duty switch backed by `profiles.is_available`
+  (same field the web rider console uses), GPS + radius status on an embedded
+  OpenStreetMap surface, today's overview (earnings, completed deliveries, COD
+  cash, nearby count), current work and nearby order previews. Auto-refreshes
+  every 15 seconds while online or carrying active work.
+- **Embedded map**: `src/components/map/TileMap.tsx` renders OpenStreetMap raster
+  tiles with plain React Native primitives (no native map module or API key) and
+  draws the rider, pickup/drop-off pins and the search-radius ring as native
+  views, so pins stay visible when tiles are offline. Tiles use the public OSM
+  server by default; set `EXPO_PUBLIC_MAP_TILE_URL` (must contain `{z}`, `{x}`,
+  `{y}`) to point at a policy-approved or self-hosted tile server.
 - **Proximity pool**: Zingo website orders (`pending`, `confirmed`, `preparing`,
-  `ready_for_pickup` in the open pool) appear in **Available** when the nearest
+  `ready_for_pickup` in the open pool) appear in **Orders** when the nearest
   pickup stop or drop-off pin is within the chosen radius of the rider's
   GPS position. The app calls the additive `get_nearby_rider_orders` RPC from
   `supabase/migrations/057_rider_nearby_orders.sql` when deployed, and otherwise
@@ -56,25 +62,30 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
   `claim_delivery_trip` for multi-order trips (`get_open_trips`). Server rules
   remain authoritative (on duty, max 2 active orders, COD limit ৳5,000, no
   trip mixing).
-- **Active deliveries**: single orders show the pickup-stop checklist
-  (`set_pickup_stop_completed`), pickup readiness gating, hold-to-confirm
-  pickup (`mark_order_picked_up`), optional delivery proof photo uploaded to the
-  private `delivery-proofs` bucket and attached with `attach_delivery_proof`,
-  COD cash confirmation and hold-to-confirm delivery (`complete_rider_delivery`).
-  Active trips show sequenced stops from `get_rider_active_trip` with
-  hold-to-confirm completion keys (`complete_trip_stop`) and stop issue
-  reporting (`record_trip_stop_exception`: wrong pin, customer unavailable,
-  supplier closed, failed).
+- **Active tab**: the guided delivery workflow (Accepted → Shop items → Confirm
+  pickup → Deliver & collect) with a route map. Single orders show the pickup
+  checklist (`set_order_item_picked_up` / `set_pickup_stop_completed`), pickup
+  readiness gating, hold-to-confirm pickup (`mark_order_picked_up`), optional
+  delivery proof photo uploaded to the private `delivery-proofs` bucket and
+  attached with `attach_delivery_proof`, COD cash confirmation and
+  hold-to-confirm delivery (`complete_rider_delivery`). Active trips show
+  sequenced stops from `get_rider_active_trip` with hold-to-confirm completion
+  keys (`complete_trip_stop`) and stop issue reporting
+  (`record_trip_stop_exception`: wrong pin, customer unavailable, supplier
+  closed, failed).
 - **Navigation and contact**: Google Maps directions/search links for stops and
   drop-offs, `tel:` links for suppliers and customers.
 - **Issue reporting**: `rider_issue_reports` insert per active delivery
   (customer unavailable, wrong address, item issue, payment issue, accident,
   other) plus WhatsApp support from Profile when configured.
-- **Earnings & cash**: today/yesterday/last 7/30-day earnings from
-  `get_rider_earnings_summary`, payouts from `get_rider_payouts`, COD ledger
-  meter from `get_rider_my_orders`, deposit request form (`cod_deposit_requests`)
-  with request history, recent deliveries and the rider's last 50 delivered
-  orders from `orders`.
+- **Wallet tab**: earnings and customer COD cash are shown separately. Today's
+  and period earnings come from `get_rider_earnings_summary`, payouts from
+  `get_rider_payouts`, and the COD ledger meter from `get_rider_my_orders` with
+  a deposit request form (`cod_deposit_requests`), request history, recent
+  deliveries and the rider's last 50 delivered orders from `orders`. Client-side
+  validation blocks a deposit request larger than the pending COD cash or one
+  that overlaps an already-pending request; admin verification remains the
+  source of truth.
 - **Notifications**: in-app inbox from the `notifications` table with unread
   badge in the tab header, mark-one/mark-all read, and order deep links.
 - **Profile**: profile details, account/duty badges, alert toggles, radius,
