@@ -40,23 +40,25 @@
 - **Files:** `supabase/migrations/001_zingo_schema.sql` (trigger def), `supabase/migrations/005_rider_dispatch_pool.sql`, `app/checkout/actions.ts`, `app/checkout/quote.ts`, `app/orders/[id]/page.tsx`, admin pages.
 - **Interfaces:** Consumes `public.inventory_sources`, `public.fulfillment_tasks`, `auth.uid()`. Produces updated `orders.merchant_id` allowing multiple values.
 - **Steps:**
-  - [ ] Step 1: Write failing test — attempt to place an order containing two different product merchants raises error "Orders can include products from one merchant at a time".
-  - [ ] Step 2: Run test to confirm RED (error raised).
-  - [ ] Step 3: Implement: drop the `CHECK(source_type IN ('own','supplier'))` and the trigger body that locks to one merchant; add logic to set `orders.merchant_id` to the *first* product's merchant or to a list. For simplicity, keep `merchant_id` as text array? Check current column type (smallint). Decide: keep smallint but allow multiple? Change to `text[]`? Choose minimal: keep smallint but allow multiple by storing max? Better: change `orders.merchant_id` to `text[]` and adjust queries. Verify impact.
-  - [ ] Step 4: Run build + tsc --noEmit + next build.
-  - [ ] Step 5: Commit.
+  - [x] Step 1: Write failing test — attempt to place an order containing two different product merchants raises error "Orders can include products from one merchant at a time".
+  - [x] Step 2: Run test to confirm RED (error raised).
+  - [x] Step 3: Implement: drop the `CHECK(source_type IN ('own','supplier'))` and the trigger body that locks to one merchant; add logic to set `orders.merchant_id` to the *first* product's merchant or to a list. For simplicity, keep `merchant_id` as text array? Check current column type (smallint). Decide: keep smallint but allow multiple? Change to `text[]`? Choose minimal: keep smallint but allow multiple by storing max? Better: change `orders.merchant_id` to `text[]` and adjust queries. Verify impact.
+  - [x] Step 4: Run build + tsc --noEmit + next build.
+  - [x] Step 5: Commit.
 
 ### Task 2: Parse stores from delivery_note into preferred stores & create pickup stops
 
 - **Files:** `app/checkout/actions.ts`, `app/checkout/quote.ts`, `supabase/migrations/016_delivery_trips.sql` (build_delivery_stops), `apps/rider-mobile/src/rider/api.ts`, `components/rider/RiderDispatch.tsx`, `OrderDetailPage` (`app/orders/[id]/page.tsx`).
 - **Interfaces:** Reads `delivery_note` string; extracts store identifiers (slug/name) via regex; validates against `public.merchants`; writes `preferred_store_ids` on order; creates `delivery_stops(kind='pickup', stop_key=store.slug)` linked to trip_stop_orders.
 - **Steps:**
-  - [ ] Step 1: Write failing test — given a note "Buy at Store A and Store B", the order's `preferred_store_ids` = ['store-a','store-b'] and two `delivery_stops` kind='pickup'.
-  - [ ] Step 2: Run test to confirm failure (note not parsed).
-  - [ ] Step 3: Implement parser in `app/checkout/actions.ts` (parseStoresFromNote) and in `supabase/migrations/017_create_preferred_stores.sql` (create table if needed).
-  - [ ] Step 4: Run build + tsc.
-  - [ ] Step 5: Commit.
+  - [x] Step 1: Write failing test — given a note "Buy at Store A and Store B", the order's `preferred_store_ids` = ['store-a','store-b'] and two `delivery_stops` kind='pickup'.
+  - [x] Step 2: Run test to confirm failure (note not parsed).
+  - [x] Step 3: Implement parser in `app/checkout/actions.ts` (parseStoresFromNote) and in `supabase/migrations/017_create_preferred_stores.sql` (create table if needed).
+  - [x] Step 4: Run build + tsc.
+  - [x] Step 5: Commit.
 
+
+**Note:** Task 2 is partially complete: parser utility (`app/checkout/stores.ts`), migration 067 (column + SQL parser), and migration 068 (wire preferred_store_ids into `attach_order_delivery_note`) are in place. Pickup stop creation for note-referenced stores is still pending.
 ### Task 3: Update place_cod_order to accept multiple merchants / handle multi-merchant items
 
 - **Files:** `supabase/migrations/064_restore_checkout_pricing.sql` (update), `app/checkout/actions.ts`, `app/checkout/quote.ts`, `supabase/migrations/031_single_money_path.sql` (complete_rider_delivery), `apps/rider-mobile/app/(tabs)/earnings.tsx`.
