@@ -801,41 +801,18 @@ export async function updateRiderAvailability(
 // Dispatch data
 // ---------------------------------------------------------------------------
 
-let serverProximityAvailable = true;
-
-async function fetchPoolOrders(coords: {
-  lat: number;
-  lng: number;
-} | null, radiusKm: number): Promise<{
+async function fetchPoolOrders(): Promise<{
   orders: RiderPoolOrder[];
   error: string | null;
 }> {
-  let lastError: unknown = null;
-
-  if (coords && serverProximityAvailable) {
-    const nearby = await supabase.rpc("get_nearby_rider_orders", {
-      p_lat: coords.lat,
-      p_lng: coords.lng,
-      p_radius_km: radiusKm,
-    });
-    if (!nearby.error) {
-      return { orders: parsePoolOrders(nearby.data), error: null };
-    }
-    if (isMissingFunction(nearby.error)) {
-      serverProximityAvailable = false;
-    } else {
-      lastError = nearby.error;
-    }
-  }
-
+  // The rider-first pool is the only source of claimable orders. Proximity is
+  // computed in attachDistance() after this snapshot, so the other branch's
+  // offer-gated get_nearby_rider_orders RPC must never be used here.
   const pool = await supabase.rpc("get_available_rider_orders");
   if (pool.error) {
     return {
       orders: [],
-      error: errorMessage(
-        lastError ?? pool.error,
-        "Could not load available orders.",
-      ),
+      error: errorMessage(pool.error, "Could not load available orders."),
     };
   }
   return { orders: parsePoolOrders(pool.data), error: null };
@@ -852,10 +829,7 @@ export type DispatchSnapshot = {
   error: string | null;
 };
 
-export async function loadDispatchSnapshot(
-  coords: { lat: number; lng: number } | null,
-  radiusKm: number,
-): Promise<DispatchSnapshot> {
+export async function loadDispatchSnapshot(): Promise<DispatchSnapshot> {
   const [
     poolResult,
     mineResult,
@@ -865,7 +839,7 @@ export async function loadDispatchSnapshot(
     earningsResult,
     statsResult,
   ] = await Promise.all([
-    fetchPoolOrders(coords, radiusKm),
+    fetchPoolOrders(),
     supabase.rpc("get_rider_my_orders"),
     supabase.rpc("get_rider_payouts"),
     supabase.rpc("get_open_trips"),
@@ -1180,6 +1154,68 @@ export async function requestCodDeposit(
   return {
     ok: true,
     message: "Sent. An admin will verify your deposit and reconcile your COD ledger.",
+  };
+}
+
+export async function submitPlatformFee(
+  riderId: string,
+): Promise<{ ok: boolean; message: string; amount?: number }> {
+  // Bangladesh is UTC+6 year-round; computing the day from an offset keeps
+  // this identical on devices with limited IANA time-zone data.
+  const shifted = new Date(Date.now() + 6 * 60 * 60 * 1000);
+  const day = shifted.toISOString().slice(0, 10);
+  const start = `${day}T00:00:00+06:00`;
+  const end = `${day}T23:59:59.999+06:00`;
+
+  const { count, error: countError } = await supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("rider_id", riderId)
+    .eq("status", "delivered")
+    .gte("delivered_at", start)
+    .lte("delivered_at", end);
+
+  if (countError) {
+    return {
+      ok: false,
+      message: errorMessage(
+        countError,
+        "Today's deliveries could not be counted. Try again shortly.",
+      ),
+    };
+  }
+
+  const deliveredCount = count ?? 0;
+  const amount = deliveredCount * 5;
+  const { error } = await supabase
+    .from("platform_fee_submissions" as never)
+    .upsert(
+      {
+        rider_id: riderId,
+        day,
+        delivered_count: deliveredCount,
+        amount,
+        submitted_at: new Date().toISOString(),
+      } as never,
+      { onConflict: "rider_id,day" },
+    );
+
+  if (error) {
+    return {
+      ok: false,
+      message: errorMessage(
+        error,
+        "Platform fee could not be submitted. Try again shortly.",
+      ),
+    };
+  }
+
+  return {
+    ok: true,
+    message: `Submitted ৳${amount.toFixed(2)} for ${deliveredCount} ${
+      deliveredCount === 1 ? "delivery" : "deliveries"
+    } today.`,
+    amount,
   };
 }
 

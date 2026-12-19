@@ -131,10 +131,15 @@ export default async function OrderDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ placed?: string; cancelled?: string; note?: string }>;
+  searchParams: Promise<{
+    placed?: string;
+    cancelled?: string;
+    note?: string;
+    promo?: string;
+  }>;
 }) {
   const { id } = await params;
-  const { placed, cancelled, note } = await searchParams;
+  const { placed, cancelled, note, promo } = await searchParams;
 
   if (!isUuid(id)) {
     notFound();
@@ -349,6 +354,20 @@ export default async function OrderDetailPage({
                 Your order was placed, but the delivery note could not be
                 attached. Please call Zingo support or the rider with your
                 instructions.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {promo === "failed" && (
+          <div className="alert alert-warning mt-3 items-start">
+            <XCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-bold">Promo code not applied</p>
+              <p className="mt-0.5 text-xs">
+                Your order was placed, but the discount could not be attached.
+                The amount shown below is the final amount to pay. Contact Zingo
+                support if you were quoted a discount.
               </p>
             </div>
           </div>

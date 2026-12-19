@@ -30,6 +30,7 @@ import {
   loadDepositRequests,
   loadRiderHistory,
   requestCodDeposit,
+  submitPlatformFee,
 } from "@/rider/api";
 import { useRider } from "@/rider/RiderProvider";
 import type {
@@ -71,6 +72,9 @@ export default function EarningsScreen() {
   const [depositSuccess, setDepositSuccess] = useState<string | null>(null);
   const [deposits, setDeposits] = useState<CodDepositRequest[]>([]);
   const [depositsError, setDepositsError] = useState<string | null>(null);
+  const [feeBusy, setFeeBusy] = useState(false);
+  const [feeError, setFeeError] = useState<string | null>(null);
+  const [feeSuccess, setFeeSuccess] = useState<string | null>(null);
   const [history, setHistory] = useState<RiderHistoryRow[]>([]);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -149,6 +153,24 @@ export default function EarningsScreen() {
     setAmountText("");
     setNoteText("");
     await loadDeposits();
+  }
+
+  async function handleSubmitPlatformFee() {
+    if (!riderId || feeBusy) {
+      return;
+    }
+    setFeeBusy(true);
+    setFeeError(null);
+    setFeeSuccess(null);
+    const result = await submitPlatformFee(riderId);
+    setFeeBusy(false);
+    if (!result.ok) {
+      setFeeError(result.message);
+      showToast("error", result.message);
+      return;
+    }
+    setFeeSuccess(result.message);
+    showToast("success", result.message);
   }
 
   async function handleRefresh() {
@@ -261,6 +283,28 @@ export default function EarningsScreen() {
           icon="business-outline"
         />
       </View>
+
+      <ZingoCard style={{ gap: 10 }}>
+        <SectionTitle
+          title="Platform fee"
+          subtitle="Submit ৳5 for every delivery completed today"
+        />
+        <ZingoText variant="caption" tone="muted">
+          {mine.earnings.deliveries_today} delivery
+          {mine.earnings.deliveries_today === 1 ? "" : "ies"} today · due ৳
+          {(mine.earnings.deliveries_today * 5).toFixed(2)}
+        </ZingoText>
+        {feeError ? <ZingoNotice tone="danger">{feeError}</ZingoNotice> : null}
+        {feeSuccess ? (
+          <ZingoNotice tone="success">{feeSuccess}</ZingoNotice>
+        ) : null}
+        <ZingoButton
+          title={feeBusy ? "Submitting…" : "Submit platform fee"}
+          loading={feeBusy}
+          disabled={feeBusy || !riderId}
+          onPress={() => void handleSubmitPlatformFee()}
+        />
+      </ZingoCard>
 
       <ZingoCard style={{ gap: 10 }}>
         <SectionTitle

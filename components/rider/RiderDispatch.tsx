@@ -640,6 +640,7 @@ export default function RiderDispatch({
   const [claimError, setClaimError] = useState<string | null>(null);
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [feeBusy, setFeeBusy] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [poolAlert, setPoolAlert] = useState(0);
   const [sortBy, setSortBy] = useState<PoolSort>("waiting");
@@ -732,6 +733,23 @@ export default function RiderDispatch({
       setRefreshing(false);
     }
   }, []);
+
+  async function handleSubmitPlatformFee() {
+    if (feeBusy) {
+      return;
+    }
+    setFeeBusy(true);
+    const result = await submitPlatformFee();
+    setFeeBusy(false);
+    if (result.error) {
+      setToast({ tone: "error", message: result.error });
+      return;
+    }
+    setToast({
+      tone: "success",
+      message: `Platform fee ${formatBdt(result.amount ?? 0)} submitted.`,
+    });
+  }
 
   const pushRiderLocation = useCallback((_orderId: string) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -1035,14 +1053,16 @@ export default function RiderDispatch({
         />
       </div>
 
-      <form action={submitPlatformFee} className="mt-3">
-        <button
-          type="submit"
-          className="w-full rounded-2xl border border-brand-200 bg-white px-4 py-3 text-sm font-bold text-brand-800 transition hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900 dark:text-brand-200"
-        >
-          Submit platform fee ({formatBdt(mine.earnings.deliveries_today * 5)})
-        </button>
-      </form>
+      <button
+        type="button"
+        disabled={feeBusy}
+        onClick={() => void handleSubmitPlatformFee()}
+        className="mt-3 w-full rounded-2xl border border-brand-200 bg-white px-4 py-3 text-sm font-bold text-brand-800 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-brand-200"
+      >
+        {feeBusy
+          ? "Submitting platform fee…"
+          : `Submit platform fee (${formatBdt(mine.earnings.deliveries_today * 5)})`}
+      </button>
 
       <Link
         href="/rider/earnings#deposit"

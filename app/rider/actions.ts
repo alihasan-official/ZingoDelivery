@@ -1399,7 +1399,10 @@ export async function recordTripStopException(
   };
 }
 
-export async function submitPlatformFee(): Promise<void> {
+export async function submitPlatformFee(): Promise<{
+  error: string | null;
+  amount: number | null;
+}> {
   const { supabase, user } = await requireRider();
 
   const now = new Date();
@@ -1421,7 +1424,10 @@ export async function submitPlatformFee(): Promise<void> {
     .lte("delivered_at", end);
 
   if (countError) {
-    return;
+    return {
+      error: "Today's deliveries could not be counted. Please try again.",
+      amount: null,
+    };
   }
 
   const deliveredCount = count ?? 0;
@@ -1441,10 +1447,14 @@ export async function submitPlatformFee(): Promise<void> {
     );
 
   if (error) {
-    return;
+    return {
+      error: "Platform fee could not be submitted. Please try again.",
+      amount: null,
+    };
   }
 
   revalidatePath("/rider");
   revalidatePath("/rider/earnings");
   revalidatePath("/admin/reports");
+  return { error: null, amount };
 }

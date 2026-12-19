@@ -733,7 +733,7 @@ export function RiderProvider({ children }: { children: ReactNode }) {
         const onlineNow = profileRef.current?.is_available === true;
 
         const [snapshot, notificationsResult] = await Promise.all([
-          loadDispatchSnapshot(riderCoords, currentPrefs.radiusKm),
+          loadDispatchSnapshot(),
           loadNotifications(userId),
         ]);
         const now = Date.now();
