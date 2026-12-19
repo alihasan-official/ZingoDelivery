@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-19
 **Repository:** ZingoDelivery, `main`
-**Final code commit:** `5736acd`
-**Report commit:** `5c706c4` (`origin/main` = local `HEAD`)
+**Final code commit:** `bcaab73`
+**Branch:** `full-delivery-recovery-2026-12-19` (not yet merged to `main`)
 **Production project:** Supabase `igdmsrigpymmdtbbwaih`
 **Method:** read-only production SQL, repository-wide static tracing, build/typecheck, one-off regression checks. No destructive SQL, no customer/financial record modification, no database reset, no migration-history deletion.
 
@@ -79,6 +79,7 @@ Terminal: delivered, cancelled
 | 6 | Checkout redirects with `promo=failed`, but the order page did not declare or render that param. | **Fixed** — warning banner added. |
 | 7 | Migration collisions: versions 059-061 on production came from `phase6a1-branding`; main's 059/060 were renumbered to 062/063. | **Documented** — no history deleted; 064/065 applied on top. |
 | 8 | Historical orders show `platform_fee=0` or `distance_surcharge=30` from pre-064/062 code. | **Preserved** — financial records intentionally untouched. |
+| 9 | The DB trigger `order_items_assign_merchant` rejected any order containing products from more than one merchant; checkout/quote validation also rejected `merchantIds.size > 1`. | **Fixed** — trigger relaxed in migration 066; checkout/quote now allow multiple merchants (they still reject mixing platform items with merchant items). |
 
 ---
 
@@ -88,7 +89,7 @@ Terminal: delivered, cancelled
 - Zone `per_km_rate` remains editable/displayed in admin and checkout, but active pricing is hardcoded `30 + 5*(km-3)`. This is misleading UI, not a charge error.
 - Checkout quote and order placement intentionally pass `distance_km=0` per approved spec rule C2 (no pickup stops → `km=0`). The formula is correct but no distance surcharge is charged until pickup stops are modelled as an order input.
 - Customer notes are attached in a separate post-order RPC; a failure leaves the order valid and now shows a visible warning. Rider still receives notes on the normal path.
-- No explicit “specific store preference” field exists; product `merchant_id` constrains orders to one merchant at a time. Documented as a product gap, not changed without approval.
+- The single-merchant constraint was relaxed (migration 066), but store-preference parsing is only partially implemented: `app/checkout/stores.ts` provides `parsePreferredStoresFromNote()`, migration 067 adds `orders.preferred_store_ids` and a SQL `parse_preferred_stores()`, and migration 068 wires the parser into `attach_order_delivery_note`. Pickup-stop creation for note-referenced stores is still pending.
 - Support reassignment can assign a rider while the order is still `pending`, which `get_rider_my_orders()` does not include in its active list. Admin assignment already requires `ready_for_pickup`; support flow remains a documented edge case.
 - Duplicate submission idempotency: no client-generated idempotency key exists. The submit button is disabled while pending, but a replayed request could create a second order. Documented; not changed because it requires a new RPC contract/DB constraint.
 
@@ -156,7 +157,12 @@ Terminal: delivered, cancelled
 - `apps/rider-mobile/src/rider/RiderProvider.tsx`
 - `apps/rider-mobile/src/rider/api.ts`
 - `supabase/migrations/065_disable_obsolete_pricing_rpcs.sql`
+- `supabase/migrations/066_relax_single_merchant_constraint.sql`
+- `supabase/migrations/067_add_preferred_store_ids.sql`
+- `supabase/migrations/068_wire_preferred_store_ids.sql`
+- `app/checkout/stores.ts`
 - `docs/superpowers/plans/2026-12-19-order-lifecycle-audit-repair.md`
+- `docs/superpowers/plans/2026-12-19-multi-store-shopping-and-single-merchant-relaxation.md`
 - `docs/superpowers/audits/2026-12-19-order-lifecycle-audit-report.md` (this report)
 
 ---
@@ -164,6 +170,9 @@ Terminal: delivered, cancelled
 ## 12. Database migrations created
 
 - **065_disable_obsolete_pricing_rpcs.sql** — revokes client execution on 8 conflicting/unsafe functions/overloads. Applied to production and recorded in `schema_migrations`.
+- **066_relax_single_merchant_constraint.sql** — relaxes the DB trigger `order_items_assign_merchant` so orders may contain products from multiple merchants.
+- **067_add_preferred_store_ids.sql** — adds `orders.preferred_store_ids uuid[]` and creates `parse_preferred_stores(text)` to parse store names/slugs from an order note.
+- **068_wire_preferred_store_ids.sql** — `attach_order_delivery_note` now also stores parsed preferred store ids on the order.
 - Previously applied in this work: `062_platform_fee_submissions`, `063_rider_claim_pending`, `064_restore_checkout_pricing`.
 
 ---
@@ -175,18 +184,20 @@ Terminal: delivered, cancelled
 3. Added the missing promo-failure customer notice.
 4. Revoked obsolete pricing/overload/location RPC access without dropping objects or changing data.
 5. Documented migration collisions, branch content drift and dormant legacy configuration.
+6. Relaxed the single-merchant DB constraint so orders can mix merchants (migration 066).
+7. Added store-note parsing: `app/checkout/stores.ts` (`parsePreferredStoresFromNote`) plus migration 067 (`orders.preferred_store_ids`, `parse_preferred_stores`) and migration 068 (wire parsing into `attach_order_delivery_note`).
 
 ---
 
 ## 14. Tests actually executed
 
-- `node /data/data/com.termux/files/usr/tmp/opencode/zingo_lifecycle_checks.mjs` — 4 regression groups; observed RED before each fix, GREEN afterwards.
+- `node /data/data/com.termux/files/usr/tmp/opencode/zingo_lifecycle_checks.mjs` — regression groups: promo banner, platform-fee submission, obsolete RPC revocation, multi-merchant relaxation, store note parser, migration 067; observed RED before each fix, GREEN afterwards.
 - `npx tsc --noEmit` — clean.
-- `npm run build` — successful production build.
+- `npm run build` — successful production build (exit 0).
 - `apps/rider-mobile npm run typecheck` — clean.
 - Read-only production SQL probes:
-  - migration versions `001`–`065` contiguous, 65 rows;
-  - `065` recorded;
+  - migration versions `001`–`068` contiguous (68 rows);
+  - `065`–`068` recorded;
   - privileges revoked/functions retained as intended;
   - pricing formula `30 + 5 * (v_distance - 3)` and platform fee `5` present in 9-arg `place_cod_order`;
   - rider pool includes `pending`; claim has atomic guards and transitions to `ready_for_pickup`;
@@ -218,6 +229,7 @@ Terminal: delivered, cancelled
 5. **Low:** stale `per_km_rate` admin/checkout text; overlapping `rider_locations` RLS policies; dormant DeliveryHobe 15/km model.
 6. **Untested:** real-device GPS/realtime/concurrency/network-failure behavior; automated test suite absent.
 7. **Historical data:** old orders with `platform_fee=0`, obsolete surcharge, or missing pin remain unchanged by design.
+8. **Medium (new):** `preferred_store_ids` is stored on orders, but pickup-stop creation for note-referenced stores is still pending; the TS parser and SQL parser are in place but the rider flow does not yet create stops from them.
 
 ---
 
