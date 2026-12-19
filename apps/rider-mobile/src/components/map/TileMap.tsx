@@ -29,6 +29,8 @@ const MAX_LATITUDE = 85.05112878;
 const DEFAULT_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILE_HEADERS = {
   // The OSM tile usage policy requires an identifying user agent.
+  // React Native Android only sends this when the Image source is an array
+  // (see the `source` prop on the tile Image below); an object source drops it.
   "User-Agent": "ZingoRider/0.2.0 (ZingoDelivery Chittagong)",
 };
 
@@ -252,7 +254,7 @@ export function TileMap({
     const maxTile = 2 ** zoom;
     const result: Array<{
       key: string;
-      uri: string;
+      source: Array<{ uri: string; headers: typeof TILE_HEADERS }>;
       left: number;
       top: number;
     }> = [];
@@ -262,11 +264,13 @@ export function TileMap({
           continue;
         }
         const wrappedX = ((x % maxTile) + maxTile) % maxTile;
+        const uri = TILE_URL.replace("{z}", String(zoom))
+          .replace("{x}", String(wrappedX))
+          .replace("{y}", String(y));
         result.push({
           key: `${zoom}/${wrappedX}/${y}`,
-          uri: TILE_URL.replace("{z}", String(zoom))
-            .replace("{x}", String(wrappedX))
-            .replace("{y}", String(y)),
+          // Array source is required on Android so RN forwards the headers.
+          source: [{ uri, headers: TILE_HEADERS }],
           left: x * TILE_SIZE - projection.topLeft.x,
           top: y * TILE_SIZE - projection.topLeft.y,
         });
@@ -370,7 +374,7 @@ export function TileMap({
       {tiles.map((tile) => (
         <Image
           key={tile.key}
-          source={{ uri: tile.uri, headers: TILE_HEADERS }}
+          source={tile.source}
           onError={() => setTileErrors((count) => count + 1)}
           fadeDuration={0}
           style={{
