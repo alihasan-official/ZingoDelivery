@@ -131,7 +131,8 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
   signing.
 - The workflow verifies archive integrity, 16 KB `zipalign`, manifest metadata,
   v1/v2/v3 and Android 15 signature verification, 16 KB `PT_LOAD` alignment
-  for 64-bit native libraries (4 KB for 32-bit ARM). It then installs and
+  for 64-bit native libraries (4 KB for 32-bit ARM). It then runs
+  `apps/rider-mobile/scripts/android15-emulator-test.sh`, which installs and
   launches the exact APK on an Android 15 emulator before uploading the
   `zingo-rider-android15-release` artifact and publishing release `rider-v0.2.2`
   with its SHA-256 and verification report.
