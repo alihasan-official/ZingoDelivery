@@ -119,6 +119,8 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
 - `npm run typecheck` (strict TypeScript, including checked-in shared packages)
 - `node scripts/validate-phase6a.mjs` and
   `node scripts/validate-phase6a1-branding.mjs` from the repository root
-- `.github/workflows/build-rider-apk.yml` builds an installable, debug-signed
-  release APK (`zingo-rider-0.2.0.apk`, arm64-v8a + armeabi-v7a) and uploads it
-  as the `zingo-rider-apk` artifact. The APK has not been device-tested here.
+- `.github/workflows/build-rider-apk.yml` builds an installable release APK
+  (`zingo-rider-0.2.1.apk`, arm64-v8a + armeabi-v7a) signed with v1+v2+v3
+  schemes and legacy native-library packaging for Android 7+ sideloading, and
+  uploads it as the `zingo-rider-apk` artifact. The APK has not been
+  device-tested here.

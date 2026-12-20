@@ -3,7 +3,7 @@ name: Build Zingo Rider APK
 # Builds an installable Android APK for the Zingo Rider app in
 # apps/rider-mobile using Expo prebuild + Gradle. Runs on manual dispatch and
 # on pushes to main/phase6a1-branding that touch the rider app or this workflow.
-# The finished APK and checksum are also uploaded to the rider-v0.2.0 release,
+# The finished APK and checksum are also uploaded to the rider-v0.2.1 release,
 # replacing any previous assets of the same name.
 #
 # The public Supabase URL and publishable key are inlined at bundle time. They
@@ -76,6 +76,37 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install --clean
 
+      - name: Configure APK signing and packaging
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle = Path("android/app/build.gradle")
+          text = gradle.read_text()
+          needle = "            keyPassword 'android'\n"
+          signing_flags = (
+              "            enableV1Signing true\n"
+              "            enableV2Signing true\n"
+              "            enableV3Signing true\n"
+          )
+          if needle not in text:
+              raise SystemExit("debug signingConfig block not found in build.gradle")
+          if "enableV1Signing" not in text:
+              gradle.write_text(text.replace(needle, needle + signing_flags, 1))
+
+          props = Path("android/gradle.properties")
+          props_text = props.read_text()
+          if "expo.useLegacyPackaging=false" not in props_text:
+              raise SystemExit("expo.useLegacyPackaging=false not found in gradle.properties")
+          props.write_text(
+              props_text.replace(
+                  "expo.useLegacyPackaging=false",
+                  "expo.useLegacyPackaging=true",
+                  1,
+              )
+          )
+          PY
+
       - name: Build release APK
         run: |
           sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m/' android/gradle.properties
@@ -85,16 +116,27 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/zingo-rider-0.2.0.apk
-          sha256sum dist/zingo-rider-0.2.0.apk | tee dist/zingo-rider-0.2.0.apk.sha256
-          ls -lh dist/zingo-rider-0.2.0.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/zingo-rider-0.2.1.apk
+          sha256sum dist/zingo-rider-0.2.1.apk | tee dist/zingo-rider-0.2.1.apk.sha256
+          ls -lh dist/zingo-rider-0.2.1.apk
+
+      - name: Verify APK signature and packaging
+        run: |
+          BUILD_TOOLS="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/build-tools/36.0.0"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs dist/zingo-rider-0.2.1.apk | tee /tmp/apksigner-verify.txt
+          grep -q "Verified using v1 scheme (JAR signing): true" /tmp/apksigner-verify.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apksigner-verify.txt
+          "$BUILD_TOOLS/aapt2" dump badging dist/zingo-rider-0.2.1.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+          "$BUILD_TOOLS/aapt2" dump xmltree dist/zingo-rider-0.2.1.apk --file AndroidManifest.xml | tee /tmp/manifest-tree.txt | grep -E "extractNativeLibs|versionCode|versionName"
+          grep -q "extractNativeLibs.*0xffffffff" /tmp/manifest-tree.txt
+          grep -q "android:versionCode.*0x2" /tmp/manifest-tree.txt
 
       - uses: actions/upload-artifact@v4
         with:
           name: zingo-rider-apk
           path: |
-            apps/rider-mobile/dist/zingo-rider-0.2.0.apk
-            apps/rider-mobile/dist/zingo-rider-0.2.0.apk.sha256
+            apps/rider-mobile/dist/zingo-rider-0.2.1.apk
+            apps/rider-mobile/dist/zingo-rider-0.2.1.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -103,12 +145,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if ! gh release view rider-v0.2.0 >/dev/null 2>&1; then
-            gh release create rider-v0.2.0 \
-              --title "Zingo Rider v0.2.0" \
-              --notes "Zingo Rider Android build (latest artifact)."
+          if ! gh release view rider-v0.2.1 >/dev/null 2>&1; then
+            gh release create rider-v0.2.1 \
+              --title "Zingo Rider v0.2.1" \
+              --notes "Zingo Rider Android v0.2.1 compatibility build: v1+v2+v3 signed, legacy native-library packaging for Android 7+ sideloading. Uninstall any older app with a different signature before installing."
           fi
-          gh release upload rider-v0.2.0 \
-            dist/zingo-rider-0.2.0.apk \
-            dist/zingo-rider-0.2.0.apk.sha256 \
+          gh release upload rider-v0.2.1 \
+            dist/zingo-rider-0.2.1.apk \
+            dist/zingo-rider-0.2.1.apk.sha256 \
             --clobber
