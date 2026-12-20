@@ -260,13 +260,39 @@ jobs:
           REPORT="dist/$REPORT_NAME"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK"
 
-          unzip -tq "$APK" > "$RUNNER_TEMP/unzip-check.txt"
-          grep -q "No errors detected" "$RUNNER_TEMP/unzip-check.txt"
-          "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK" > "$RUNNER_TEMP/zipalign.txt"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 28 "$APK" > "$RUNNER_TEMP/apksigner.txt" 2>&1
-          grep -q "^Verifies$" "$RUNNER_TEMP/apksigner.txt"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 35 "$APK" > "$RUNNER_TEMP/apksigner35.txt" 2>&1
-          grep -q "^Verifies$" "$RUNNER_TEMP/apksigner35.txt"
+          fail_with_file() {
+            echo "::error::$1"
+            if [ -n "${2:-}" ] && [ -f "$2" ]; then
+              echo "--- $2 (tail) ---"
+              tail -40 "$2" || true
+            fi
+            exit 1
+          }
+
+          if ! unzip -tq "$APK" > "$RUNNER_TEMP/unzip-check.txt" 2>&1; then
+            fail_with_file "APK archive integrity check failed" "$RUNNER_TEMP/unzip-check.txt"
+          fi
+          if ! grep -q "No errors detected" "$RUNNER_TEMP/unzip-check.txt"; then
+            fail_with_file "unzip did not report a clean archive" "$RUNNER_TEMP/unzip-check.txt"
+          fi
+          if ! "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK" > "$RUNNER_TEMP/zipalign.txt" 2>&1; then
+            fail_with_file "APK is not 4-byte/16 KB aligned" "$RUNNER_TEMP/zipalign.txt"
+          fi
+          if ! "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 23 "$APK" > "$RUNNER_TEMP/apksigner23.txt" 2>&1; then
+            fail_with_file "apksigner (min-sdk 23, v1+v2+v3) verification failed" "$RUNNER_TEMP/apksigner23.txt"
+          fi
+          if ! "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 28 "$APK" > "$RUNNER_TEMP/apksigner.txt" 2>&1; then
+            fail_with_file "apksigner (min-sdk 28, Android 9+) verification failed" "$RUNNER_TEMP/apksigner.txt"
+          fi
+          if ! grep -q "^Verifies$" "$RUNNER_TEMP/apksigner.txt"; then
+            fail_with_file "apksigner (min-sdk 28) did not report Verifies" "$RUNNER_TEMP/apksigner.txt"
+          fi
+          if ! "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 35 "$APK" > "$RUNNER_TEMP/apksigner35.txt" 2>&1; then
+            fail_with_file "apksigner (min-sdk 35) verification failed" "$RUNNER_TEMP/apksigner35.txt"
+          fi
+          if ! grep -q "^Verifies$" "$RUNNER_TEMP/apksigner35.txt"; then
+            fail_with_file "apksigner (min-sdk 35) did not report Verifies" "$RUNNER_TEMP/apksigner35.txt"
+          fi
 
           "$BUILD_TOOLS/aapt2" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
           "$BUILD_TOOLS/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
@@ -346,8 +372,15 @@ jobs:
           PY
           )"
 
+          for scheme in "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
+            if ! grep -q "Verified using $scheme: true" "$RUNNER_TEMP/apksigner.txt"; then
+              fail_with_file "APK is missing signature scheme: $scheme" "$RUNNER_TEMP/apksigner.txt"
+            fi
+          done
           for scheme in "v1 scheme (JAR signing)" "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
-            grep -q "Verified using $scheme: true" "$RUNNER_TEMP/apksigner.txt"
+            if ! grep -q "Verified using $scheme: true" "$RUNNER_TEMP/apksigner23.txt"; then
+              fail_with_file "APK is missing signature scheme (min-sdk 23 check): $scheme" "$RUNNER_TEMP/apksigner23.txt"
+            fi
           done
 
           ACTUAL_CERT="$(awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}' "$RUNNER_TEMP/apksigner.txt" | tr -d ':\r\n ')"
@@ -384,13 +417,17 @@ jobs:
             echo "Deep-link scheme: dhrider"
             echo "Archive integrity: PASS"
             echo "16 KB zipalign check: PASS"
-            echo "Signature schemes v1+v2+v3 (min-sdk 28 verification): PASS"
+            echo "Signature schemes v1+v2+v3 (min-sdk 23 verification): PASS"
+            echo "Android 9+ signature verification path (min-sdk 28 verification, v2+v3): PASS"
             echo "Modern signature verification path (min-sdk 35 verification): PASS"
             echo "Native ELF PT_LOAD alignment: PASS ($NATIVE_CHECK)"
             echo "extractNativeLibs: true"
             echo "Signing certificate DN: $CERT_DN"
             echo "Signing certificate SHA-256: $ACTUAL_CERT"
             echo "Debug certificate rejected: PASS"
+            echo ""
+            echo "--- apksigner key output (min-sdk 23) ---"
+            grep -E "^Verifies$|Verified using v[123] scheme|Number of signers|certificate DN|certificate SHA-256 digest|key size" "$RUNNER_TEMP/apksigner23.txt"
             echo ""
             echo "--- apksigner key output (min-sdk 28) ---"
             grep -E "^Verifies$|Verified using v[123] scheme|Number of signers|certificate DN|certificate SHA-256 digest|key size" "$RUNNER_TEMP/apksigner.txt"
