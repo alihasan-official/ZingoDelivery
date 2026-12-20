@@ -1,10 +1,9 @@
 name: Build Zingo Rider APK
 
-# Builds an installable Android APK for the Zingo Rider app in
-# apps/rider-mobile using Expo prebuild + Gradle. Runs on manual dispatch and
-# on pushes to main/phase6a1-branding that touch the rider app or this workflow.
-# The finished APK and checksum are also uploaded to the rider-v0.2.1 release,
-# replacing any previous assets of the same name.
+# Builds the Rider Android app with Expo prebuild + Gradle, signs it with the
+# production release key from GitHub Actions Secrets, verifies the APK, tests
+# installation and launch on a stock Android 15 emulator, and only then
+# publishes the verified APK and checksum to the rider-v0.2.2 GitHub Release.
 #
 # The public Supabase URL and publishable key are inlined at bundle time. They
 # are safe to ship in the client; never add a service-role or sb_secret key.
@@ -22,6 +21,10 @@ on:
       - "packages/deliveryhobe-domain/**"
       - ".github/workflows/build-rider-apk.yml"
 
+concurrency:
+  group: rider-android-release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,6 +37,9 @@ jobs:
       EXPO_NO_TELEMETRY: "1"
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL || 'https://igdmsrigpymmdtbbwaih.supabase.co' }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_vX2dIbAO4T5csoNfkf2hxA_ZuA0Lshk' }}
+      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/zingo-rider-release.keystore
+      RELEASE_TAG: rider-v0.2.2
+      APK_NAME: DeliveryHobe-Rider-Android15-Release.apk
     steps:
       - uses: actions/checkout@v4
 
@@ -47,6 +53,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Set up Gradle caching
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Install Android SDK packages
         run: |
@@ -76,23 +85,113 @@ jobs:
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install --clean
 
-      - name: Configure APK signing and packaging
+      - name: Configure production release signing and packaging
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
         run: |
+          set -euo pipefail
+          umask 077
+
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "::error::Missing required signing secret: ANDROID_KEYSTORE_BASE64"
+            exit 1
+          fi
+          if [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ]; then
+            echo "::error::Missing required signing secret: ANDROID_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          if [ -z "${ANDROID_KEY_ALIAS:-}" ]; then
+            echo "::error::Missing required signing secret: ANDROID_KEY_ALIAS"
+            exit 1
+          fi
+          if [ -z "${ANDROID_KEY_PASSWORD:-}" ]; then
+            echo "::error::Missing required signing secret: ANDROID_KEY_PASSWORD"
+            exit 1
+          fi
+          if [ -z "${EXPECTED_CERT_SHA256:-}" ]; then
+            echo "::error::Missing required repository variable: ANDROID_RELEASE_CERT_SHA256"
+            exit 1
+          fi
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          if [ ! -s "$ANDROID_KEYSTORE_PATH" ]; then
+            echo "::error::Decoded release keystore is empty"
+            exit 1
+          fi
+
+          keytool -list -keystore "$ANDROID_KEYSTORE_PATH" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" >/dev/null
+
+          ACTUAL_KEY_CERT="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" \
+            | awk -F': ' '/SHA256:/{print tolower($2)}' \
+            | tr -d ':\r\n ')"
+          printf '%s' "$ACTUAL_KEY_CERT" > "$RUNNER_TEMP/signing-cert-sha256.txt"
+
+          EXPECTED_NORMALIZED="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:upper:]' '[:lower:]' | tr -d ':\r\n ')"
+          if [ "$ACTUAL_KEY_CERT" != "$EXPECTED_NORMALIZED" ]; then
+            echo "::error::Signing keystore certificate does not match ANDROID_RELEASE_CERT_SHA256"
+            echo "Expected: $EXPECTED_NORMALIZED"
+            echo "Actual:   $ACTUAL_KEY_CERT"
+            exit 1
+          fi
+          if [ "$ACTUAL_KEY_CERT" = "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" ]; then
+            echo "::error::Refusing to build a production release with the public Android debug certificate"
+            exit 1
+          fi
+
           python3 - <<'PY'
           from pathlib import Path
 
           gradle = Path("android/app/build.gradle")
           text = gradle.read_text()
-          needle = "            keyPassword 'android'\n"
-          signing_flags = (
+
+          debug_block_end = "            keyPassword 'android'\n        }\n    }\n"
+          release_signing = (
+              "            keyPassword 'android'\n"
+              "        }\n"
+              "        release {\n"
+              "            storeFile file(System.getenv(\"ANDROID_KEYSTORE_PATH\"))\n"
+              "            storePassword System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")\n"
+              "            keyAlias System.getenv(\"ANDROID_KEY_ALIAS\")\n"
+              "            keyPassword System.getenv(\"ANDROID_KEY_PASSWORD\")\n"
               "            enableV1Signing true\n"
               "            enableV2Signing true\n"
               "            enableV3Signing true\n"
+              "        }\n"
+              "    }\n"
           )
-          if needle not in text:
-              raise SystemExit("debug signingConfig block not found in build.gradle")
-          if "enableV1Signing" not in text:
-              gradle.write_text(text.replace(needle, needle + signing_flags, 1))
+          if "signingConfigs.release" in text:
+              raise SystemExit("release signingConfig already present; expected a clean prebuild")
+          if text.count(debug_block_end) != 1:
+              raise SystemExit("debug signingConfig block not found exactly once in build.gradle")
+          text = text.replace(debug_block_end, release_signing, 1)
+
+          release_block_old = (
+              "        release {\n"
+              "            // Caution! In production, you need to generate your own keystore file.\n"
+              "            // see https://reactnative.dev/docs/signed-apk-android.\n"
+              "            signingConfig signingConfigs.debug\n"
+          )
+          release_block_new = (
+              "        release {\n"
+              "            signingConfig signingConfigs.release\n"
+          )
+          if text.count(release_block_old) != 1:
+              raise SystemExit("release buildType debug-signing block not found exactly once")
+          text = text.replace(release_block_old, release_block_new, 1)
+
+          if text.count("signingConfig signingConfigs.debug") != 1:
+              raise SystemExit("release build still references debug signing or debug block was altered")
+          if "enableV1Signing true" not in text or "enableV3Signing true" not in text:
+              raise SystemExit("APK signature scheme flags were not applied")
+          gradle.write_text(text)
 
           props = Path("android/gradle.properties")
           props_text = props.read_text()
@@ -107,53 +206,296 @@ jobs:
           )
           PY
 
-      - name: Build release APK
+      - name: Inspect Gradle tasks
         run: |
+          set -euo pipefail
+          test -x android/gradlew
+          ./android/gradlew -p android :app:tasks --all --no-daemon > "$RUNNER_TEMP/gradle-tasks.txt"
+          grep -q "^assembleRelease" "$RUNNER_TEMP/gradle-tasks.txt"
+
+      - name: Build release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
           sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m/' android/gradle.properties
           ./android/gradlew -p android assembleRelease --no-daemon --stacktrace \
-            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
 
-      - name: Collect APK
+      - name: Verify APK, generate checksum, and write verification report
+        env:
+          EXPECTED_CERT_SHA256: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
         run: |
-          mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/zingo-rider-0.2.1.apk
-          sha256sum dist/zingo-rider-0.2.1.apk | tee dist/zingo-rider-0.2.1.apk.sha256
-          ls -lh dist/zingo-rider-0.2.1.apk
-
-      - name: Verify APK signature and packaging
-        run: |
+          set -euo pipefail
           BUILD_TOOLS="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/build-tools/36.0.0"
-          # minSdk 24 makes apksigner skip v1 verification by default, so force it to confirm the JAR signature is present.
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 23 dist/zingo-rider-0.2.1.apk | tee /tmp/apksigner-verify.txt
-          grep -q "Verified using v1 scheme (JAR signing): true" /tmp/apksigner-verify.txt
-          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apksigner-verify.txt
-          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" /tmp/apksigner-verify.txt
-          "$BUILD_TOOLS/aapt2" dump badging dist/zingo-rider-0.2.1.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
-          "$BUILD_TOOLS/aapt2" dump xmltree dist/zingo-rider-0.2.1.apk --file AndroidManifest.xml | tee /tmp/manifest-tree.txt | grep -E "extractNativeLibs|versionCode|versionName"
-          grep -q "extractNativeLibs.*=true" /tmp/manifest-tree.txt
-          grep -q "android:versionCode.*=2" /tmp/manifest-tree.txt
-          unzip -tq dist/zingo-rider-0.2.1.apk
+          mkdir -p dist
+          APK="dist/$APK_NAME"
+          REPORT="dist/DeliveryHobe-Rider-Android15-Verification.txt"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
 
-      - uses: actions/upload-artifact@v4
+          unzip -tq "$APK" > "$RUNNER_TEMP/unzip-check.txt"
+          "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK" > "$RUNNER_TEMP/zipalign.txt"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 23 "$APK" > "$RUNNER_TEMP/apksigner.txt" 2>&1
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 35 "$APK" > "$RUNNER_TEMP/apksigner35.txt" 2>&1
+          grep -q "^Verifies$" "$RUNNER_TEMP/apksigner35.txt"
+
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
+          "$BUILD_TOOLS/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
+
+          NATIVE_CHECK="$(python3 - "$APK" "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/manifest.txt" <<'PY'
+          import re
+          import struct
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          apk, badging_path, manifest_path = sys.argv[1:4]
+          badging = Path(badging_path).read_text()
+          manifest = Path(manifest_path).read_text()
+
+          if "package: name='com.deliveryhobe.rider' versionCode='3' versionName='0.2.2'" not in badging:
+              raise SystemExit("unexpected package/version metadata")
+          if "sdkVersion:'24'" not in badging:
+              raise SystemExit("unexpected minSdkVersion")
+          if "targetSdkVersion:'36'" not in badging:
+              raise SystemExit("unexpected targetSdkVersion")
+          for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
+              if f"'{abi}'" not in badging:
+                  raise SystemExit(f"missing ABI in badging: {abi}")
+          if "application-debuggable" in badging:
+              raise SystemExit("release APK is debuggable")
+          if not re.search(r"android:versionCode\([^)]*\)=3\b", manifest):
+              raise SystemExit("manifest versionCode is not 3")
+          if 'android:versionName(0x0101021c)="0.2.2"' not in manifest:
+              raise SystemExit("manifest versionName is not 0.2.2")
+          if not re.search(r"android:extractNativeLibs\([^)]*\)=true\b", manifest):
+              raise SystemExit("extractNativeLibs is not true")
+
+          with zipfile.ZipFile(apk) as archive:
+              libs = [
+                  info for info in archive.infolist()
+                  if info.filename.startswith("lib/") and info.filename.endswith(".so")
+              ]
+              if not libs:
+                  raise SystemExit("APK contains no native libraries")
+              abis = sorted({info.filename.split("/")[1] for info in libs})
+              expected_abis = ["arm64-v8a", "armeabi-v7a", "x86_64"]
+              if abis != expected_abis:
+                  raise SystemExit(f"unexpected native ABIs: {abis}")
+              for info in libs:
+                  data = archive.read(info)
+                  if data[:4] != b"\x7fELF":
+                      raise SystemExit(f"not an ELF file: {info.filename}")
+                  elf_class = data[4]
+                  aligns = []
+                  if elf_class == 2:
+                      phoff = struct.unpack_from("<Q", data, 32)[0]
+                      phentsize, phnum = struct.unpack_from("<HH", data, 54)
+                      for index in range(phnum):
+                          ph = data[phoff + index * phentsize : phoff + (index + 1) * phentsize]
+                          if struct.unpack_from("<I", ph, 0)[0] == 1:
+                              aligns.append(struct.unpack_from("<Q", ph, 48)[0])
+                  elif elf_class == 1:
+                      phoff = struct.unpack_from("<I", data, 28)[0]
+                      phentsize, phnum = struct.unpack_from("<HH", data, 42)
+                      for index in range(phnum):
+                          ph = data[phoff + index * phentsize : phoff + (index + 1) * phentsize]
+                          if struct.unpack_from("<I", ph, 0)[0] == 1:
+                              aligns.append(struct.unpack_from("<I", ph, 28)[0])
+                  else:
+                      raise SystemExit(f"unsupported ELF class in {info.filename}")
+                  if not aligns or any(align < 16384 for align in aligns):
+                      raise SystemExit(f"native library lacks 16 KB PT_LOAD alignment: {info.filename} ({aligns})")
+          print(f"native_libs={len(libs)} abis={','.join(abis)} pt_load_align_16k=true")
+          PY
+          )"
+
+          for scheme in "v1 scheme (JAR signing)" "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
+            grep -q "Verified using $scheme: true" "$RUNNER_TEMP/apksigner.txt"
+          done
+
+          ACTUAL_CERT="$(awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}' "$RUNNER_TEMP/apksigner.txt" | tr -d ':\r\n ')"
+          EXPECTED_CERT="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:upper:]' '[:lower:]' | tr -d ':\r\n ')"
+          KEY_CERT="$(cat "$RUNNER_TEMP/signing-cert-sha256.txt")"
+          if [ -z "$ACTUAL_CERT" ] || [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ] || [ "$ACTUAL_CERT" != "$KEY_CERT" ]; then
+            echo "::error::APK signing certificate does not match the pinned production release certificate"
+            echo "Pinned: $EXPECTED_CERT"
+            echo "Keystore: $KEY_CERT"
+            echo "APK: $ACTUAL_CERT"
+            exit 1
+          fi
+          if grep -q "CN=Android Debug" "$RUNNER_TEMP/apksigner.txt"; then
+            echo "::error::APK is signed with the Android debug certificate"
+            exit 1
+          fi
+
+          sha256sum "$APK" > "${APK}.sha256"
+          APK_HASH="$(awk '{print $1}' "${APK}.sha256")"
+          APK_SIZE="$(stat -c %s "$APK")"
+          CERT_DN="$(awk -F': ' '/Signer.*certificate DN:/{print $2; exit}' "$RUNNER_TEMP/apksigner.txt")"
+          {
+            echo "Zingo Rider Android 15 release verification"
+            echo "Generated (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Commit: $GITHUB_SHA"
+            echo "APK: $APK_NAME"
+            echo "Size: $APK_SIZE bytes"
+            echo "SHA-256: $APK_HASH"
+            echo "Package: com.deliveryhobe.rider"
+            echo "Version: 0.2.2 (versionCode 3)"
+            echo "minSdkVersion: 24"
+            echo "targetSdkVersion: 36"
+            echo "Native ABIs: arm64-v8a, armeabi-v7a, x86_64"
+            echo "Archive integrity: PASS"
+            echo "16 KB zipalign check: PASS"
+            echo "Signature schemes v1+v2+v3 (min-sdk 23 verification): PASS"
+            echo "Android 15 verification path (min-sdk 35 verification): PASS"
+            echo "Native ELF 16 KB PT_LOAD alignment: PASS ($NATIVE_CHECK)"
+            echo "extractNativeLibs: true"
+            echo "Signing certificate DN: $CERT_DN"
+            echo "Signing certificate SHA-256: $ACTUAL_CERT"
+            echo "Debug certificate rejected: PASS"
+            echo ""
+            echo "--- apksigner key output (min-sdk 23) ---"
+            grep -E "^Verifies$|Verified using v[123] scheme|Number of signers|certificate DN|certificate SHA-256 digest|key size" "$RUNNER_TEMP/apksigner.txt"
+            echo ""
+            echo "--- aapt2 badging key output ---"
+            grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" "$RUNNER_TEMP/badging.txt"
+          } > "$REPORT"
+
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test install and launch on Android 15 emulator
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: zingo-rider-apk
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            set -eu
+            APK="$GITHUB_WORKSPACE/apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Release.apk"
+            REPORT="$GITHUB_WORKSPACE/apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Verification.txt"
+            LOGCAT="$GITHUB_WORKSPACE/apps/rider-mobile/dist/android15-emulator-logcat.txt"
+            INSTALL_LOG="$GITHUB_WORKSPACE/apps/rider-mobile/dist/android15-install.log"
+            crash_dump() {
+              adb logcat -d -b crash -v time > "$LOGCAT" 2>&1 || true
+              adb logcat -d -t 500 -v brief >> "$LOGCAT" 2>&1 || true
+            }
+            trap crash_dump EXIT
+            {
+              echo ""
+              echo "--- Android 15 emulator install and launch test ---"
+              echo "Device: $(adb shell getprop ro.product.model | tr -d '\r')"
+              echo "Android: $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
+              echo "ABI: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+            } >> "$REPORT"
+            if ! adb install -r "$APK" > "$INSTALL_LOG" 2>&1; then
+              cat "$INSTALL_LOG" >> "$REPORT"
+              echo "Android 15 emulator install: FAIL" >> "$REPORT"
+              exit 1
+            fi
+            cat "$INSTALL_LOG" >> "$REPORT"
+            adb shell pm list packages com.deliveryhobe.rider > "$RUNNER_TEMP/packages.txt" 2>&1
+            grep -q '^package:com.deliveryhobe.rider$' "$RUNNER_TEMP/packages.txt"
+            adb shell dumpsys package com.deliveryhobe.rider | grep -E 'versionCode=|versionName=' | head -2 >> "$REPORT"
+            adb shell am force-stop com.deliveryhobe.rider
+            adb shell am start -W -n com.deliveryhobe.rider/.MainActivity > "$RUNNER_TEMP/launch.txt" 2>&1
+            cat "$RUNNER_TEMP/launch.txt" >> "$REPORT"
+            resumed=0
+            attempt=0
+            while [ "$attempt" -lt 30 ]; do
+              adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' > "$RUNNER_TEMP/resumed.txt" || true
+              if grep -q 'com.deliveryhobe.rider/.MainActivity' "$RUNNER_TEMP/resumed.txt"; then
+                resumed=1
+                break
+              fi
+              attempt=$((attempt + 1))
+              sleep 2
+            done
+            cat "$RUNNER_TEMP/resumed.txt" >> "$REPORT"
+            if [ "$resumed" -ne 1 ]; then
+              echo "Android 15 emulator launch: FAIL (MainActivity not resumed)" >> "$REPORT"
+              exit 1
+            fi
+            adb logcat -d -b crash -v brief > "$RUNNER_TEMP/crash.txt" || true
+            if grep -q 'com.deliveryhobe.rider' "$RUNNER_TEMP/crash.txt"; then
+              cat "$RUNNER_TEMP/crash.txt" >> "$REPORT"
+              echo "Android 15 emulator launch: FAIL (crash in logcat)" >> "$REPORT"
+              exit 1
+            fi
+            pid="$(adb shell pidof com.deliveryhobe.rider | tr -d '\r')"
+            if [ -z "$pid" ]; then
+              echo "Android 15 emulator launch: FAIL (process not running)" >> "$REPORT"
+              exit 1
+            fi
+            echo "Android 15 emulator install: PASS" >> "$REPORT"
+            echo "Android 15 emulator launch: PASS (pid $pid, MainActivity resumed)" >> "$REPORT"
+
+      - name: Upload Android 15 emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android15-emulator-diagnostics
           path: |
-            apps/rider-mobile/dist/zingo-rider-0.2.1.apk
-            apps/rider-mobile/dist/zingo-rider-0.2.1.apk.sha256
+            apps/rider-mobile/dist/android15-emulator-logcat.txt
+            apps/rider-mobile/dist/android15-install.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload verified release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zingo-rider-android15-release
+          path: |
+            apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Release.apk
+            apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Release.apk.sha256
+            apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Verification.txt
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish APK to GitHub Release
+      - name: Publish verified APK to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if ! gh release view rider-v0.2.1 >/dev/null 2>&1; then
-            gh release create rider-v0.2.1 \
-              --title "Zingo Rider v0.2.1" \
-              --notes "Zingo Rider Android v0.2.1 compatibility build: v1+v2+v3 signed, legacy native-library packaging for Android 7+ sideloading. Uninstall any older app with a different signature before installing."
+          set -euo pipefail
+          APK="dist/$APK_NAME"
+          REPORT="dist/DeliveryHobe-Rider-Android15-Verification.txt"
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          APK_HASH="$(awk '{print $1}' "${APK}.sha256")"
+          APK_SIZE="$(stat -c %s "$APK")"
+          CERT_SHA="$(awk -F': ' '/Signing certificate SHA-256:/{print $2; exit}' "$REPORT")"
+          cat > "$NOTES" <<EOF
+          Zingo Rider v0.2.2 — production-signed Android 15 release.
+
+          - APK: \`$APK_NAME\` ($APK_SIZE bytes)
+          - SHA-256: \`$APK_HASH\`
+          - Package: \`com.deliveryhobe.rider\` (versionCode 3, versionName 0.2.2)
+          - Signing certificate SHA-256: \`$CERT_SHA\`
+          - Signed with v1 + v2 + v3 schemes using the production release key stored in GitHub Actions Secrets.
+          - Verified in CI: archive integrity, 16 KB zipalign, Android 15 signature verification, native ELF 16 KB alignment, and installation + launch on an Android 15 emulator.
+
+          **Upgrading from v0.2.0 or v0.2.1:** those builds were signed with the public Android debug certificate. Uninstall any existing Zingo Rider app first, then install this production-signed APK. Future v0.2.2+ builds keep this release signing identity.
+
+          Verify the downloaded file before installing: its SHA-256 must equal the hash above. Do not install if the file size or checksum differs.
+          EOF
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --title "Zingo Rider v0.2.2 (Android 15 Production Release)" --notes-file "$NOTES"
+          else
+            gh release edit "$RELEASE_TAG" --title "Zingo Rider v0.2.2 (Android 15 Production Release)" --notes-file "$NOTES"
           fi
-          gh release upload rider-v0.2.1 \
-            dist/zingo-rider-0.2.1.apk \
-            dist/zingo-rider-0.2.1.apk.sha256 \
-            --clobber
+          gh release upload "$RELEASE_TAG" "$APK" "${APK}.sha256" "$REPORT" --clobber
+
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          rm -f "$ANDROID_KEYSTORE_PATH" "$RUNNER_TEMP/signing-cert-sha256.txt"

@@ -119,8 +119,23 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
 - `npm run typecheck` (strict TypeScript, including checked-in shared packages)
 - `node scripts/validate-phase6a.mjs` and
   `node scripts/validate-phase6a1-branding.mjs` from the repository root
-- `.github/workflows/build-rider-apk.yml` builds an installable release APK
-  (`zingo-rider-0.2.1.apk`, arm64-v8a + armeabi-v7a) signed with v1+v2+v3
-  schemes and legacy native-library packaging for Android 7+ sideloading, and
-  uploads it as the `zingo-rider-apk` artifact. The APK has not been
-  device-tested here.
+- `.github/workflows/build-rider-apk.yml` builds the production-signed release
+  APK (`DeliveryHobe-Rider-Android15-Release.apk`, arm64-v8a + armeabi-v7a +
+  x86_64, version 0.2.2 / versionCode 3) with v1+v2+v3 signatures and legacy
+  native-library packaging.
+- Release signing requires the repository secrets `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`,
+  plus the repository variable `ANDROID_RELEASE_CERT_SHA256` pinning the
+  production certificate fingerprint. The workflow fails if they are missing
+  or if the keystore/APK certificate differs; it never falls back to debug
+  signing.
+- The workflow verifies archive integrity, 16 KB `zipalign`, manifest metadata,
+  v1/v2/v3 and Android 15 signature verification, and 16 KB ELF `PT_LOAD`
+  alignment of every native library. It then installs and launches the exact
+  APK on an Android 15 emulator before uploading the `zingo-rider-android15-release`
+  artifact and publishing release `rider-v0.2.2` with its SHA-256 and
+  verification report.
+- Releases `rider-v0.2.0` and `rider-v0.2.1` were signed with the public
+  Android debug certificate. Uninstall any older `com.deliveryhobe.rider`
+  install before installing the production-signed APK; later builds keep the
+  new production signing identity.
