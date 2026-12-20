@@ -189,3 +189,14 @@ export function firstName(fullName: string | null | undefined): string {
   }
   return trimmed.split(/\s+/)[0] ?? "Rider";
 }
+
+/** Up to two uppercase initials for the rider avatar badge. */
+export function initialsOf(fullName: string | null | undefined): string {
+  const parts = (fullName ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return "ZR";
+  }
+  const first = parts[0]?.charAt(0) ?? "";
+  const second = parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? "") : "";
+  return `${first}${second}`.toUpperCase() || "ZR";
+}

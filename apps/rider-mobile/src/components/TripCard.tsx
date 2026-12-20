@@ -16,7 +16,7 @@ import {
 } from "@/lib/format";
 import type { TripWithDistance } from "@/rider/types";
 
-/** Multi-order delivery trip offer in the Available pool. */
+/** Compact multi-order delivery trip offer in the Available pool. */
 export function TripCard({
   trip,
   fresh = false,
@@ -30,16 +30,16 @@ export function TripCard({
   claiming?: boolean;
   claimDisabled?: boolean;
 }) {
-  const { colors, spacing } = useZingoTheme();
+  const { colors } = useZingoTheme();
   return (
     <View
       style={{
         backgroundColor: colors.surface,
-        borderRadius: 20,
+        borderRadius: 16,
         borderWidth: fresh ? 2 : 1,
         borderColor: fresh ? colors.brand500 : colors.line,
-        padding: spacing.md,
-        gap: 11,
+        padding: 12,
+        gap: 9,
       }}
     >
       <View
@@ -50,9 +50,16 @@ export function TripCard({
           gap: 8,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            flexShrink: 1,
+          }}
+        >
           <Icon name="git-network-outline" size={15} color={colors.brand700} />
-          <ZingoText variant="eyebrow" tone="brand">
+          <ZingoText variant="eyebrow" tone="brand" numberOfLines={1}>
             TRIP · {trip.order_count} ORDERS
           </ZingoText>
           {fresh ? <ZingoBadge tone="warning">New</ZingoBadge> : null}
@@ -63,20 +70,24 @@ export function TripCard({
       <View
         style={{
           flexDirection: "row",
-          alignItems: "flex-end",
+          alignItems: "center",
           justifyContent: "space-between",
           gap: 10,
         }}
       >
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <ZingoText variant="caption" tone="muted">
             Trip payout
           </ZingoText>
-          <ZingoText variant="title1" style={{ color: colors.brand800 }}>
+          <ZingoText
+            variant="price"
+            numberOfLines={1}
+            style={{ fontSize: 20, lineHeight: 24, color: colors.brand800 }}
+          >
             {formatBdt(trip.total_payout)}
           </ZingoText>
         </View>
-        <View style={{ alignItems: "flex-end", gap: 3 }}>
+        <View style={{ alignItems: "flex-end", gap: 1 }}>
           <ZingoText variant="label" style={{ color: colors.brand700 }}>
             {formatKm(trip.distance_km ?? trip.estimated_distance_km)}
           </ZingoText>
@@ -90,7 +101,7 @@ export function TripCard({
         style={{
           flexDirection: "row",
           flexWrap: "wrap",
-          gap: 6,
+          gap: 5,
         }}
       >
         <Chip icon="location-outline" label={`${trip.stop_count} stops`} />
@@ -100,13 +111,13 @@ export function TripCard({
         />
         <Chip
           icon="cash-outline"
-          label={`Collect ${formatBdt(trip.total_cod)}`}
+          label={`COD ${formatBdt(trip.total_cod)}`}
         />
       </View>
 
       {trip.orders.length > 0 ? (
-        <View style={{ gap: 4 }}>
-          {trip.orders.slice(0, 3).map((order) => (
+        <View style={{ gap: 3 }}>
+          {trip.orders.slice(0, 2).map((order) => (
             <View
               key={order.id}
               style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
@@ -132,9 +143,9 @@ export function TripCard({
               </ZingoText>
             </View>
           ))}
-          {trip.orders.length > 3 ? (
+          {trip.orders.length > 2 ? (
             <ZingoText variant="caption" tone="subtle">
-              +{trip.orders.length - 3} more orders in this trip
+              +{trip.orders.length - 2} more orders in this trip
             </ZingoText>
           ) : null}
         </View>
@@ -176,12 +187,12 @@ function Chip({
         borderRadius: 999,
         borderWidth: 1,
         borderColor: colors.line,
-        paddingHorizontal: 8,
+        paddingHorizontal: 7,
         paddingVertical: 3,
       }}
     >
-      <Icon name={icon} size={12} color={colors.muted} />
-      <ZingoText variant="caption" tone="muted">
+      <Icon name={icon} size={11} color={colors.muted} />
+      <ZingoText variant="caption" tone="muted" style={{ fontSize: 10.5 }}>
         {label}
       </ZingoText>
     </View>

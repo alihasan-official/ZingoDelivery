@@ -304,6 +304,7 @@ export type RiderHistoryRow = {
   order_number: string;
   total_payable: number;
   rider_cost: number;
+  created_at: string;
   delivered_at: string | null;
   delivery_address: string;
   status: OrderStatus;

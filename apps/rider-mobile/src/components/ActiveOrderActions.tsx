@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 
 import {
@@ -9,8 +9,7 @@ import {
 } from "@zingo/design-system/react-native";
 
 import { HoldToConfirmButton } from "@/components/HoldToConfirmButton";
-import { ProofUploader } from "@/components/ProofUploader";
-import { Icon, PillButton } from "@/components/ui";
+import { Icon, PillButton, ProgressBar } from "@/components/ui";
 import { formatBdt } from "@/lib/format";
 import {
   completeDelivery,
@@ -21,20 +20,47 @@ import { mapsDirectionsUrl, mapsSearchUrl, telUrl } from "@/rider/geo";
 import { useRider } from "@/rider/RiderProvider";
 import type { RiderActiveOrder } from "@/rider/types";
 
+export type ActiveOrderFlow = {
+  busyItemId: string | null;
+  busyPickup: boolean;
+  busyDelivery: boolean;
+  pickupError: string | null;
+  deliveryError: string | null;
+  cashConfirmed: boolean;
+  setCashConfirmed: (next: boolean) => void;
+  pickedItemCount: number;
+  allItemsPicked: boolean;
+  pickupDone: boolean;
+  pickupReady: boolean;
+  codDue: boolean;
+  toggleItem: (itemId: string) => Promise<void>;
+  confirmPickup: () => Promise<void>;
+  confirmDelivery: () => Promise<void>;
+};
+
 /**
- * Pickup checklist and delivery completion flow for a single active order.
- * Trip orders are intentionally excluded: they move through trip stops.
+ * Pickup checklist and delivery completion state for a single active order.
+ * Duplicate taps are ignored while a request is in flight. Trip orders are
+ * intentionally excluded: they move through trip stops.
  */
-export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
+export function useActiveOrderFlow(order: RiderActiveOrder): ActiveOrderFlow {
   const { refresh, showToast } = useRider();
-  const { colors, spacing } = useZingoTheme();
 
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [busyPickup, setBusyPickup] = useState(false);
   const [busyDelivery, setBusyDelivery] = useState(false);
   const [pickupError, setPickupError] = useState<string | null>(null);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
-  const [cashConfirmed, setCashConfirmed] = useState(false);
+  const [cashConfirmed, setCashConfirmedState] = useState(false);
+
+  useEffect(() => {
+    setBusyItemId(null);
+    setBusyPickup(false);
+    setBusyDelivery(false);
+    setPickupError(null);
+    setDeliveryError(null);
+    setCashConfirmedState(false);
+  }, [order.id]);
 
   const pickedItemCount = order.items.filter(
     (item) => item.item_status === "purchased",
@@ -46,8 +72,13 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
   const pickupReady = order.status === "ready_for_pickup";
   const codDue = order.total_payable > 0;
 
+  function setCashConfirmed(next: boolean) {
+    setCashConfirmedState(next);
+    setDeliveryError(null);
+  }
+
   async function toggleItem(itemId: string) {
-    if (!itemId || busyItemId || busyPickup) {
+    if (!itemId || busyItemId || busyPickup || busyDelivery) {
       return;
     }
     setBusyItemId(itemId);
@@ -111,291 +142,342 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
     await refresh(true);
   }
 
-  function openUrl(url: string, failure: string) {
-    void Linking.openURL(url).catch(() => showToast("error", failure));
-  }
+  return {
+    busyItemId,
+    busyPickup,
+    busyDelivery,
+    pickupError,
+    deliveryError,
+    cashConfirmed,
+    setCashConfirmed,
+    pickedItemCount,
+    allItemsPicked,
+    pickupDone,
+    pickupReady,
+    codDue,
+    toggleItem,
+    confirmPickup,
+    confirmDelivery,
+  };
+}
 
-  function customerDirections(): string {
-    if (order.delivery_lat !== null && order.delivery_lng !== null) {
-      return mapsDirectionsUrl(order.delivery_lat, order.delivery_lng);
-    }
-    return mapsSearchUrl(order.delivery_address);
-  }
+function openUrl(url: string, failure: string, onError: (message: string) => void) {
+  void Linking.openURL(url).catch(() => onError(failure));
+}
 
-  if (!pickupDone) {
-    return (
-      <View style={{ gap: spacing.md }}>
-        <View
-          style={{
-            backgroundColor: colors.surface,
-            borderRadius: 18,
-            borderWidth: 1,
-            borderColor: colors.line,
-            padding: spacing.md,
-            gap: 10,
-          }}
-        >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-            }}
-          >
-            <ZingoText variant="cardTitle">Pickup checklist</ZingoText>
-            <ZingoText variant="label" tone="brand">
-              {order.items.length} {order.items.length === 1 ? "item" : "items"} ·{" "}
-              {pickedItemCount} collected
-            </ZingoText>
-          </View>
-
-          {order.items.map((item, index) => {
-            const isPicked = item.item_status === "purchased";
-            const busy = busyItemId === item.id;
-            return (
-              <View
-                key={item.id || `item-${index}`}
-                style={{
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: isPicked ? colors.brand200 : colors.line,
-                  backgroundColor: isPicked ? colors.brand50 : colors.surface2,
-                  padding: 11,
-                  gap: 8,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 9 }}>
-                  <Pressable
-                    accessibilityRole="checkbox"
-                    accessibilityState={{
-                      checked: isPicked,
-                      disabled: busy || !item.id,
-                    }}
-                    accessibilityLabel={`Mark ${item.name} as collected`}
-                    disabled={busy || !item.id}
-                    hitSlop={10}
-                    onPress={() => void toggleItem(item.id)}
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: 9,
-                      borderWidth: 1.5,
-                      borderColor: isPicked
-                        ? colors.brand700
-                        : colors.line,
-                      backgroundColor: isPicked
-                        ? colors.brand700
-                        : colors.surface,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      marginTop: 1,
-                    }}
-                  >
-                    {isPicked ? (
-                      <Icon name="checkmark" size={17} color={colors.white} />
-                    ) : null}
-                  </Pressable>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <ZingoText variant="body" style={{ fontWeight: "800" }}>
-                      {item.name}
-                    </ZingoText>
-                    <ZingoText variant="caption" tone="muted">
-                      Qty {item.quantity} ·{" "}
-                      {isPicked ? "Collected" : "Pending collection"}
-                    </ZingoText>
-                  </View>
-                </View>
-              </View>
-            );
-          })}
-
-          {order.items.length === 0 ? (
-            <ZingoNotice tone="info">No items are listed for this order.</ZingoNotice>
-          ) : null}
-
-          {!pickupReady ? (
-            <ZingoNotice tone="info">
-              The order is still ({order.status.replace(/_/g, " ")}). You can
-              tick items as collected now; pickup confirmation unlocks when
-              the order is ready for pickup and every item is collected.
-            </ZingoNotice>
-          ) : null}
-
-          {pickupError ? (
-            <ZingoNotice tone="danger">{pickupError}</ZingoNotice>
-          ) : null}
-
-          {allItemsPicked ? (
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <PillButton
-                  label="Navigate to customer"
-                  icon="navigate-outline"
-                  tone="brand"
-                  onPress={() =>
-                    openUrl(
-                      customerDirections(),
-                      "No maps app could open the customer location.",
-                    )
-                  }
-                />
-              </View>
-              {order.customer_phone ? (
-                <View style={{ flex: 1 }}>
-                  <PillButton
-                    label="Call customer"
-                    icon="call-outline"
-                    tone="brand"
-                    onPress={() =>
-                      openUrl(
-                        telUrl(order.customer_phone as string),
-                        "Calling is not available on this device.",
-                      )
-                    }
-                  />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-
-          <HoldToConfirmButton
-            title="Hold to confirm pickup"
-            hint={
-              !pickupReady
-                ? "Waiting for the order to be marked ready for pickup."
-                : allItemsPicked
-                  ? "Hold until the bar fills once you have every item for this order."
-                  : "Tick every item as collected to unlock confirmation."
-            }
-            busy={busyPickup}
-            disabled={
-              busyPickup ||
-              busyItemId !== null ||
-              !pickupReady ||
-              !allItemsPicked
-            }
-            onConfirm={() => void confirmPickup()}
-          />
-        </View>
-      </View>
-    );
-  }
+/** Tick each item as it is collected at the pickup stop. */
+export function PickupChecklist({
+  order,
+  flow,
+}: {
+  order: RiderActiveOrder;
+  flow: ActiveOrderFlow;
+}) {
+  const { colors } = useZingoTheme();
+  const { showToast } = useRider();
+  const total = order.items.length;
 
   return (
-    <View style={{ gap: spacing.md }}>
+    <View style={{ gap: 8 }}>
       <View
         style={{
-          backgroundColor: "#FFFBEB",
-          borderRadius: 18,
-          borderWidth: 1,
-          borderColor: "#FDE68A",
-          padding: spacing.md,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
           gap: 8,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-          <Icon name="cash-outline" size={18} color="#B45309" />
-          <ZingoText variant="eyebrow" style={{ color: "#92400E" }}>
-            CASH ON DELIVERY
+        <ZingoText variant="label" tone="muted">
+          {flow.pickedItemCount}/{total} collected
+        </ZingoText>
+        {flow.pickupDone ? (
+          <ZingoText variant="caption" style={{ color: colors.brand700 }}>
+            Pickup confirmed
           </ZingoText>
-        </View>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "flex-end",
-            justifyContent: "space-between",
-            gap: 10,
-          }}
-        >
-          <View style={{ gap: 2, flex: 1 }}>
-            <ZingoText variant="title1" style={{ color: "#92400E" }}>
-              {formatBdt(order.total_payable)}
-            </ZingoText>
-            <ZingoText variant="caption" style={{ color: "#B45309" }}>
-              {codDue
-                ? "Collect this exact amount from the customer before completing delivery. It is added to your COD ledger."
-                : "This order has nothing to collect. Complete the handover below."}
-            </ZingoText>
-          </View>
-          <View style={{ alignItems: "flex-end", gap: 2 }}>
-            <ZingoText variant="caption" style={{ color: "#B45309" }}>
-              Your earning
-            </ZingoText>
-            <ZingoText variant="cardTitle" style={{ color: colors.brand800 }}>
-              {formatBdt(order.rider_cost)}
-            </ZingoText>
-          </View>
-        </View>
+        ) : null}
+      </View>
 
-        {codDue ? (
+      {total > 0 ? (
+        <ProgressBar value={flow.pickedItemCount} max={total} />
+      ) : null}
+
+      {order.items.map((item, index) => {
+        const isPicked = item.item_status === "purchased";
+        const busy = flow.busyItemId === item.id;
+        const locked = flow.pickupDone || busy || !item.id;
+        return (
           <Pressable
+            key={item.id || `item-${index}`}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: cashConfirmed }}
-            onPress={() => {
-              setCashConfirmed((value) => !value);
-              setDeliveryError(null);
+            accessibilityState={{
+              checked: isPicked,
+              disabled: locked,
             }}
-            style={{
+            accessibilityLabel={`Mark ${item.name} as collected`}
+            disabled={locked}
+            onPress={() => void flow.toggleItem(item.id)}
+            style={({ pressed }) => ({
               flexDirection: "row",
               alignItems: "center",
-              gap: 10,
+              gap: 9,
               borderRadius: 12,
               borderWidth: 1,
-              borderColor: cashConfirmed ? colors.brand600 : "#FDE68A",
-              backgroundColor: cashConfirmed ? colors.brand50 : colors.surface,
-              paddingHorizontal: 11,
-              paddingVertical: 9,
-            }}
+              borderColor: isPicked ? colors.brand200 : colors.line,
+              backgroundColor: isPicked
+                ? colors.brand50
+                : pressed
+                  ? colors.surface2
+                  : colors.surface,
+              paddingHorizontal: 10,
+              paddingVertical: 8,
+              minHeight: 48,
+            })}
           >
             <View
               style={{
-                width: 24,
-                height: 24,
+                width: 26,
+                height: 26,
                 borderRadius: 8,
                 borderWidth: 1.5,
-                borderColor: cashConfirmed ? colors.brand700 : "#B45309",
-                backgroundColor: cashConfirmed ? colors.brand700 : colors.surface,
+                borderColor: isPicked ? colors.brand700 : colors.line,
+                backgroundColor: isPicked ? colors.brand700 : colors.surface,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              {cashConfirmed ? (
-                <Icon name="checkmark" size={15} color={colors.white} />
+              {isPicked ? (
+                <Icon name="checkmark" size={16} color={colors.white} />
               ) : null}
             </View>
-            <ZingoText
-              variant="bodySmall"
-              style={{ flex: 1, fontWeight: "700", color: "#92400E" }}
-            >
-              I have collected {formatBdt(order.total_payable)} cash from the
-              customer
-            </ZingoText>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <ZingoText
+                variant="body"
+                numberOfLines={2}
+                style={{ fontWeight: "700", fontSize: 13.5 }}
+              >
+                {item.name}
+              </ZingoText>
+              <ZingoText variant="caption" tone="muted">
+                Qty {item.quantity} ·{" "}
+                {isPicked ? "Collected" : "Pending collection"}
+              </ZingoText>
+            </View>
           </Pressable>
-        ) : null}
-      </View>
+        );
+      })}
 
+      {total === 0 ? (
+        <ZingoNotice tone="info">No items are listed for this order.</ZingoNotice>
+      ) : null}
+
+      {!flow.pickupReady && !flow.pickupDone ? (
+        <ZingoNotice tone="info">
+          The order is still ({order.status.replace(/_/g, " ")}). You can tick
+          items as collected now; pickup confirmation unlocks when the order is
+          ready for pickup and every item is collected.
+        </ZingoNotice>
+      ) : null}
+
+      {flow.allItemsPicked && !flow.pickupDone ? (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <PillButton
+              label="Navigate to customer"
+              icon="navigate-outline"
+              tone="brand"
+              onPress={() =>
+                openUrl(
+                  order.delivery_lat !== null && order.delivery_lng !== null
+                    ? mapsDirectionsUrl(order.delivery_lat, order.delivery_lng)
+                    : mapsSearchUrl(order.delivery_address),
+                  "No maps app could open the customer location.",
+                  (message) => showToast("error", message),
+                )
+              }
+            />
+          </View>
+          {order.customer_phone ? (
+            <View style={{ flex: 1 }}>
+              <PillButton
+                label="Call customer"
+                icon="call-outline"
+                tone="brand"
+                onPress={() =>
+                  openUrl(
+                    telUrl(order.customer_phone),
+                    "Calling is not available on this device.",
+                    (message) => showToast("error", message),
+                  )
+                }
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** COD cash reminder and collection confirmation shown before handover. */
+export function DeliveryCashCard({
+  order,
+  flow,
+}: {
+  order: RiderActiveOrder;
+  flow: ActiveOrderFlow;
+}) {
+  const { colors } = useZingoTheme();
+  const amber = "#B45309";
+  const darkAmber = "#92400E";
+
+  return (
+    <View
+      style={{
+        backgroundColor: "#FFFBEB",
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: "#FDE68A",
+        padding: 12,
+        gap: 8,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Icon name="cash-outline" size={17} color={amber} />
+        <ZingoText variant="eyebrow" style={{ color: darkAmber }}>
+          CASH ON DELIVERY
+        </ZingoText>
+      </View>
       <View
         style={{
-          backgroundColor: colors.surface,
-          borderRadius: 18,
-          borderWidth: 1,
-          borderColor: colors.line,
-          padding: spacing.md,
+          flexDirection: "row",
+          alignItems: "flex-end",
+          justifyContent: "space-between",
           gap: 10,
         }}
       >
-        <ZingoText variant="cardTitle">Drop-off contact</ZingoText>
-        <ZingoText variant="bodySmall" tone="muted">
+        <View style={{ gap: 2, flex: 1, minWidth: 0 }}>
+          <ZingoText variant="title1" style={{ color: darkAmber }}>
+            {formatBdt(order.total_payable)}
+          </ZingoText>
+          <ZingoText variant="caption" style={{ color: amber }}>
+            {flow.codDue
+              ? "Collect this exact amount before completing delivery. It is added to your COD ledger."
+              : "Nothing to collect. Complete the handover below."}
+          </ZingoText>
+        </View>
+        <View style={{ alignItems: "flex-end", gap: 2 }}>
+          <ZingoText variant="caption" style={{ color: amber }}>
+            Your earning
+          </ZingoText>
+          <ZingoText variant="cardTitle" style={{ color: colors.brand800 }}>
+            {formatBdt(order.rider_cost)}
+          </ZingoText>
+        </View>
+      </View>
+
+      {flow.codDue ? (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: flow.cashConfirmed }}
+          onPress={() => flow.setCashConfirmed(!flow.cashConfirmed)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 9,
+            minHeight: 48,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: flow.cashConfirmed ? colors.brand600 : "#FDE68A",
+            backgroundColor: flow.cashConfirmed ? colors.brand50 : colors.surface,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+          }}
+        >
+          <View
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 8,
+              borderWidth: 1.5,
+              borderColor: flow.cashConfirmed ? colors.brand700 : amber,
+              backgroundColor: flow.cashConfirmed
+                ? colors.brand700
+                : colors.surface,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {flow.cashConfirmed ? (
+              <Icon name="checkmark" size={15} color={colors.white} />
+            ) : null}
+          </View>
+          <ZingoText
+            variant="bodySmall"
+            style={{ flex: 1, fontWeight: "700", color: darkAmber }}
+          >
+            I have collected {formatBdt(order.total_payable)} cash from the
+            customer
+          </ZingoText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** Customer contact, drop-off address and delivery note for an active order. */
+export function DeliveryContactCard({
+  order,
+  showActions = true,
+}: {
+  order: RiderActiveOrder;
+  showActions?: boolean;
+}) {
+  const { colors } = useZingoTheme();
+  const { showToast } = useRider();
+  const directions =
+    order.delivery_lat !== null && order.delivery_lng !== null
+      ? mapsDirectionsUrl(order.delivery_lat, order.delivery_lng)
+      : mapsSearchUrl(order.delivery_address);
+
+  return (
+    <View style={{ gap: 7 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Icon name="person-outline" size={15} color={colors.muted} />
+        <ZingoText variant="bodySmall" style={{ fontWeight: "800", flex: 1 }}>
           {order.customer_name || "Customer"}
           {order.customer_phone ? ` · ${order.customer_phone}` : ""}
         </ZingoText>
-        <ZingoText variant="bodySmall">{order.delivery_address}</ZingoText>
-        {order.delivery_note ? (
-          <ZingoText variant="caption" tone="muted">
-            Note: {order.delivery_note}
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
+        <Icon name="location-outline" size={15} color={colors.muted} />
+        <ZingoText variant="bodySmall" style={{ flex: 1 }}>
+          {order.delivery_address}
+        </ZingoText>
+      </View>
+      {order.delivery_note ? (
+        <View
+          style={{
+            borderRadius: 12,
+            backgroundColor: colors.warningBackground,
+            borderWidth: 1,
+            borderColor: colors.warningBorder,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            gap: 2,
+          }}
+        >
+          <ZingoText
+            variant="caption"
+            style={{ color: colors.warningForeground, fontWeight: "800" }}
+          >
+            Customer instructions
           </ZingoText>
-        ) : null}
+          <ZingoText variant="bodySmall" style={{ color: colors.warningForeground }}>
+            {order.delivery_note}
+          </ZingoText>
+        </View>
+      ) : null}
+      {showActions ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
           <View style={{ flex: 1 }}>
             <PillButton
@@ -404,8 +486,9 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
               tone="brand"
               onPress={() =>
                 openUrl(
-                  customerDirections(),
+                  directions,
                   "No maps app could open the drop-off address.",
+                  (message) => showToast("error", message),
                 )
               }
             />
@@ -419,41 +502,69 @@ export function ActiveOrderActions({ order }: { order: RiderActiveOrder }) {
                   openUrl(
                     telUrl(order.customer_phone),
                     "Calling is not available on this device.",
+                    (message) => showToast("error", message),
                   )
                 }
               />
             </View>
           ) : null}
         </View>
-      </View>
-
-      <ProofUploader
-        orderId={order.id}
-        onUploaded={(uploaded) => {
-          if (uploaded) {
-            showToast("success", "Proof photo attached to this delivery.");
-          }
-        }}
-      />
-
-      {deliveryError ? (
-        <ZingoNotice tone="danger">{deliveryError}</ZingoNotice>
       ) : null}
+    </View>
+  );
+}
 
+/** Hold-to-confirm primary action for the sticky order footer. */
+export function ActiveOrderConfirmAction({
+  flow,
+}: {
+  flow: ActiveOrderFlow;
+}) {
+  const error = flow.pickupDone ? flow.deliveryError : flow.pickupError;
+
+  if (flow.pickupDone) {
+    return (
+      <View style={{ gap: 6 }}>
+        {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
+        <HoldToConfirmButton
+          title="Hold to complete delivery"
+          hint={
+            flow.codDue && !flow.cashConfirmed
+              ? "Tick the cash confirmation above to unlock delivery completion."
+              : "Complete the handover first, then hold until the bar fills."
+          }
+          busy={flow.busyDelivery}
+          disabled={
+            flow.busyDelivery ||
+            flow.busyItemId !== null ||
+            (flow.codDue && !flow.cashConfirmed)
+          }
+          onConfirm={() => void flow.confirmDelivery()}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ gap: 6 }}>
+      {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
       <HoldToConfirmButton
-        title="Hold to complete delivery"
+        title="Hold to confirm pickup"
         hint={
-          codDue && !cashConfirmed
-            ? `Tick the cash confirmation above to unlock delivery completion.`
-            : `Complete the handover first. ${
-                order.delivery_lat !== null && order.delivery_lng !== null
-                  ? "Drop-off pin is saved for your route."
-                  : ""
-              }`
+          !flow.pickupReady
+            ? "Waiting for the order to be marked ready for pickup."
+            : flow.allItemsPicked
+              ? "Hold until the bar fills once you have every item for this order."
+              : "Tick every item as collected to unlock confirmation."
         }
-        busy={busyDelivery}
-        disabled={busyDelivery || (codDue && !cashConfirmed)}
-        onConfirm={() => void confirmDelivery()}
+        busy={flow.busyPickup}
+        disabled={
+          flow.busyPickup ||
+          flow.busyItemId !== null ||
+          !flow.pickupReady ||
+          !flow.allItemsPicked
+        }
+        onConfirm={() => void flow.confirmPickup()}
       />
     </View>
   );

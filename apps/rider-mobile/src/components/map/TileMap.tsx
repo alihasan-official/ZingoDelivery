@@ -127,6 +127,10 @@ export function TileMap({
   markers = [],
   radiusKm,
   height = 220,
+  fill = false,
+  panAllDirections = false,
+  controlsTop = 8,
+  showAttribution = true,
   initialZoom = DEFAULT_ZOOM,
   emptyTitle = "Location not available",
   emptyBody = "Turn on GPS to see your position and nearby deliveries on the map.",
@@ -137,6 +141,13 @@ export function TileMap({
   markers?: MapMarker[];
   radiusKm?: number;
   height?: number;
+  /** Fill the parent container instead of using a fixed height. */
+  fill?: boolean;
+  /** Allow vertical panning too (use on a full-screen map without scroll). */
+  panAllDirections?: boolean;
+  controlsTop?: number;
+  /** Hide the built-in attribution when the host renders it elsewhere. */
+  showAttribution?: boolean;
   initialZoom?: number;
   emptyTitle?: string;
   emptyBody?: string;
@@ -144,7 +155,7 @@ export function TileMap({
   accessibilityLabel?: string;
 }) {
   const { colors, spacing } = useZingoTheme();
-  const [size, setSize] = useState({ width: 0, height });
+  const [size, setSize] = useState({ width: 0, height: fill ? 0 : height });
   const [zoom, setZoom] = useState(initialZoom);
   const [view, setView] = useState<Coords | null>(center);
   const [tileErrors, setTileErrors] = useState(0);
@@ -176,7 +187,10 @@ export function TileMap({
       PanResponder.create({
         onStartShouldSetPanResponder: () => false,
         onMoveShouldSetPanResponder: (_event, gesture) =>
-          Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+          panAllDirections
+            ? Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6
+            : Math.abs(gesture.dx) > 8 &&
+              Math.abs(gesture.dx) > Math.abs(gesture.dy),
         onPanResponderGrant: () => {
           gestureStartRef.current = viewRef.current;
         },
@@ -201,7 +215,7 @@ export function TileMap({
           gestureStartRef.current = null;
         },
       }),
-    [zoom],
+    [panAllDirections, zoom],
   );
 
   function onLayout(event: LayoutChangeEvent) {
@@ -324,12 +338,13 @@ export function TileMap({
     return (
       <View
         style={{
-          minHeight: height,
-          borderRadius: 18,
-          borderWidth: 1,
+          minHeight: fill ? 240 : height,
+          flex: fill ? 1 : undefined,
+          borderRadius: fill ? 0 : 18,
+          borderWidth: fill ? 0 : 1,
           borderColor: colors.line,
           backgroundColor: colors.surface2,
-          padding: spacing.md,
+          padding: spacing.lg,
           alignItems: "center",
           justifyContent: "center",
           gap: 8,
@@ -362,9 +377,11 @@ export function TileMap({
       accessibilityLabel={accessibilityLabel}
       onLayout={onLayout}
       style={{
-        height,
-        borderRadius: 18,
-        borderWidth: 1,
+        height: fill ? undefined : height,
+        flex: fill ? 1 : undefined,
+        alignSelf: "stretch",
+        borderRadius: fill ? 0 : 18,
+        borderWidth: fill ? 0 : 1,
         borderColor: colors.line,
         overflow: "hidden",
         backgroundColor: "#E8EDF2",
@@ -485,7 +502,7 @@ export function TileMap({
         style={{
           position: "absolute",
           right: 8,
-          top: 8,
+          top: controlsTop,
           gap: 6,
         }}
       >
@@ -507,21 +524,23 @@ export function TileMap({
         />
       </View>
 
-      <View
-        style={{
-          position: "absolute",
-          left: 8,
-          bottom: 6,
-          borderRadius: 6,
-          paddingHorizontal: 6,
-          paddingVertical: 2,
-          backgroundColor: "rgba(255,255,255,0.82)",
-        }}
-      >
-        <ZingoText variant="caption" style={{ fontSize: 9, color: "#374151" }}>
-          © OpenStreetMap contributors
-        </ZingoText>
-      </View>
+      {showAttribution ? (
+        <View
+          style={{
+            position: "absolute",
+            left: 8,
+            bottom: 6,
+            borderRadius: 6,
+            paddingHorizontal: 6,
+            paddingVertical: 2,
+            backgroundColor: "rgba(255,255,255,0.82)",
+          }}
+        >
+          <ZingoText variant="caption" style={{ fontSize: 9, color: "#374151" }}>
+            © OpenStreetMap contributors
+          </ZingoText>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -554,9 +573,9 @@ function MapControl({
       onPress={onPress}
       hitSlop={6}
       style={({ pressed }) => ({
-        width: 40,
-        height: 40,
-        borderRadius: 12,
+        width: 44,
+        height: 44,
+        borderRadius: 13,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: pressed ? "#E5E7EB" : "rgba(255,255,255,0.95)",

@@ -12,13 +12,12 @@ import {
   formatBdt,
   formatKm,
   formatTime,
-  orderStatusHint,
   orderStatusLabel,
   orderStatusTone,
 } from "@/lib/format";
 import type { OrderWithDistance } from "@/rider/types";
 
-/** Nearby pool offer card shown on the Orders tab and offer sheet. */
+/** Compact nearby pool offer card shown on Orders, Home and the offer sheet. */
 export function OrderCard({
   order,
   fresh = false,
@@ -27,7 +26,6 @@ export function OrderCard({
   claiming = false,
   claimDisabled = false,
   showClaim = true,
-  compact = false,
 }: {
   order: OrderWithDistance;
   fresh?: boolean;
@@ -38,13 +36,8 @@ export function OrderCard({
   showClaim?: boolean;
   compact?: boolean;
 }) {
-  const { colors, spacing } = useZingoTheme();
+  const { colors } = useZingoTheme();
   const pickupCount = order.pickup_stops.length;
-  const itemPreview = order.items
-    .slice(0, compact ? 2 : 3)
-    .map((item) => `${item.name} ×${item.quantity}`)
-    .join(", ");
-  const hiddenItems = order.items.length - (compact ? 2 : 3);
   const pickupLabel =
     pickupCount > 0
       ? `${pickupCount} pickup ${pickupCount === 1 ? "stop" : "stops"}`
@@ -53,16 +46,21 @@ export function OrderCard({
     .map((stop) => stop.label)
     .filter(Boolean)
     .join(" → ");
+  const itemPreview = order.items
+    .slice(0, 2)
+    .map((item) => `${item.name} ×${item.quantity}`)
+    .join(", ");
+  const hiddenItems = order.items.length - 2;
 
   return (
     <View
       style={{
         backgroundColor: colors.surface,
-        borderRadius: 20,
+        borderRadius: 16,
         borderWidth: fresh ? 2 : 1,
         borderColor: fresh ? colors.brand500 : colors.line,
-        padding: spacing.md,
-        gap: 12,
+        padding: 12,
+        gap: 8,
       }}
     >
       <Pressable
@@ -79,7 +77,7 @@ export function OrderCard({
         accessibilityState={{ disabled: !onOpen }}
         disabled={!onOpen}
         onPress={onOpen}
-        style={{ gap: 10 }}
+        style={{ gap: 8 }}
       >
         <View
           style={{
@@ -89,8 +87,15 @@ export function OrderCard({
             gap: 8,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <ZingoText variant="eyebrow" tone="brand">
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              flexShrink: 1,
+            }}
+          >
+            <ZingoText variant="eyebrow" tone="brand" numberOfLines={1}>
               {order.order_number}
             </ZingoText>
             {fresh ? <ZingoBadge tone="warning">New</ZingoBadge> : null}
@@ -103,20 +108,24 @@ export function OrderCard({
         <View
           style={{
             flexDirection: "row",
-            alignItems: "flex-end",
+            alignItems: "center",
             justifyContent: "space-between",
             gap: 10,
           }}
         >
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <ZingoText variant="caption" tone="muted">
               You earn
             </ZingoText>
-            <ZingoText variant="title1" style={{ color: colors.brand800 }}>
+            <ZingoText
+              variant="price"
+              numberOfLines={1}
+              style={{ fontSize: 20, lineHeight: 24, color: colors.brand800 }}
+            >
               {formatBdt(order.rider_cost)}
             </ZingoText>
           </View>
-          <View style={{ alignItems: "flex-end", gap: 4 }}>
+          <View style={{ alignItems: "flex-end", gap: 2 }}>
             {order.nearest_distance_km !== null ? (
               <View
                 style={{
@@ -127,37 +136,35 @@ export function OrderCard({
                   backgroundColor: colors.brand50,
                   borderWidth: 1,
                   borderColor: colors.brand200,
-                  paddingHorizontal: 9,
-                  paddingVertical: 4,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
                 }}
               >
-                <Icon name="navigate" size={12} color={colors.brand700} />
+                <Icon name="navigate" size={11} color={colors.brand700} />
                 <ZingoText variant="caption" style={{ color: colors.brand700 }}>
                   {formatKm(order.nearest_distance_km)} away
                 </ZingoText>
               </View>
             ) : null}
-            <ZingoText variant="caption" tone="subtle">
+            <ZingoText variant="caption" tone="subtle" numberOfLines={1}>
               {order.zone_name}
             </ZingoText>
           </View>
         </View>
 
-        <View
-          style={{
-            borderRadius: 14,
-            backgroundColor: colors.surface2,
-            paddingHorizontal: 10,
-            paddingVertical: 9,
-            gap: 7,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+        <View style={{ gap: 5 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              gap: 7,
+            }}
+          >
             <View
               style={{
                 width: 22,
                 height: 22,
-                borderRadius: 11,
+                borderRadius: 7,
                 backgroundColor: "#FEF3C7",
                 alignItems: "center",
                 justifyContent: "center",
@@ -165,8 +172,11 @@ export function OrderCard({
             >
               <Icon name="storefront" size={12} color="#B45309" />
             </View>
-            <View style={{ flex: 1, gap: 1 }}>
-              <ZingoText variant="bodySmall" style={{ fontWeight: "800" }}>
+            <View style={{ flex: 1, gap: 0 }}>
+              <ZingoText
+                variant="bodySmall"
+                style={{ fontWeight: "800", fontSize: 12.5 }}
+              >
                 {pickupLabel}
                 {order.pickup_distance_km !== null
                   ? ` · ${formatKm(order.pickup_distance_km)}`
@@ -180,18 +190,14 @@ export function OrderCard({
             </View>
           </View>
 
-          <View style={{ flexDirection: "row", gap: 8, paddingLeft: 10 }}>
-            <View
-              style={{ width: 2, backgroundColor: colors.line, borderRadius: 2 }}
-            />
-          </View>
-
-          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+          <View
+            style={{ flexDirection: "row", alignItems: "flex-start", gap: 7 }}
+          >
             <View
               style={{
                 width: 22,
                 height: 22,
-                borderRadius: 11,
+                borderRadius: 7,
                 backgroundColor: colors.dangerBackground,
                 alignItems: "center",
                 justifyContent: "center",
@@ -199,11 +205,15 @@ export function OrderCard({
             >
               <Icon name="location" size={12} color={colors.danger} />
             </View>
-            <View style={{ flex: 1, gap: 1 }}>
-              <ZingoText variant="bodySmall" numberOfLines={2}>
+            <View style={{ flex: 1, gap: 0 }}>
+              <ZingoText
+                variant="bodySmall"
+                numberOfLines={2}
+                style={{ fontSize: 12.5 }}
+              >
                 {order.delivery_address || "Drop-off pin shared after claim"}
               </ZingoText>
-              <ZingoText variant="caption" tone="muted">
+              <ZingoText variant="caption" tone="muted" numberOfLines={1}>
                 {order.customer_name || "Customer"}
                 {order.delivery_distance_km !== null
                   ? ` · ${formatKm(order.delivery_distance_km)} from you`
@@ -213,10 +223,10 @@ export function OrderCard({
           </View>
         </View>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
           <MetaChip
             icon="cash-outline"
-            label={`Collect ${formatBdt(order.total_payable)}`}
+            label={`COD ${formatBdt(order.total_payable)}`}
           />
           <MetaChip
             icon="cube-outline"
@@ -224,25 +234,16 @@ export function OrderCard({
               order.item_count === 1 ? "item" : "items"
             }`}
           />
-          {!compact ? (
-            <MetaChip
-              icon="time-outline"
-              label={`Placed ${formatTime(order.created_at)}`}
-            />
-          ) : null}
+          <MetaChip
+            icon="time-outline"
+            label={formatTime(order.created_at)}
+          />
         </View>
 
         {itemPreview ? (
-          <ZingoText variant="caption" tone="muted" numberOfLines={2}>
+          <ZingoText variant="caption" tone="muted" numberOfLines={1}>
             {itemPreview}
             {hiddenItems > 0 ? ` +${hiddenItems} more` : ""}
-          </ZingoText>
-        ) : null}
-
-        {!compact ? (
-          <ZingoText variant="caption" tone="subtle">
-            {orderStatusHint(order.status)}
-            {onOpen ? " · Tap for full details" : ""}
           </ZingoText>
         ) : null}
       </Pressable>
@@ -285,12 +286,12 @@ function MetaChip({
         borderRadius: 999,
         borderWidth: 1,
         borderColor: colors.line,
-        paddingHorizontal: 8,
+        paddingHorizontal: 7,
         paddingVertical: 3,
       }}
     >
-      <Icon name={icon} size={12} color={colors.muted} />
-      <ZingoText variant="caption" tone="muted">
+      <Icon name={icon} size={11} color={colors.muted} />
+      <ZingoText variant="caption" tone="muted" style={{ fontSize: 10.5 }}>
         {label}
       </ZingoText>
     </View>

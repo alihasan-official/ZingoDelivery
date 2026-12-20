@@ -70,6 +70,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --legacy-peer-deps --no-audit --no-fund
 
+      - name: Typecheck rider app
+        run: npm run typecheck
+
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --no-install --clean
 

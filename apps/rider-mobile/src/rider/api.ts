@@ -1311,24 +1311,9 @@ export async function loadDepositRequests(
   return { data: rows, error: null };
 }
 
-export async function loadRiderHistory(
-  riderId: string,
-  limit = 50,
-): Promise<{ data: RiderHistoryRow[]; error: string | null }> {
-  const { data, error } = await supabase
-    .from("orders")
-    .select(
-      "id, order_number, total_payable, rider_cost, delivered_at, delivery_address, status",
-    )
-    .eq("rider_id", riderId)
-    .eq("status", "delivered")
-    .order("delivered_at", { ascending: false })
-    .limit(limit);
-  if (error) {
-    return { data: [], error: errorMessage(error, "Could not load delivery history.") };
-  }
+function parseHistoryRows(data: unknown): RiderHistoryRow[] {
   if (!Array.isArray(data)) {
-    return { data: [], error: null };
+    return [];
   }
   const rows: RiderHistoryRow[] = [];
   for (const entry of data) {
@@ -1340,12 +1325,56 @@ export async function loadRiderHistory(
       order_number: asString(entry.order_number),
       total_payable: asNumber(entry.total_payable),
       rider_cost: asNumber(entry.rider_cost),
+      created_at: asString(entry.created_at),
       delivered_at: asNullableString(entry.delivered_at),
       delivery_address: asString(entry.delivery_address),
       status: parseOrderStatus(entry.status),
     });
   }
-  return { data: rows, error: null };
+  return rows;
+}
+
+const HISTORY_COLUMNS =
+  "id, order_number, total_payable, rider_cost, created_at, delivered_at, delivery_address, status";
+
+/** Completed deliveries assigned to this rider (delivered only). */
+export async function loadRiderHistory(
+  riderId: string,
+  limit = 50,
+): Promise<{ data: RiderHistoryRow[]; error: string | null }> {
+  const { data, error } = await supabase
+    .from("orders")
+    .select(HISTORY_COLUMNS)
+    .eq("rider_id", riderId)
+    .eq("status", "delivered")
+    .order("delivered_at", { ascending: false })
+    .limit(limit);
+  if (error) {
+    return { data: [], error: errorMessage(error, "Could not load delivery history.") };
+  }
+  return { data: parseHistoryRows(data), error: null };
+}
+
+/**
+ * Order history for this rider including cancelled orders. RLS limits rows to
+ * orders where rider_id = auth.uid(), so cancelled rows only appear while the
+ * order is still linked to this rider account.
+ */
+export async function loadRiderOrderHistory(
+  riderId: string,
+  limit = 100,
+): Promise<{ data: RiderHistoryRow[]; error: string | null }> {
+  const { data, error } = await supabase
+    .from("orders")
+    .select(HISTORY_COLUMNS)
+    .eq("rider_id", riderId)
+    .in("status", ["delivered", "cancelled"])
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) {
+    return { data: [], error: errorMessage(error, "Could not load order history.") };
+  }
+  return { data: parseHistoryRows(data), error: null };
 }
 
 export async function loadNotifications(

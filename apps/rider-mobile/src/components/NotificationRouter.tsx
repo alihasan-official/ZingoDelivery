@@ -35,7 +35,7 @@ export function NotificationRouter() {
     lastHandledRef.current = identifier;
     if (type === "nearby_offer" || type === undefined) {
       void refresh(true);
-      router.push("/(tabs)/available");
+      router.push("/(tabs)/orders");
     }
   }, [access, lastResponse, refresh, router]);
 

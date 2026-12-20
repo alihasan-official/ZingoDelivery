@@ -8,12 +8,14 @@ import {
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
-import { EmptyState, Icon, ScreenScroll, SectionTitle } from "@/components/ui";
+import { EmptyState, Icon, ScreenScroll } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
 import { useRider } from "@/rider/RiderProvider";
 import type { RiderNotificationRow } from "@/rider/types";
 
-function iconForNotification(type: string): "cash-outline" | "cube-outline" | "alert-circle-outline" | "notifications-outline" {
+function iconForNotification(
+  type: string,
+): "cash-outline" | "cube-outline" | "alert-circle-outline" | "notifications-outline" {
   if (type.includes("payout") || type.includes("cod") || type.includes("payment")) {
     return "cash-outline";
   }
@@ -37,7 +39,7 @@ export default function NotificationsScreen() {
     refresh,
     showToast,
   } = useRider();
-  const { colors, spacing } = useZingoTheme();
+  const { colors } = useZingoTheme();
   const router = useRouter();
   const [localRefreshing, setLocalRefreshing] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
@@ -79,27 +81,40 @@ export default function NotificationsScreen() {
     <ScreenScroll
       refreshing={refreshing || localRefreshing}
       onRefresh={() => void handleRefresh()}
+      contentStyle={{ gap: 10, paddingBottom: 32 }}
     >
-      <SectionTitle
-        title="Notifications"
-        subtitle={
-          unreadCount > 0
-            ? `${unreadCount} unread ${unreadCount === 1 ? "message" : "messages"}`
-            : "You are all caught up"
-        }
-        action={
-          unreadCount > 0 ? (
-            <ZingoButton
-              title={markingAll ? "Marking…" : "Mark all read"}
-              variant="ghost"
-              size="sm"
-              loading={markingAll}
-              disabled={markingAll}
-              onPress={() => void handleMarkAll()}
-            />
-          ) : undefined
-        }
-      />
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          minHeight: 44,
+        }}
+      >
+        <View style={{ flex: 1, gap: 1 }}>
+          <ZingoText variant="body" style={{ fontWeight: "800", fontSize: 14 }}>
+            {unreadCount > 0
+              ? `${unreadCount} unread ${
+                  unreadCount === 1 ? "message" : "messages"
+                }`
+              : "You are all caught up"}
+          </ZingoText>
+          <ZingoText variant="caption" tone="muted">
+            Delivery updates, payout notices and admin messages
+          </ZingoText>
+        </View>
+        {unreadCount > 0 ? (
+          <ZingoButton
+            title={markingAll ? "Marking…" : "Mark all read"}
+            variant="ghost"
+            size="sm"
+            loading={markingAll}
+            disabled={markingAll}
+            onPress={() => void handleMarkAll()}
+          />
+        ) : null}
+      </View>
 
       {notifications.length === 0 ? (
         <EmptyState
@@ -117,40 +132,43 @@ export default function NotificationsScreen() {
                 notification.is_read ? "Read" : "Unread"
               }`}
               onPress={() => void openNotification(notification)}
-              style={{
+              style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "flex-start",
                 gap: 10,
-                backgroundColor: notification.is_read
-                  ? colors.surface
-                  : colors.brand50,
+                backgroundColor: pressed
+                  ? colors.surface2
+                  : notification.is_read
+                    ? colors.surface
+                    : colors.brand50,
                 borderWidth: 1,
                 borderColor: notification.is_read
                   ? colors.line
                   : colors.brand200,
-                borderRadius: 16,
-                padding: spacing.md,
-              }}
+                borderRadius: 14,
+                padding: 10,
+                minHeight: 56,
+              })}
             >
               <View
                 style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 11,
                   backgroundColor: notification.is_read
                     ? colors.surface2
-                    : colors.brand100,
+                    : colors.brand50,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
                 <Icon
                   name={iconForNotification(notification.type)}
-                  size={18}
+                  size={17}
                   color={colors.brand700}
                 />
               </View>
-              <View style={{ flex: 1, gap: 3 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <View
                   style={{
                     flexDirection: "row",
@@ -161,9 +179,11 @@ export default function NotificationsScreen() {
                 >
                   <ZingoText
                     variant="body"
+                    numberOfLines={2}
                     style={{
                       flex: 1,
                       fontWeight: notification.is_read ? "700" : "900",
+                      fontSize: 13.5,
                     }}
                   >
                     {notification.title}
@@ -189,7 +209,7 @@ export default function NotificationsScreen() {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
-                    marginTop: 2,
+                    marginTop: 1,
                   }}
                 >
                   <ZingoText variant="caption" tone="subtle">

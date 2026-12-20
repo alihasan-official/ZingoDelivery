@@ -1,17 +1,19 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps, ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
+  Animated,
   Pressable,
   RefreshControl,
   ScrollView,
   Switch,
   View,
+  type DimensionValue,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
-  ZingoBadge,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -31,6 +33,126 @@ export function Icon({
   return <Ionicons name={name} size={size} color={color ?? colors.muted} />;
 }
 
+/** Compact in-screen header that respects the top safe area inset. */
+export function ScreenHeader({
+  eyebrow,
+  title,
+  subtitle,
+  right,
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useZingoTheme();
+  return (
+    <View
+      style={{
+        paddingTop: insets.top + 8,
+        paddingHorizontal: 14,
+        paddingBottom: 8,
+        backgroundColor: colors.canvas,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+      }}
+    >
+      <View style={{ flex: 1, gap: 1 }}>
+        {eyebrow ? (
+          <ZingoText
+            variant="eyebrow"
+            tone="muted"
+            numberOfLines={1}
+            style={{ fontSize: 10 }}
+          >
+            {eyebrow}
+          </ZingoText>
+        ) : null}
+        <ZingoText variant="title1" numberOfLines={1} style={{ fontSize: 21 }}>
+          {title}
+        </ZingoText>
+        {subtitle ? (
+          <ZingoText variant="caption" tone="muted" numberOfLines={1}>
+            {subtitle}
+          </ZingoText>
+        ) : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+/** 44px icon button for compact headers, with an optional unread badge. */
+export function HeaderIconButton({
+  icon,
+  label,
+  onPress,
+  badge,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  badge?: number;
+}) {
+  const { colors } = useZingoTheme();
+  const count = typeof badge === "number" && badge > 0 ? badge : 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count > 0 ? `${label}, ${count} unread` : label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: colors.line,
+        backgroundColor: pressed ? colors.surface2 : colors.surface,
+        alignItems: "center",
+        justifyContent: "center",
+      })}
+    >
+      <Icon
+        name={count > 0 ? "notifications" : icon}
+        size={20}
+        color={colors.content}
+      />
+      {count > 0 ? (
+        <View
+          style={{
+            position: "absolute",
+            top: 4,
+            right: 3,
+            minWidth: 18,
+            height: 18,
+            paddingHorizontal: 4,
+            borderRadius: 9,
+            backgroundColor: colors.brandAccent,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <ZingoText
+            variant="caption"
+            style={{
+              color: "#0B3B24",
+              fontSize: 10,
+              lineHeight: 12,
+              fontWeight: "900",
+            }}
+          >
+            {count > 9 ? "9+" : String(count)}
+          </ZingoText>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** Default vertical screen scroll: compact gutters, pull-to-refresh, safe taps. */
 export function ScreenScroll({
   children,
   refreshing = false,
@@ -42,18 +164,20 @@ export function ScreenScroll({
   onRefresh?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
-  const { colors, spacing } = useZingoTheme();
+  const { colors } = useZingoTheme();
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.canvas }}
       contentContainerStyle={[
         {
-          padding: spacing.lg,
-          gap: spacing.md,
-          paddingBottom: spacing["3xl"] * 2,
+          paddingHorizontal: 14,
+          paddingTop: 12,
+          paddingBottom: 28,
+          gap: 12,
         },
         contentStyle,
       ]}
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (
@@ -72,6 +196,43 @@ export function ScreenScroll({
   );
 }
 
+/** Flat, compact surface card. Use tone for brand/amber emphasis blocks. */
+export function Card({
+  children,
+  style,
+  tone = "default",
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  tone?: "default" | "brand" | "amber" | "forest";
+}) {
+  const { colors } = useZingoTheme();
+  const palette =
+    tone === "brand"
+      ? { backgroundColor: colors.brand50, borderColor: colors.brand200 }
+      : tone === "amber"
+        ? { backgroundColor: "#FFFBEB", borderColor: "#FDE68A" }
+        : tone === "forest"
+          ? { backgroundColor: colors.brand900, borderColor: colors.brand900 }
+          : { backgroundColor: colors.surface, borderColor: colors.line };
+  return (
+    <View
+      style={[
+        {
+          borderRadius: 16,
+          borderWidth: 1,
+          padding: 12,
+          gap: 8,
+          ...palette,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
 export function SectionTitle({
   title,
   subtitle,
@@ -85,12 +246,12 @@ export function SectionTitle({
     <View
       style={{
         flexDirection: "row",
-        alignItems: "flex-end",
+        alignItems: "center",
         justifyContent: "space-between",
-        gap: 12,
+        gap: 10,
       }}
     >
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: 1 }}>
         <ZingoText variant="cardTitle">{title}</ZingoText>
         {subtitle ? (
           <ZingoText variant="caption" tone="muted">
@@ -103,20 +264,59 @@ export function SectionTitle({
   );
 }
 
+/** Compact inline text action with a 44px touch target. */
+export function TextAction({
+  label,
+  onPress,
+  accessibilityLabel,
+  tone = "brand",
+}: {
+  label: string;
+  onPress: () => void;
+  accessibilityLabel?: string;
+  tone?: "brand" | "muted";
+}) {
+  const { colors } = useZingoTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      onPress={onPress}
+      hitSlop={8}
+      style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 2 }}
+    >
+      <ZingoText
+        variant="label"
+        style={{
+          color: tone === "brand" ? colors.brand700 : colors.muted,
+          fontSize: 12,
+          fontWeight: "800",
+          letterSpacing: 0.2,
+          textTransform: "none",
+        }}
+      >
+        {label}
+      </ZingoText>
+    </Pressable>
+  );
+}
+
 export function StatTile({
   label,
   value,
   hint,
   icon,
   tone = "default",
+  style,
 }: {
   label: string;
   value: string;
   hint?: string;
   icon?: IconName;
   tone?: "default" | "brand" | "amber";
+  style?: StyleProp<ViewStyle>;
 }) {
-  const { colors, spacing } = useZingoTheme();
+  const { colors } = useZingoTheme();
   const palette =
     tone === "brand"
       ? {
@@ -137,26 +337,46 @@ export function StatTile({
           };
   return (
     <View
-      style={{
-        flex: 1,
-        minWidth: 140,
-        backgroundColor: palette.backgroundColor,
-        borderColor: palette.borderColor,
-        borderWidth: 1,
-        borderRadius: 16,
-        padding: spacing.md,
-        gap: 6,
-      }}
+      style={[
+        {
+          flex: 1,
+          minWidth: 0,
+          backgroundColor: palette.backgroundColor,
+          borderColor: palette.borderColor,
+          borderWidth: 1,
+          borderRadius: 14,
+          paddingHorizontal: 10,
+          paddingVertical: 9,
+          gap: 2,
+        },
+        style,
+      ]}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        {icon ? <Icon name={icon} size={15} color={palette.iconColor} /> : null}
-        <ZingoText variant="label" tone="muted">
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        {icon ? <Icon name={icon} size={13} color={palette.iconColor} /> : null}
+        <ZingoText
+          variant="caption"
+          tone="muted"
+          numberOfLines={1}
+          style={{ flexShrink: 1, fontSize: 11 }}
+        >
           {label}
         </ZingoText>
       </View>
-      <ZingoText variant="title2">{value}</ZingoText>
+      <ZingoText
+        variant="price"
+        numberOfLines={1}
+        style={{ fontSize: 17, color: colors.content }}
+      >
+        {value}
+      </ZingoText>
       {hint ? (
-        <ZingoText variant="caption" tone="subtle">
+        <ZingoText
+          variant="caption"
+          tone="subtle"
+          numberOfLines={1}
+          style={{ fontSize: 10.5 }}
+        >
           {hint}
         </ZingoText>
       ) : null}
@@ -175,15 +395,17 @@ export function Field({
 }) {
   const { colors } = useZingoTheme();
   return (
-    <View style={{ gap: 3 }}>
+    <View style={{ gap: 2 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
         {icon ? <Icon name={icon} size={13} color={colors.subtle} /> : null}
-        <ZingoText variant="label" tone="subtle">
+        <ZingoText variant="caption" tone="muted">
           {label}
         </ZingoText>
       </View>
       {typeof value === "string" ? (
-        <ZingoText variant="body">{value}</ZingoText>
+        <ZingoText variant="bodySmall" style={{ fontWeight: "600" }}>
+          {value}
+        </ZingoText>
       ) : (
         value
       )}
@@ -202,43 +424,45 @@ export function EmptyState({
   body: string;
   action?: ReactNode;
 }) {
-  const { colors, spacing } = useZingoTheme();
+  const { colors } = useZingoTheme();
   return (
     <View
       style={{
         alignItems: "center",
-        gap: spacing.sm,
-        paddingVertical: spacing.xl,
-        paddingHorizontal: spacing.lg,
+        gap: 8,
+        paddingVertical: 22,
+        paddingHorizontal: 16,
         backgroundColor: colors.surface,
-        borderRadius: 20,
+        borderRadius: 16,
         borderWidth: 1,
         borderColor: colors.line,
       }}
     >
       <View
         style={{
-          width: 52,
-          height: 52,
-          borderRadius: 26,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
           backgroundColor: colors.brand50,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <Icon name={icon} size={24} color={colors.brand700} />
+        <Icon name={icon} size={22} color={colors.brand700} />
       </View>
       <ZingoText variant="cardTitle" style={{ textAlign: "center" }}>
         {title}
       </ZingoText>
       <ZingoText
-        variant="bodySmall"
+        variant="caption"
         tone="muted"
-        style={{ textAlign: "center" }}
+        style={{ textAlign: "center", lineHeight: 17 }}
       >
         {body}
       </ZingoText>
-      {action ? <View style={{ marginTop: 6, alignSelf: "stretch" }}>{action}</View> : null}
+      {action ? (
+        <View style={{ marginTop: 4, alignSelf: "stretch" }}>{action}</View>
+      ) : null}
     </View>
   );
 }
@@ -267,7 +491,7 @@ export function ProgressBar({
   return (
     <View
       style={{
-        height: 8,
+        height: 6,
         borderRadius: 999,
         backgroundColor: colors.surface2,
         overflow: "hidden",
@@ -294,15 +518,15 @@ export function SegmentedControl<T extends string>({
   value: T;
   onChange: (next: T) => void;
 }) {
-  const { colors, spacing } = useZingoTheme();
+  const { colors } = useZingoTheme();
   return (
     <View
       style={{
         flexDirection: "row",
         backgroundColor: colors.surface2,
-        borderRadius: 14,
-        padding: 4,
-        gap: 4,
+        borderRadius: 12,
+        padding: 3,
+        gap: 3,
       }}
     >
       {options.map((option) => {
@@ -315,13 +539,13 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(option.value)}
             style={{
               flex: 1,
-              minHeight: 48,
-              borderRadius: 11,
+              minHeight: 44,
+              borderRadius: 9,
               alignItems: "center",
               justifyContent: "center",
               flexDirection: "row",
-              gap: 6,
-              paddingHorizontal: spacing.sm,
+              gap: 5,
+              paddingHorizontal: 6,
               backgroundColor: active ? colors.surface : "transparent",
               borderWidth: 1,
               borderColor: active ? colors.line : "transparent",
@@ -329,18 +553,349 @@ export function SegmentedControl<T extends string>({
           >
             <ZingoText
               variant="label"
-              style={{ color: active ? colors.brand700 : colors.muted }}
+              style={{
+                fontSize: 11.5,
+                fontWeight: "800",
+                textTransform: "none",
+                letterSpacing: 0.1,
+                color: active ? colors.brand700 : colors.muted,
+              }}
             >
               {option.label}
             </ZingoText>
             {typeof option.count === "number" ? (
-              <ZingoBadge tone={active ? "brand" : "neutral"}>
-                {String(option.count)}
-              </ZingoBadge>
+              <ZingoText
+                variant="caption"
+                style={{
+                  fontSize: 10,
+                  fontWeight: "800",
+                  color: active ? colors.brand700 : colors.subtle,
+                }}
+              >
+                {option.count}
+              </ZingoText>
             ) : null}
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/**
+ * Horizontally scrollable pill tabs for compact status filters. The rail scrolls
+ * inside itself so the page never overflows horizontally on 320px screens.
+ */
+export function ChipTabs<T extends string>({
+  options,
+  value,
+  onChange,
+  style,
+}: {
+  options: ReadonlyArray<{ value: T; label: string; count?: number }>;
+  value: T;
+  onChange: (next: T) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useZingoTheme();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={[{ flexGrow: 0 }, style]}
+      contentContainerStyle={{ gap: 6, paddingRight: 4 }}
+    >
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={
+              typeof option.count === "number"
+                ? `${option.label}, ${option.count}`
+                : option.label
+            }
+            onPress={() => onChange(option.value)}
+            style={{
+              minHeight: 44,
+              paddingHorizontal: 11,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: active ? colors.brand700 : colors.line,
+              backgroundColor: active ? colors.brand700 : colors.surface,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
+            }}
+          >
+            <ZingoText
+              variant="label"
+              style={{
+                fontSize: 12,
+                fontWeight: "800",
+                letterSpacing: 0.1,
+                textTransform: "none",
+                color: active ? colors.white : colors.muted,
+              }}
+            >
+              {option.label}
+            </ZingoText>
+            {typeof option.count === "number" ? (
+              <View
+                style={{
+                  minWidth: 18,
+                  paddingHorizontal: 5,
+                  height: 18,
+                  borderRadius: 9,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: active
+                    ? "rgba(255,255,255,0.22)"
+                    : colors.surface2,
+                }}
+              >
+                <ZingoText
+                  variant="caption"
+                  style={{
+                    fontSize: 10,
+                    lineHeight: 12,
+                    fontWeight: "800",
+                    color: active ? colors.white : colors.muted,
+                  }}
+                >
+                  {String(option.count)}
+                </ZingoText>
+              </View>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Collapsible secondary section with a 48px+ header target. */
+export function CollapsibleSection({
+  title,
+  subtitle,
+  icon,
+  value,
+  children,
+  defaultOpen = false,
+  tone = "default",
+}: {
+  title: string;
+  subtitle?: string;
+  icon?: IconName;
+  value?: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+  tone?: "default" | "amber";
+}) {
+  const { colors } = useZingoTheme();
+  const [open, setOpen] = useState(defaultOpen);
+  const amber = tone === "amber";
+  const borderColor = amber ? "#FDE68A" : colors.line;
+  const iconColor = amber ? "#B45309" : colors.brand700;
+  const iconBg = amber ? "#FEF3C7" : colors.brand50;
+  return (
+    <View
+      style={{
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor,
+        backgroundColor: colors.surface,
+        overflow: "hidden",
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title}${open ? ", expanded" : ", collapsed"}`}
+        onPress={() => setOpen((current) => !current)}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          minHeight: 52,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          backgroundColor: pressed ? colors.surface2 : "transparent",
+        })}
+      >
+        {icon ? (
+          <View
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 10,
+              backgroundColor: iconBg,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name={icon} size={17} color={iconColor} />
+          </View>
+        ) : null}
+        <View style={{ flex: 1, gap: 1 }}>
+          <ZingoText variant="body" style={{ fontWeight: "800", fontSize: 14 }}>
+            {title}
+          </ZingoText>
+          {subtitle ? (
+            <ZingoText variant="caption" tone="muted" numberOfLines={1}>
+              {subtitle}
+            </ZingoText>
+          ) : null}
+        </View>
+        {value ? (
+          <ZingoText variant="caption" tone="muted" numberOfLines={1}>
+            {value}
+          </ZingoText>
+        ) : null}
+        <Icon
+          name={open ? "chevron-up" : "chevron-down"}
+          size={17}
+          color={colors.subtle}
+        />
+      </Pressable>
+      {open ? (
+        <View
+          style={{
+            borderTopWidth: 1,
+            borderTopColor: colors.line,
+            paddingHorizontal: 12,
+            paddingTop: 10,
+            paddingBottom: 12,
+            gap: 8,
+          }}
+        >
+          {children}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Bottom action bar pinned below the scroll area, aware of the safe area inset. */
+export function StickyFooter({
+  children,
+  hint,
+}: {
+  children: ReactNode;
+  hint?: string;
+}) {
+  const { colors } = useZingoTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        backgroundColor: colors.surface,
+        borderTopWidth: 1,
+        borderTopColor: colors.line,
+        paddingHorizontal: 14,
+        paddingTop: 8,
+        paddingBottom: Math.max(insets.bottom, 10),
+        gap: 4,
+      }}
+    >
+      {hint ? (
+        <ZingoText variant="caption" tone="muted" style={{ fontSize: 11 }}>
+          {hint}
+        </ZingoText>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+export function Skeleton({
+  width,
+  height = 14,
+  radius = 8,
+  style,
+}: {
+  width?: DimensionValue;
+  height?: number;
+  radius?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useZingoTheme();
+  const opacity = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.95,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.5,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [opacity]);
+  return (
+    <Animated.View
+      style={[
+        {
+          width: width ?? "100%",
+          height,
+          borderRadius: radius,
+          backgroundColor: colors.surface2,
+          opacity,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+export function SkeletonCard() {
+  const { colors } = useZingoTheme();
+  return (
+    <View
+      style={{
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: colors.line,
+        backgroundColor: colors.surface,
+        padding: 12,
+        gap: 8,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <Skeleton width={96} height={12} />
+        <Skeleton width={58} height={20} radius={10} />
+      </View>
+      <Skeleton width={78} height={20} />
+      <Skeleton width="86%" height={12} />
+      <Skeleton width="64%" height={12} />
+      <Skeleton width="100%" height={44} radius={22} />
+    </View>
+  );
+}
+
+export function ListSkeleton({ count = 2 }: { count?: number }) {
+  return (
+    <View style={{ gap: 10 }}>
+      {Array.from({ length: count }).map((_, index) => (
+        <SkeletonCard key={index} />
+      ))}
     </View>
   );
 }
@@ -365,13 +920,14 @@ export function ToggleRow({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        gap: 14,
-        paddingVertical: 10,
+        gap: 12,
+        paddingVertical: 8,
         minHeight: 48,
+        opacity: disabled ? 0.55 : 1,
       }}
     >
-      <View style={{ flex: 1, gap: 2 }}>
-        <ZingoText variant="body" style={{ fontWeight: "700" }}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <ZingoText variant="body" style={{ fontWeight: "700", fontSize: 14 }}>
           {label}
         </ZingoText>
         {description ? (
@@ -398,25 +954,29 @@ export function LinkRow({
   subtitle,
   onPress,
   badge,
+  tone = "brand",
 }: {
   icon: IconName;
   title: string;
   subtitle?: string;
   onPress: () => void;
   badge?: string;
+  tone?: "brand" | "amber";
 }) {
-  const { colors, spacing } = useZingoTheme();
+  const { colors } = useZingoTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={
+        badge ? `${title}, ${badge} new` : title
+      }
       onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
-        gap: spacing.sm,
-        minHeight: 48,
-        paddingVertical: 10,
+        gap: 10,
+        minHeight: 52,
+        paddingVertical: 7,
         paddingHorizontal: 6,
         borderRadius: 12,
         backgroundColor: pressed ? colors.surface2 : "transparent",
@@ -424,28 +984,51 @@ export function LinkRow({
     >
       <View
         style={{
-          width: 36,
-          height: 36,
-          borderRadius: 12,
-          backgroundColor: colors.brand50,
+          width: 34,
+          height: 34,
+          borderRadius: 11,
+          backgroundColor: tone === "amber" ? "#FEF3C7" : colors.brand50,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <Icon name={icon} size={18} color={colors.brand700} />
+        <Icon
+          name={icon}
+          size={17}
+          color={tone === "amber" ? "#B45309" : colors.brand700}
+        />
       </View>
       <View style={{ flex: 1, gap: 1 }}>
-        <ZingoText variant="body" style={{ fontWeight: "700" }}>
+        <ZingoText variant="body" style={{ fontWeight: "700", fontSize: 14 }}>
           {title}
         </ZingoText>
         {subtitle ? (
-          <ZingoText variant="caption" tone="muted">
+          <ZingoText variant="caption" tone="muted" numberOfLines={2}>
             {subtitle}
           </ZingoText>
         ) : null}
       </View>
-      {badge ? <ZingoBadge tone="danger">{badge}</ZingoBadge> : null}
-      <Icon name="chevron-forward" size={18} color={colors.subtle} />
+      {badge ? (
+        <View
+          style={{
+            minWidth: 20,
+            height: 20,
+            paddingHorizontal: 5,
+            borderRadius: 10,
+            backgroundColor: colors.danger,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <ZingoText
+            variant="caption"
+            style={{ color: colors.white, fontSize: 10, fontWeight: "800" }}
+          >
+            {badge}
+          </ZingoText>
+        </View>
+      ) : null}
+      <Icon name="chevron-forward" size={17} color={colors.subtle} />
     </Pressable>
   );
 }
@@ -494,10 +1077,10 @@ export function PillButton({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: 6,
-        minHeight: 48,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
+        gap: 5,
+        minHeight: 44,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
         borderRadius: 12,
         borderWidth: 1,
         borderColor: palette.borderColor,
@@ -505,10 +1088,17 @@ export function PillButton({
         opacity: disabled ? 0.55 : 1,
       })}
     >
-      {icon ? <Icon name={icon} size={16} color={palette.content} /> : null}
+      {icon ? <Icon name={icon} size={15} color={palette.content} /> : null}
       <ZingoText
         variant="label"
-        style={{ color: palette.content, fontWeight: "800" }}
+        numberOfLines={1}
+        style={{
+          color: palette.content,
+          fontWeight: "800",
+          fontSize: 11.5,
+          textTransform: "none",
+          letterSpacing: 0.1,
+        }}
       >
         {label}
       </ZingoText>

@@ -3,15 +3,18 @@ import { View } from "react-native";
 import { ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
 
 import { Icon } from "@/components/ui";
+import {
+  SINGLE_ORDER_STEPS,
+  singleOrderStepIndex,
+  type WorkflowStep,
+} from "@/lib/riderFlow";
 
-export type WorkflowStep = {
-  key: string;
-  label: string;
-};
+export { SINGLE_ORDER_STEPS, singleOrderStepIndex };
+export type { WorkflowStep };
 
 /**
- * Horizontal progress rail for the rider delivery flow:
- * accepted -> shopping -> purchase confirmation -> navigate/deliver.
+ * Compact horizontal stage rail for the rider delivery flow:
+ * Accepted → Shopping → Purchase completed → On the way → Delivered.
  */
 export function WorkflowStepper({
   steps,
@@ -39,7 +42,7 @@ export function WorkflowStepper({
     <View
       accessible
       accessibilityLabel={accessibilityLabel ?? `Delivery progress. ${summary}`}
-      style={{ gap: 8 }}
+      style={{ gap: 5 }}
     >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         {steps.map((step, index) => {
@@ -57,9 +60,9 @@ export function WorkflowStepper({
             >
               <View
                 style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 13,
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: done
@@ -72,12 +75,13 @@ export function WorkflowStepper({
                 }}
               >
                 {done ? (
-                  <Icon name="checkmark" size={14} color={colors.white} />
+                  <Icon name="checkmark" size={13} color={colors.white} />
                 ) : (
                   <ZingoText
                     variant="caption"
                     style={{
-                      fontSize: 11,
+                      fontSize: 10,
+                      lineHeight: 12,
                       fontWeight: "900",
                       color: current ? colors.brand700 : colors.subtle,
                     }}
@@ -90,8 +94,8 @@ export function WorkflowStepper({
                 <View
                   style={{
                     flex: 1,
-                    height: 3,
-                    marginHorizontal: 4,
+                    height: 2.5,
+                    marginHorizontal: 3,
                     borderRadius: 999,
                     backgroundColor: done ? colors.brand700 : colors.line,
                   }}
@@ -111,15 +115,15 @@ export function WorkflowStepper({
               key={`${step.key}:label`}
               style={{
                 flex: 1,
-                paddingRight: index === steps.length - 1 ? 0 : 4,
+                paddingRight: index === steps.length - 1 ? 0 : 3,
               }}
             >
               <ZingoText
                 variant="caption"
                 numberOfLines={2}
                 style={{
-                  fontSize: 10,
-                  lineHeight: 13,
+                  fontSize: 9.5,
+                  lineHeight: 12,
                   fontWeight: current ? "900" : "600",
                   color: done
                     ? colors.brand700
@@ -137,30 +141,3 @@ export function WorkflowStepper({
     </View>
   );
 }
-
-/** Maps a single active order onto the four-step rider workflow. */
-export function singleOrderStepIndex(order: {
-  status: string;
-  items: ReadonlyArray<{ item_status: string }>;
-}): number {
-  if (order.status === "out_for_delivery") {
-    return 3;
-  }
-  if (order.status === "delivered") {
-    return 4;
-  }
-  const allPicked =
-    order.items.length > 0 &&
-    order.items.every((item) => item.item_status === "purchased");
-  if (allPicked) {
-    return 2;
-  }
-  return 1;
-}
-
-export const SINGLE_ORDER_STEPS: ReadonlyArray<WorkflowStep> = [
-  { key: "accepted", label: "Accepted" },
-  { key: "shopping", label: "Shop items" },
-  { key: "picked", label: "Confirm pickup" },
-  { key: "deliver", label: "Deliver & collect" },
-];

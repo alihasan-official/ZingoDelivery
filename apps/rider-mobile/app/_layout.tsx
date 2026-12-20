@@ -25,7 +25,7 @@ export default function RootLayout() {
                   backgroundColor: ZINGO_MOBILE_COLORS.brandForest,
                 },
                 headerTintColor: ZINGO_MOBILE_COLORS.white,
-                headerTitleStyle: { fontWeight: "700" },
+                headerTitleStyle: { fontWeight: "700", fontSize: 17 },
                 contentStyle: {
                   backgroundColor: ZINGO_MOBILE_COLORS.canvas,
                 },
@@ -35,6 +35,30 @@ export default function RootLayout() {
               <Stack.Screen
                 name="orders/[id]"
                 options={{ headerShown: true, title: "Delivery details" }}
+              />
+              <Stack.Screen
+                name="trip"
+                options={{ headerShown: true, title: "Active trip" }}
+              />
+              <Stack.Screen
+                name="earnings/deposit"
+                options={{ headerShown: true, title: "Record deposit" }}
+              />
+              <Stack.Screen
+                name="earnings/history"
+                options={{ headerShown: true, title: "Earnings history" }}
+              />
+              <Stack.Screen
+                name="settings/notifications"
+                options={{ headerShown: true, title: "Alerts & radius" }}
+              />
+              <Stack.Screen
+                name="settings/location"
+                options={{ headerShown: true, title: "Location & privacy" }}
+              />
+              <Stack.Screen
+                name="settings/help"
+                options={{ headerShown: true, title: "Help & how it works" }}
               />
               <Stack.Screen
                 name="notifications"
