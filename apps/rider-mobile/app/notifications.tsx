@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import {
@@ -8,7 +8,7 @@ import {
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
-import { EmptyState, Icon, ScreenScroll } from "@/components/ui";
+import { EmptyState, Icon, ListSkeleton, ScreenScroll } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
 import { useRider } from "@/rider/RiderProvider";
 import type { RiderNotificationRow } from "@/rider/types";
@@ -43,14 +43,22 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const [localRefreshing, setLocalRefreshing] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  const [loadingLocal, setLoadingLocal] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadInbox = useCallback(async () => {
+    const result = await reloadNotifications();
+    setLoadError(result.ok ? null : result.message);
+    setLoadingLocal(false);
+  }, [reloadNotifications]);
 
   useEffect(() => {
-    void reloadNotifications();
-  }, [reloadNotifications]);
+    void loadInbox();
+  }, [loadInbox]);
 
   async function handleRefresh() {
     setLocalRefreshing(true);
-    await Promise.all([reloadNotifications(), refresh(true)]);
+    await Promise.all([loadInbox(), refresh(true)]);
     setLocalRefreshing(false);
   }
 
@@ -116,7 +124,25 @@ export default function NotificationsScreen() {
         ) : null}
       </View>
 
-      {notifications.length === 0 ? (
+      {loadingLocal && notifications.length === 0 ? (
+        <ListSkeleton count={3} />
+      ) : loadError && notifications.length === 0 ? (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Could not load notifications"
+          body={loadError}
+          action={
+            <ZingoButton
+              title="Try again"
+              variant="secondary"
+              onPress={() => {
+                setLoadingLocal(true);
+                void loadInbox();
+              }}
+            />
+          }
+        />
+      ) : notifications.length === 0 ? (
         <EmptyState
           icon="notifications-outline"
           title="No notifications yet"

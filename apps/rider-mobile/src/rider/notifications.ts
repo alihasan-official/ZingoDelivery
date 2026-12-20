@@ -92,12 +92,12 @@ export async function notifyNewNearbyOffers(
         : "near you";
     const body =
       offer.count > 1
-        ? `${offer.count} new deliveries are waiting ${distanceText}. Open Zingo Rider to claim.`
+        ? `${offer.count} new deliveries are waiting ${distanceText}. Open ZingoDelivery Rider to claim.`
         : offer.firstOrderNumber
           ? `Order ${offer.firstOrderNumber} is ${distanceText}${
               offer.payout > 0 ? ` · earn \u09F3${Math.round(offer.payout)}` : ""
             }. Tap to claim.`
-          : `A new delivery is ${distanceText}. Open Zingo Rider to claim.`;
+          : `A new delivery is ${distanceText}. Open ZingoDelivery Rider to claim.`;
 
     await Notifications.scheduleNotificationAsync({
       content: {

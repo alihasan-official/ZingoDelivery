@@ -1,10 +1,10 @@
-# Zingo Rider (Expo SDK 57 / Android)
+# ZingoDelivery Rider (Expo SDK 57 / Android)
 
 The ZingoDelivery rider app for Chittagong: sign in with an approved rider
 account, go on duty, see nearby orders placed on the Zingo website, claim and
 deliver them with cash-on-delivery handling, proof photos and earnings tracking.
 
-- App name: `Zingo Rider`
+- App name: `ZingoDelivery Rider`
 - Android package: `com.deliveryhobe.rider`
 - Deep link scheme: `dhrider` (example: `dhrider://orders/<orderId>`)
 - Design system: `@zingo/design-system` (rider theme: primary `#047857`, forest
@@ -120,9 +120,12 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
 - `node scripts/validate-phase6a.mjs` and
   `node scripts/validate-phase6a1-branding.mjs` from the repository root
 - `.github/workflows/build-rider-apk.yml` builds the production-signed release
-  APK (`DeliveryHobe-Rider-Android15-Release.apk`, arm64-v8a + armeabi-v7a +
-  x86_64, version 0.2.2 / versionCode 3) with v1+v2+v3 signatures and legacy
-  native-library packaging.
+  APK (`ZingoDelivery-Rider-Release.apk`, arm64-v8a + armeabi-v7a + x86_64,
+  version 0.3.0 / versionCode 4, minSdk 28 / Android 9, targetSdk 36 / Android
+  16) with v1+v2+v3 signatures and legacy native-library packaging.
+- Android SDK levels are pinned through the `expo-build-properties` plugin in
+  `app.json` (`minSdkVersion: 28`, `compileSdkVersion: 36`,
+  `targetSdkVersion: 36`, `buildToolsVersion: 36.0.0`).
 - Release signing requires the repository secrets `ANDROID_KEYSTORE_BASE64`,
   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`,
   plus the repository variable `ANDROID_RELEASE_CERT_SHA256` pinning the
@@ -130,13 +133,20 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
   or if the keystore/APK certificate differs; it never falls back to debug
   signing.
 - The workflow verifies archive integrity, 16 KB `zipalign`, manifest metadata,
-  v1/v2/v3 and Android 15 signature verification, 16 KB `PT_LOAD` alignment
-  for 64-bit native libraries (4 KB for 32-bit ARM). It then runs
-  `apps/rider-mobile/scripts/android15-emulator-test.sh`, which installs and
-  launches the exact APK on an Android 15 emulator before uploading the
-  `zingo-rider-android15-release` artifact and publishing release `rider-v0.2.2`
-  with its SHA-256 and verification report.
+  v1/v2/v3 signature verification, 16 KB `PT_LOAD` alignment for 64-bit native
+  libraries (4 KB for 32-bit ARM), then runs
+  `apps/rider-mobile/scripts/android-emulator-test.sh` across an emulator
+  matrix covering Android 9 through Android 16 (API 28, 29, 30, 31, 32, 33,
+  34, 35 and 36). Each job installs and launches the exact production APK and
+  checks the `dhrider://` deep link. Only after the whole matrix passes does
+  the workflow upload the `deliveryhobe-rider-release` artifact and publish
+  release `rider-v0.3.0` with its SHA-256 and aggregated verification report.
+- Android support summary: minSdk 28 (Android 9) through targetSdk 36
+  (Android 16), verified on CI emulators for every API level in that range.
+  Physical-device behaviour for specific OEM builds is inferred from the
+  stock emulator results and has not been separately device-tested.
 - Releases `rider-v0.2.0` and `rider-v0.2.1` were signed with the public
   Android debug certificate. Uninstall any older `com.deliveryhobe.rider`
-  install before installing the production-signed APK; later builds keep the
-  new production signing identity.
+  install before installing the production-signed APK; `rider-v0.2.2` and
+  later builds keep the new production signing identity and can be updated in
+  place.

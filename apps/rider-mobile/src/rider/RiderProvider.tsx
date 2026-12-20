@@ -176,7 +176,7 @@ type RiderContextValue = {
 
   notifications: RiderNotificationRow[];
   unreadCount: number;
-  reloadNotifications: () => Promise<void>;
+  reloadNotifications: () => Promise<{ ok: boolean; message: string | null }>;
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
 
@@ -1123,12 +1123,14 @@ export function RiderProvider({ children }: { children: ReactNode }) {
   // -------------------------------------------------------------------------
   const reloadNotifications = useCallback(async () => {
     if (!userId) {
-      return;
+      return { ok: true, message: null };
     }
     const result = await loadNotifications(userId);
     if (!result.error) {
       setNotifications(result.data);
+      return { ok: true, message: null };
     }
+    return { ok: false, message: result.error };
   }, [userId]);
 
   const markNotificationRead = useCallback(

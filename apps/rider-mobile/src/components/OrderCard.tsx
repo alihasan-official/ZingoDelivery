@@ -26,6 +26,7 @@ export function OrderCard({
   claiming = false,
   claimDisabled = false,
   showClaim = true,
+  compact = false,
 }: {
   order: OrderWithDistance;
   fresh?: boolean;
@@ -56,11 +57,11 @@ export function OrderCard({
     <View
       style={{
         backgroundColor: colors.surface,
-        borderRadius: 16,
+        borderRadius: compact ? 14 : 16,
         borderWidth: fresh ? 2 : 1,
         borderColor: fresh ? colors.brand500 : colors.line,
-        padding: 12,
-        gap: 8,
+        padding: compact ? 10 : 12,
+        gap: compact ? 6 : 8,
       }}
     >
       <Pressable
@@ -77,7 +78,7 @@ export function OrderCard({
         accessibilityState={{ disabled: !onOpen }}
         disabled={!onOpen}
         onPress={onOpen}
-        style={{ gap: 8 }}
+        style={{ gap: compact ? 6 : 8 }}
       >
         <View
           style={{
@@ -120,7 +121,11 @@ export function OrderCard({
             <ZingoText
               variant="price"
               numberOfLines={1}
-              style={{ fontSize: 20, lineHeight: 24, color: colors.brand800 }}
+              style={{
+                fontSize: compact ? 18 : 20,
+                lineHeight: compact ? 22 : 24,
+                color: colors.brand800,
+              }}
             >
               {formatBdt(order.rider_cost)}
             </ZingoText>
@@ -208,7 +213,7 @@ export function OrderCard({
             <View style={{ flex: 1, gap: 0 }}>
               <ZingoText
                 variant="bodySmall"
-                numberOfLines={2}
+                numberOfLines={compact ? 1 : 2}
                 style={{ fontSize: 12.5 }}
               >
                 {order.delivery_address || "Drop-off pin shared after claim"}
@@ -240,7 +245,7 @@ export function OrderCard({
           />
         </View>
 
-        {itemPreview ? (
+        {itemPreview && !compact ? (
           <ZingoText variant="caption" tone="muted" numberOfLines={1}>
             {itemPreview}
             {hiddenItems > 0 ? ` +${hiddenItems} more` : ""}

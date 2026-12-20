@@ -1,15 +1,16 @@
+import { View } from "react-native";
+
 import {
-  ZingoBrandBanner,
   ZingoButton,
   ZingoLoading,
   ZingoNotice,
-  ZingoScrollScreen,
   ZingoScreen,
   ZingoText,
+  useZingoTheme,
 } from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
-import { BRAND_LOGO } from "@/brand";
+import { Card, ScreenScroll } from "@/components/ui";
 import { useRider } from "@/rider/RiderProvider";
 
 /**
@@ -19,6 +20,7 @@ import { useRider } from "@/rider/RiderProvider";
 export function AccessGate() {
   const { access, profileError, reloadProfile } = useRider();
   const { signOut } = useAuth();
+  const { colors } = useZingoTheme();
 
   if (access === "loading") {
     return (
@@ -45,13 +47,19 @@ export function AccessGate() {
           "This account is not set up as a Zingo rider yet. Ask the admin team to approve rider access for this email, then sign in again with the rider account.");
 
   return (
-    <ZingoScreen>
-      <ZingoScrollScreen contentContainerStyle={{ justifyContent: "center" }}>
-        <ZingoBrandBanner
-          logoSrc={BRAND_LOGO}
-          title={title}
-          subtitle="Zingo Rider works only for active rider profiles."
-        />
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <ScreenScroll contentStyle={{ flexGrow: 1, justifyContent: "center" }}>
+        <Card tone="forest" style={{ gap: 6 }}>
+          <ZingoText variant="eyebrow" style={{ color: colors.brandAccent }}>
+            ZINGO RIDER
+          </ZingoText>
+          <ZingoText variant="title2" tone="onDark">
+            {title}
+          </ZingoText>
+          <ZingoText variant="caption" tone="onDarkMuted">
+            ZingoDelivery Rider works only for active rider profiles.
+          </ZingoText>
+        </Card>
         <ZingoNotice tone={access === "inactive" ? "info" : "danger"}>
           {body}
         </ZingoNotice>
@@ -70,7 +78,7 @@ export function AccessGate() {
           variant="danger"
           onPress={() => void signOut()}
         />
-      </ZingoScrollScreen>
-    </ZingoScreen>
+      </ScreenScroll>
+    </View>
   );
 }

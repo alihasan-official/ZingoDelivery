@@ -297,7 +297,7 @@ const mobileApps = [
   {
     dir: "apps/rider-mobile",
     role: "rider",
-    name: "Zingo Rider",
+    name: "ZingoDelivery Rider",
     pkg: "com.deliveryhobe.rider",
     scheme: "dhrider",
     accent: "#FBBF24",

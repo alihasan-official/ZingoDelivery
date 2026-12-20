@@ -311,7 +311,7 @@ export default function OrdersScreen() {
         <EmptyState
           icon="locate-outline"
           title="Location needed for nearby orders"
-          body="Zingo Rider shows orders placed near your current position. Find your GPS location to load the live pool."
+          body="ZingoDelivery Rider shows orders placed near your current position. Find your GPS location to load the live pool."
           action={
             <ZingoButton
               title="Use my current location"
@@ -402,6 +402,7 @@ export default function OrdersScreen() {
                   <OrderCard
                     key={order.id}
                     order={order}
+                    compact
                     fresh={freshIds.has(order.id)}
                     claiming={claimingKey === `order:${order.id}`}
                     claimDisabled={anyClaimInFlight}
@@ -412,6 +413,8 @@ export default function OrdersScreen() {
               </View>
             )}
           </>
+        ) : loading && openTrips.length === 0 ? (
+          <ListSkeleton count={2} />
         ) : openTrips.length === 0 ? (
           <EmptyState
             icon="git-network-outline"
@@ -586,17 +589,21 @@ export default function OrdersScreen() {
         }
       />
 
-      <ScreenScroll
-        refreshing={refreshing}
-        onRefresh={() => void handleRefresh()}
-        contentStyle={{ paddingTop: 4, paddingBottom: 20, gap: 10 }}
-      >
+      {/* Status chips stay pinned under the header so switching tabs never
+          requires scrolling back to the top. */}
+      <View style={{ paddingHorizontal: 14, paddingBottom: 4 }}>
         <ChipTabs<OrdersTab>
           options={tabOptions}
           value={tab}
           onChange={setTab}
         />
+      </View>
 
+      <ScreenScroll
+        refreshing={refreshing}
+        onRefresh={() => void handleRefresh()}
+        contentStyle={{ paddingTop: 8, paddingBottom: 16, gap: 10 }}
+      >
         {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
         {actionError ? (
           <ZingoNotice tone="danger">{actionError}</ZingoNotice>

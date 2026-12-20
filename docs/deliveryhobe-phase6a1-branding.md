@@ -1,7 +1,7 @@
 # Phase 6A.1 — ZingoDelivery brand unification
 
 Phase 6A.1 applies the existing ZingoDelivery visual identity consistently to
-the Zingo Customer app, Zingo Rider app and Admin Dashboard without inventing
+the Zingo Customer app, ZingoDelivery Rider app and Admin Dashboard without inventing
 a new logo or changing Phase 6A functionality, schema or auth logic.
 
 ## Source artwork
@@ -48,7 +48,7 @@ Both Expo apps keep their Phase 6A package IDs and deep-link schemes:
 | App | Display name | Package | Scheme | Role accent |
 | --- | --- | --- | --- | --- |
 | Customer | Zingo Customer | `com.deliveryhobe.customer` | `dhcustomer` | `#22E58A` mint |
-| Rider | Zingo Rider | `com.deliveryhobe.rider` | `dhrider` | `#FBBF24` amber |
+| Rider | ZingoDelivery Rider | `com.deliveryhobe.rider` | `dhrider` | `#FBBF24` amber |
 
 Every screen uses the shared React Native primitives. The tab shell shows the
 original horizontal logo on the forest `#0B3B24` header with a role pill;

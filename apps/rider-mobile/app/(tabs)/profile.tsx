@@ -4,7 +4,6 @@ import { Alert, Linking, View } from "react-native";
 
 import {
   ZingoBadge,
-  ZingoButton,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -40,12 +39,12 @@ export default function ProfileScreen() {
   const router = useRouter();
 
   const online = profile?.is_available === true;
-  const version = Constants.expoConfig?.version ?? "0.2.0";
+  const version = Constants.expoConfig?.version ?? "0.3.0";
   const displayName = profile?.full_name?.trim() || "Zingo rider";
 
   function confirmSignOut() {
     Alert.alert(
-      "Sign out of Zingo Rider?",
+      "Sign out of ZingoDelivery Rider?",
       "You will stop receiving nearby order alerts on this device until you sign in again.",
       [
         { text: "Cancel", style: "cancel" },
@@ -95,19 +94,26 @@ export default function ProfileScreen() {
           zoneName ? `Default zone · ${zoneName}` : "No default zone assigned"
         }
         right={
-          <HeaderIconButton
-            icon="notifications-outline"
-            label="Notifications"
-            badge={unreadCount}
-            onPress={() => router.push("/notifications")}
-          />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <HeaderIconButton
+              icon="notifications-outline"
+              label="Notifications"
+              badge={unreadCount}
+              onPress={() => router.push("/notifications")}
+            />
+            <HeaderIconButton
+              icon="log-out-outline"
+              label="Sign out"
+              onPress={confirmSignOut}
+            />
+          </View>
         }
       />
 
       <ScreenScroll
         refreshing={refreshing}
         onRefresh={() => void refresh()}
-        contentStyle={{ paddingTop: 4, paddingBottom: 28, gap: 12 }}
+        contentStyle={{ paddingTop: 4, paddingBottom: 12, gap: 10 }}
       >
         {/* Identity card */}
         <Card style={{ gap: 10 }}>
@@ -275,11 +281,9 @@ export default function ProfileScreen() {
           </ZingoText>
         </Card>
 
-        <ZingoButton
-          title="Sign out"
-          variant="danger"
-          onPress={confirmSignOut}
-        />
+        <ZingoText variant="caption" tone="subtle" style={{ textAlign: "center" }}>
+          Use the sign-out button in the top-right corner to switch accounts.
+        </ZingoText>
       </ScreenScroll>
     </View>
   );

@@ -27,13 +27,27 @@ export function NotificationRouter() {
       typeof data === "object" && data !== null && "type" in data
         ? (data as { type?: unknown }).type
         : null;
+    const orderId =
+      typeof data === "object" && data !== null && "order_id" in data
+        ? (data as { order_id?: unknown }).order_id
+        : null;
     if (access !== "ready") {
       // Cold start: keep the response pending until the rider profile is
       // ready, then this effect runs again because access changed.
       return;
     }
     lastHandledRef.current = identifier;
-    if (type === "nearby_offer" || type === undefined) {
+    if (type === "nearby_offer") {
+      void refresh(true);
+      router.push("/(tabs)/orders");
+      return;
+    }
+    if (typeof orderId === "string" && orderId.length > 0) {
+      void refresh(true);
+      router.push({ pathname: "/orders/[id]", params: { id: orderId } });
+      return;
+    }
+    if (type === undefined) {
       void refresh(true);
       router.push("/(tabs)/orders");
     }

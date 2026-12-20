@@ -12,7 +12,6 @@ import {
 import { useRouter } from "expo-router";
 
 import {
-  Card,
   ChipTabs,
   EmptyState,
   Icon,
@@ -27,11 +26,33 @@ import {
   orderStatusLabel,
   orderStatusTone,
 } from "@/lib/format";
-import { loadRiderOrderHistory } from "@/rider/api";
+import { loadDepositRequests, loadRiderOrderHistory } from "@/rider/api";
 import { useRider } from "@/rider/RiderProvider";
-import type { RiderHistoryRow } from "@/rider/types";
+import type { CodDepositRequest, RiderHistoryRow } from "@/rider/types";
 
-type HistoryFilter = "all" | "delivered" | "cancelled";
+type HistoryFilter = "all" | "delivered" | "cancelled" | "deposits";
+
+function depositStatusTone(
+  status: CodDepositRequest["status"],
+): "warning" | "success" | "danger" {
+  if (status === "approved") {
+    return "success";
+  }
+  if (status === "rejected") {
+    return "danger";
+  }
+  return "warning";
+}
+
+function depositStatusLabel(status: CodDepositRequest["status"]): string {
+  if (status === "approved") {
+    return "Verified";
+  }
+  if (status === "rejected") {
+    return "Rejected";
+  }
+  return "Pending";
+}
 
 export default function EarningsHistoryScreen() {
   const { session } = useAuth();
@@ -41,8 +62,10 @@ export default function EarningsHistoryScreen() {
   const riderId = session?.user.id ?? null;
 
   const [rows, setRows] = useState<RiderHistoryRow[]>([]);
+  const [deposits, setDeposits] = useState<CodDepositRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [depositError, setDepositError] = useState<string | null>(null);
   const [filter, setFilter] = useState<HistoryFilter>("all");
 
   const load = useCallback(async () => {
@@ -51,14 +74,19 @@ export default function EarningsHistoryScreen() {
       return;
     }
     setLoading(true);
-    const result = await loadRiderOrderHistory(riderId, 100);
+    const [result, depositResult] = await Promise.all([
+      loadRiderOrderHistory(riderId, 100),
+      loadDepositRequests(riderId),
+    ]);
     setLoading(false);
-    if (result.error) {
-      setError(result.error);
-      return;
+    setError(result.error);
+    if (!result.error) {
+      setRows(result.data);
     }
-    setError(null);
-    setRows(result.data);
+    setDepositError(depositResult.error);
+    if (!depositResult.error) {
+      setDeposits(depositResult.data);
+    }
   }, [riderId]);
 
   useEffect(() => {
@@ -91,12 +119,13 @@ export default function EarningsHistoryScreen() {
       : filter === "cancelled"
         ? cancelled
         : rows;
+  const showingDeposits = filter === "deposits";
 
   return (
     <ScreenScroll
       refreshing={refreshing}
       onRefresh={() => void handleRefresh()}
-      contentStyle={{ paddingBottom: 32, gap: 10 }}
+      contentStyle={{ gap: 10 }}
     >
       <View style={{ flexDirection: "row", gap: 8 }}>
         <StatTile
@@ -118,23 +147,108 @@ export default function EarningsHistoryScreen() {
       </View>
 
       <ZingoText variant="caption" tone="subtle">
-        Totals are calculated from the {rows.length} most recent completed and
-        cancelled orders linked to your rider account.
+        {showingDeposits
+          ? `${deposits.length} most recent COD cash deposit ${
+              deposits.length === 1 ? "request" : "requests"
+            }.`
+          : `Totals are calculated from the ${rows.length} most recent completed and cancelled orders linked to your rider account.`}
       </ZingoText>
 
-      {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
+      {showingDeposits
+        ? depositError
+          ? <ZingoNotice tone="danger">{depositError}</ZingoNotice>
+          : null
+        : error
+          ? <ZingoNotice tone="danger">{error}</ZingoNotice>
+          : null}
 
       <ChipTabs<HistoryFilter>
         options={[
           { value: "all", label: "All", count: rows.length },
           { value: "delivered", label: "Delivered", count: delivered.length },
           { value: "cancelled", label: "Cancelled", count: cancelled.length },
+          { value: "deposits", label: "Deposits", count: deposits.length },
         ]}
         value={filter}
         onChange={setFilter}
       />
 
-      {loading && rows.length === 0 ? (
+      {loading && rows.length === 0 && deposits.length === 0 ? (
+        <ListSkeleton count={3} />
+      ) : showingDeposits ? (
+        depositError && deposits.length === 0 ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="Could not load deposits"
+            body={depositError}
+            action={
+              <ZingoButton
+                title="Try again"
+                variant="secondary"
+                onPress={() => void load()}
+              />
+            }
+          />
+        ) : deposits.length === 0 ? (
+          <EmptyState
+            icon="business-outline"
+            title="No deposit requests yet"
+            body="Once you hand COD cash to the admin team and record it here, each request and its verification status will be listed."
+            action={
+              <ZingoButton
+                title="Record a cash deposit"
+                variant="secondary"
+                onPress={() => router.push("/earnings/deposit")}
+              />
+            }
+          />
+        ) : (
+          <View style={{ gap: 8 }}>
+            {deposits.map((deposit) => (
+              <View
+                key={deposit.id}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  minHeight: 54,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  backgroundColor: colors.surface,
+                  paddingHorizontal: 10,
+                  paddingVertical: 9,
+                }}
+              >
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 10,
+                    backgroundColor: "#FFFBEB",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Icon name="arrow-up-circle-outline" size={17} color="#B45309" />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                  <ZingoText variant="body" style={{ fontWeight: "800", fontSize: 14 }}>
+                    {formatBdt(deposit.amount)}
+                  </ZingoText>
+                  <ZingoText variant="caption" tone="muted" numberOfLines={2}>
+                    {formatDateTime(deposit.created_at)}
+                    {deposit.note ? ` · ${deposit.note}` : ""}
+                  </ZingoText>
+                </View>
+                <ZingoBadge tone={depositStatusTone(deposit.status)}>
+                  {depositStatusLabel(deposit.status)}
+                </ZingoBadge>
+              </View>
+            ))}
+          </View>
+        )
+      ) : loading && rows.length === 0 ? (
         <ListSkeleton count={3} />
       ) : error && rows.length === 0 ? (
         <EmptyState
@@ -205,13 +319,13 @@ function HistoryCard({
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
-        minHeight: 62,
+        minHeight: 58,
         borderRadius: 14,
         borderWidth: 1,
         borderColor: colors.line,
         backgroundColor: pressed ? colors.surface2 : colors.surface,
         paddingHorizontal: 10,
-        paddingVertical: 9,
+        paddingVertical: 8,
       })}
     >
       <View
