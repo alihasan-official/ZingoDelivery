@@ -127,10 +127,12 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 23 dist/zingo-rider-0.2.1.apk | tee /tmp/apksigner-verify.txt
           grep -q "Verified using v1 scheme (JAR signing): true" /tmp/apksigner-verify.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apksigner-verify.txt
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" /tmp/apksigner-verify.txt
           "$BUILD_TOOLS/aapt2" dump badging dist/zingo-rider-0.2.1.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
           "$BUILD_TOOLS/aapt2" dump xmltree dist/zingo-rider-0.2.1.apk --file AndroidManifest.xml | tee /tmp/manifest-tree.txt | grep -E "extractNativeLibs|versionCode|versionName"
-          grep -q "extractNativeLibs.*0xffffffff" /tmp/manifest-tree.txt
-          grep -q "android:versionCode.*0x2" /tmp/manifest-tree.txt
+          grep -q "extractNativeLibs.*=true" /tmp/manifest-tree.txt
+          grep -q "android:versionCode.*=2" /tmp/manifest-tree.txt
+          unzip -tq dist/zingo-rider-0.2.1.apk
 
       - uses: actions/upload-artifact@v4
         with:
