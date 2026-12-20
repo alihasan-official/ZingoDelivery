@@ -130,11 +130,11 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
   or if the keystore/APK certificate differs; it never falls back to debug
   signing.
 - The workflow verifies archive integrity, 16 KB `zipalign`, manifest metadata,
-  v1/v2/v3 and Android 15 signature verification, and 16 KB ELF `PT_LOAD`
-  alignment of every native library. It then installs and launches the exact
-  APK on an Android 15 emulator before uploading the `zingo-rider-android15-release`
-  artifact and publishing release `rider-v0.2.2` with its SHA-256 and
-  verification report.
+  v1/v2/v3 and Android 15 signature verification, 16 KB `PT_LOAD` alignment
+  for 64-bit native libraries (4 KB for 32-bit ARM). It then installs and
+  launches the exact APK on an Android 15 emulator before uploading the
+  `zingo-rider-android15-release` artifact and publishing release `rider-v0.2.2`
+  with its SHA-256 and verification report.
 - Releases `rider-v0.2.0` and `rider-v0.2.1` were signed with the public
   Android debug certificate. Uninstall any older `com.deliveryhobe.rider`
   install before installing the production-signed APK; later builds keep the

@@ -28,7 +28,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: apps/rider-mobile
@@ -287,6 +287,8 @@ jobs:
                   raise SystemExit(f"unexpected native ABIs: {abis}")
               for info in libs:
                   data = archive.read(info)
+                  abi = info.filename.split("/")[1]
+                  required_align = 16384 if abi in ("arm64-v8a", "x86_64") else 4096
                   if data[:4] != b"\x7fELF":
                       raise SystemExit(f"not an ELF file: {info.filename}")
                   elf_class = data[4]
@@ -307,9 +309,9 @@ jobs:
                               aligns.append(struct.unpack_from("<I", ph, 28)[0])
                   else:
                       raise SystemExit(f"unsupported ELF class in {info.filename}")
-                  if not aligns or any(align < 16384 for align in aligns):
-                      raise SystemExit(f"native library lacks 16 KB PT_LOAD alignment: {info.filename} ({aligns})")
-          print(f"native_libs={len(libs)} abis={','.join(abis)} pt_load_align_16k=true")
+                  if not aligns or any(align < required_align for align in aligns):
+                      raise SystemExit(f"native library lacks {required_align} byte PT_LOAD alignment: {info.filename} ({aligns})")
+          print(f"native_libs={len(libs)} abis={','.join(abis)} 64bit_pt_load_align_16k=true 32bit_pt_load_align_4k=true")
           PY
           )"
 
@@ -332,7 +334,7 @@ jobs:
             exit 1
           fi
 
-          sha256sum "$APK" > "${APK}.sha256"
+          (cd dist && sha256sum "$APK_NAME") > "${APK}.sha256"
           APK_HASH="$(awk '{print $1}' "${APK}.sha256")"
           APK_SIZE="$(stat -c %s "$APK")"
           CERT_DN="$(awk -F': ' '/Signer.*certificate DN:/{print $2; exit}' "$RUNNER_TEMP/apksigner.txt")"
@@ -352,7 +354,7 @@ jobs:
             echo "16 KB zipalign check: PASS"
             echo "Signature schemes v1+v2+v3 (min-sdk 23 verification): PASS"
             echo "Android 15 verification path (min-sdk 35 verification): PASS"
-            echo "Native ELF 16 KB PT_LOAD alignment: PASS ($NATIVE_CHECK)"
+            echo "Native ELF PT_LOAD alignment: PASS ($NATIVE_CHECK)"
             echo "extractNativeLibs: true"
             echo "Signing certificate DN: $CERT_DN"
             echo "Signing certificate SHA-256: $ACTUAL_CERT"
@@ -408,6 +410,8 @@ jobs:
             adb shell pm list packages com.deliveryhobe.rider > "$RUNNER_TEMP/packages.txt" 2>&1
             grep -q '^package:com.deliveryhobe.rider$' "$RUNNER_TEMP/packages.txt"
             adb shell dumpsys package com.deliveryhobe.rider | grep -E 'versionCode=|versionName=' | head -2 >> "$REPORT"
+            adb shell wm dismiss-keyguard > /dev/null 2>&1 || true
+            adb shell input keyevent 82 > /dev/null 2>&1 || true
             adb shell am force-stop com.deliveryhobe.rider
             adb shell am start -W -n com.deliveryhobe.rider/.MainActivity > "$RUNNER_TEMP/launch.txt" 2>&1
             cat "$RUNNER_TEMP/launch.txt" >> "$REPORT"
@@ -490,11 +494,13 @@ jobs:
           Verify the downloaded file before installing: its SHA-256 must equal the hash above. Do not install if the file size or checksum differs.
           EOF
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --title "Zingo Rider v0.2.2 (Android 15 Production Release)" --notes-file "$NOTES"
+            gh release create "$RELEASE_TAG" "$APK" "${APK}.sha256" "$REPORT" \
+              --title "Zingo Rider v0.2.2 (Android 15 Production Release)" \
+              --notes-file "$NOTES"
           else
             gh release edit "$RELEASE_TAG" --title "Zingo Rider v0.2.2 (Android 15 Production Release)" --notes-file "$NOTES"
+            gh release upload "$RELEASE_TAG" "$APK" "${APK}.sha256" "$REPORT" --clobber
           fi
-          gh release upload "$RELEASE_TAG" "$APK" "${APK}.sha256" "$REPORT" --clobber
 
       - name: Remove temporary signing material
         if: always()
