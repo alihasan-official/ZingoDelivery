@@ -123,7 +123,8 @@ jobs:
       - name: Verify APK signature and packaging
         run: |
           BUILD_TOOLS="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/build-tools/36.0.0"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs dist/zingo-rider-0.2.1.apk | tee /tmp/apksigner-verify.txt
+          # minSdk 24 makes apksigner skip v1 verification by default, so force it to confirm the JAR signature is present.
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 23 dist/zingo-rider-0.2.1.apk | tee /tmp/apksigner-verify.txt
           grep -q "Verified using v1 scheme (JAR signing): true" /tmp/apksigner-verify.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apksigner-verify.txt
           "$BUILD_TOOLS/aapt2" dump badging dist/zingo-rider-0.2.1.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
