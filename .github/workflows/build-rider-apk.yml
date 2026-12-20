@@ -258,7 +258,7 @@ jobs:
 
           if "package: name='com.deliveryhobe.rider' versionCode='3' versionName='0.2.2'" not in badging:
               raise SystemExit("unexpected package/version metadata")
-          if "sdkVersion:'24'" not in badging:
+          if "minSdkVersion:'24'" not in badging and "sdkVersion:'24'" not in badging:
               raise SystemExit("unexpected minSdkVersion")
           if "targetSdkVersion:'36'" not in badging:
               raise SystemExit("unexpected targetSdkVersion")
@@ -362,7 +362,7 @@ jobs:
             grep -E "^Verifies$|Verified using v[123] scheme|Number of signers|certificate DN|certificate SHA-256 digest|key size" "$RUNNER_TEMP/apksigner.txt"
             echo ""
             echo "--- aapt2 badging key output ---"
-            grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" "$RUNNER_TEMP/badging.txt"
+            grep -E "^(package:|sdkVersion:|minSdkVersion:|targetSdkVersion:|native-code:)" "$RUNNER_TEMP/badging.txt"
           } > "$REPORT"
 
       - name: Enable KVM for Android emulator
