@@ -372,11 +372,12 @@ jobs:
           PY
           )"
 
-          for scheme in "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
-            if ! grep -q "Verified using $scheme: true" "$RUNNER_TEMP/apksigner.txt"; then
-              fail_with_file "APK is missing signature scheme: $scheme" "$RUNNER_TEMP/apksigner.txt"
-            fi
-          done
+          # On Android 9+ (minSdk 28) apksigner verifies via the strongest
+          # applicable scheme (v3) and reports v2 as false because v3
+          # supersedes it. v1/v2/v3 are all asserted by the min-sdk 23 pass.
+          if ! grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" "$RUNNER_TEMP/apksigner.txt"; then
+            fail_with_file "APK is not verified with signature scheme v3 on the Android 9+ path" "$RUNNER_TEMP/apksigner.txt"
+          fi
           for scheme in "v1 scheme (JAR signing)" "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
             if ! grep -q "Verified using $scheme: true" "$RUNNER_TEMP/apksigner23.txt"; then
               fail_with_file "APK is missing signature scheme (min-sdk 23 check): $scheme" "$RUNNER_TEMP/apksigner23.txt"
@@ -418,7 +419,7 @@ jobs:
             echo "Archive integrity: PASS"
             echo "16 KB zipalign check: PASS"
             echo "Signature schemes v1+v2+v3 (min-sdk 23 verification): PASS"
-            echo "Android 9+ signature verification path (min-sdk 28 verification, v2+v3): PASS"
+            echo "Android 9+ signature verification path (min-sdk 28 verification, v3): PASS"
             echo "Modern signature verification path (min-sdk 35 verification): PASS"
             echo "Native ELF PT_LOAD alignment: PASS ($NATIVE_CHECK)"
             echo "extractNativeLibs: true"
