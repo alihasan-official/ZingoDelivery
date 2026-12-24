@@ -17,6 +17,7 @@ import {
   ZingoSheet,
   ZingoScreen,
   ZingoText,
+  useIsTablet,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
@@ -206,6 +207,7 @@ export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session, loading: authLoading } = useAuth();
   const router = useRouter();
+  const isTablet = useIsTablet();
   const { colors } = useZingoTheme();
 
   const [bundle, setBundle] = useState<OrderDetailBundle | null>(null);
@@ -383,6 +385,7 @@ export default function OrderDetailScreen() {
           setRefreshing(true);
           void load(false);
         }}
+        contentContainerStyle={isTablet ? { maxWidth: 920, alignSelf: "center", width: "100%" } : undefined}
       >
         {error ? <ZingoNotice>{error}</ZingoNotice> : null}
 
