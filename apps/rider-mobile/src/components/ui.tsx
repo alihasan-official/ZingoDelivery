@@ -165,7 +165,6 @@ export function ScreenScroll({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useZingoTheme();
-  const insets = useSafeAreaInsets();
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.canvas }}
@@ -173,7 +172,7 @@ export function ScreenScroll({
         {
           paddingHorizontal: 14,
           paddingTop: 12,
-          paddingBottom: 24 + insets.bottom,
+          paddingBottom: 28,
           gap: 12,
         },
         contentStyle,
@@ -336,10 +335,6 @@ export function StatTile({
             borderColor: colors.line,
             iconColor: colors.brand700,
           };
-  // Keep long BDT/string values readable inside narrow 3-column rows on 320px
-  // screens instead of truncating mid-number.
-  const valueFontSize =
-    value.length >= 12 ? 12.5 : value.length >= 10 ? 14 : value.length >= 8 ? 15.5 : 17;
   return (
     <View
       style={[
@@ -350,8 +345,8 @@ export function StatTile({
           borderColor: palette.borderColor,
           borderWidth: 1,
           borderRadius: 14,
-          paddingHorizontal: 8,
-          paddingVertical: 8,
+          paddingHorizontal: 10,
+          paddingVertical: 9,
           gap: 2,
         },
         style,
@@ -363,7 +358,7 @@ export function StatTile({
           variant="caption"
           tone="muted"
           numberOfLines={1}
-          style={{ flexShrink: 1, fontSize: 10.5 }}
+          style={{ flexShrink: 1, fontSize: 11 }}
         >
           {label}
         </ZingoText>
@@ -371,7 +366,7 @@ export function StatTile({
       <ZingoText
         variant="price"
         numberOfLines={1}
-        style={{ fontSize: valueFontSize, color: colors.content }}
+        style={{ fontSize: 17, color: colors.content }}
       >
         {value}
       </ZingoText>
@@ -435,8 +430,8 @@ export function EmptyState({
       style={{
         alignItems: "center",
         gap: 8,
-        paddingVertical: 18,
-        paddingHorizontal: 14,
+        paddingVertical: 22,
+        paddingHorizontal: 16,
         backgroundColor: colors.surface,
         borderRadius: 16,
         borderWidth: 1,

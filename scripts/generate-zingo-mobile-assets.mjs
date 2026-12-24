@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generates brand-consistent Zingo Customer / ZingoDelivery Rider Android assets from
+ * Generates brand-consistent Zingo Customer / Zingo Rider Android assets from
  * the original ZingoDelivery artwork in public/images. The original logo is
  * embedded without recolouring or distortion; only a small role accent bar and
  * splash-screen role label are added to keep the two launchers distinct.

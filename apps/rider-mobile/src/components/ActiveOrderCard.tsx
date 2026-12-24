@@ -33,11 +33,11 @@ export function ActiveOrderCard({
     <View
       style={{
         backgroundColor: colors.surface,
-        borderRadius: 14,
+        borderRadius: 16,
         borderWidth: 1,
         borderColor: colors.brand200,
-        padding: 10,
-        gap: 7,
+        padding: 12,
+        gap: 8,
       }}
     >
       <View

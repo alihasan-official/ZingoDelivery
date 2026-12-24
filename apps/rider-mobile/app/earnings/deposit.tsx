@@ -17,7 +17,6 @@ import {
   ScreenScroll,
   SectionTitle,
   StatTile,
-  StickyFooter,
 } from "@/components/ui";
 import { useAuth } from "@/auth/AuthProvider";
 import { RIDER_DEFAULTS } from "@/config";
@@ -90,7 +89,7 @@ export default function DepositScreen() {
     .filter((deposit) => deposit.status === "pending")
     .reduce((sum, deposit) => sum + deposit.amount, 0);
   const maxNewDeposit = Math.max(0, pendingCash - pendingRequestTotal);
-  const submitDisabled = Boolean(depositBusy || !amountText.trim() || pendingCash <= 0);
+  const canSubmit = depositBusy || !amountText.trim() || pendingCash <= 0;
 
   async function submitDeposit() {
     if (!riderId || depositBusy) {
@@ -148,12 +147,12 @@ export default function DepositScreen() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.canvas }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScreenScroll
         refreshing={refreshing}
         onRefresh={() => void handleRefresh()}
-        contentStyle={{ paddingBottom: 16, gap: 10 }}
+        contentStyle={{ paddingBottom: 32, gap: 10 }}
       >
       <View style={{ flexDirection: "row", gap: 8 }}>
         <StatTile
@@ -242,6 +241,13 @@ export default function DepositScreen() {
           <ZingoNotice tone="success">{depositSuccess}</ZingoNotice>
         ) : null}
 
+        <ZingoButton
+          title={depositBusy ? "Sending request…" : "Send deposit request"}
+          loading={depositBusy}
+          disabled={canSubmit}
+          onPress={() => void submitDeposit()}
+        />
+
         <ZingoText variant="caption" tone="subtle">
           Deposits are verified by the admin team before your COD ledger is
           reconciled. The server remains the source of truth for every balance.
@@ -303,20 +309,6 @@ export default function DepositScreen() {
         </Card>
       )}
       </ScreenScroll>
-      <StickyFooter
-        hint={
-          pendingCash <= 0
-            ? "No COD cash is currently held, so no deposit is needed."
-            : `Enter the amount you handed to the admin team (up to ${formatBdt(pendingCash)}).`
-        }
-      >
-        <ZingoButton
-          title={depositBusy ? "Sending request…" : "Send deposit request"}
-          loading={depositBusy}
-          disabled={submitDisabled}
-          onPress={() => void submitDeposit()}
-        />
-      </StickyFooter>
     </KeyboardAvoidingView>
   );
 }

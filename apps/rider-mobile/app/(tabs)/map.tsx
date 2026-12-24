@@ -113,7 +113,7 @@ export default function MapScreen() {
 
   const markers = useMemo(() => {
     const map = new Map<string, MapMarker>();
-    poolMapMarkers(pool, null, 10).forEach((marker) => map.set(marker.id, marker));
+    poolMapMarkers(pool, null, 6).forEach((marker) => map.set(marker.id, marker));
     mine.active.forEach((order) => {
       if (tripOrderIds.has(order.id)) {
         return;
@@ -671,7 +671,7 @@ export default function MapScreen() {
                     <EmptyState
                       icon="locate-outline"
                       title="Location needed for nearby orders"
-                      body="ZingoDelivery Rider shows orders placed near your current position. Find your GPS location to load the live pool."
+                      body="Zingo Rider shows orders placed near your current position. Find your GPS location to load the live pool."
                       action={
                         <ZingoButton
                           title="Use my current location"

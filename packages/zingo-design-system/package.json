@@ -2,7 +2,7 @@
   "name": "@zingo/design-system",
   "version": "1.0.0",
   "private": true,
-  "description": "ZingoDelivery shared brand tokens and cross-platform UI primitives for web admin, Zingo Customer and ZingoDelivery Rider.",
+  "description": "ZingoDelivery shared brand tokens and cross-platform UI primitives for web admin, Zingo Customer and Zingo Rider.",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "exports": {

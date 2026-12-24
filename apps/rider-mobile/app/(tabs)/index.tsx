@@ -12,7 +12,6 @@ import {
   Icon,
   ScreenHeader,
   ScreenScroll,
-  Skeleton,
   StatTile,
   TextAction,
 } from "@/components/ui";
@@ -73,7 +72,6 @@ export default function HomeScreen() {
     0,
   );
   const gpsReady = location.coords !== null;
-  const initialLoading = loading && !lastSyncedAt;
 
   async function toggleDuty(nextOnline: boolean) {
     if (dutyBusy) {
@@ -311,58 +309,35 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Earnings & rating stats */}
-        {initialLoading ? (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {[0, 1, 2].map((key) => (
-              <View
-                key={key}
-                style={{
-                  flex: 1,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: colors.line,
-                  backgroundColor: colors.surface,
-                  padding: 10,
-                  gap: 6,
-                }}
-              >
-                <Skeleton width="70%" height={10} />
-                <Skeleton width="85%" height={18} />
-                <Skeleton width="55%" height={9} />
-              </View>
-            ))}
-          </View>
-        ) : (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <StatTile
-              label="Today"
-              value={formatBdt(earnings.today.earnings)}
-              hint={`${earnings.today.count} delivered`}
-              icon="wallet-outline"
-              tone="brand"
-            />
-            <StatTile
-              label="This week"
-              value={formatBdt(mine.earnings.week)}
-              hint={`${mine.earnings.deliveries_week} delivered`}
-              icon="calendar-outline"
-            />
-            <StatTile
-              label="Rating"
-              value={
-                stats.rating_avg !== null
-                  ? `${stats.rating_avg.toFixed(1)} ★`
-                  : "New"
-              }
-              hint={`${stats.rating_count} ${
-                stats.rating_count === 1 ? "rating" : "ratings"
-              }`}
-              icon="star-outline"
-              tone="amber"
-            />
-          </View>
-        )}
+        {/* Daily stats */}
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <StatTile
+            label="Today"
+            value={formatBdt(earnings.today.earnings)}
+            hint={`${earnings.today.count} delivered`}
+            icon="wallet-outline"
+            tone="brand"
+          />
+          <StatTile
+            label="Deliveries"
+            value={String(earnings.today.count)}
+            hint="today"
+            icon="checkmark-done-outline"
+          />
+          <StatTile
+            label="Rating"
+            value={
+              stats.rating_avg !== null
+                ? `${stats.rating_avg.toFixed(1)} ★`
+                : "New"
+            }
+            hint={`${stats.rating_count} ${
+              stats.rating_count === 1 ? "rating" : "ratings"
+            }`}
+            icon="star-outline"
+            tone="amber"
+          />
+        </View>
 
         {/* Active delivery summary */}
         {activeCount > 0 && (activeTrip || firstActive) ? (
@@ -462,27 +437,7 @@ export default function HomeScreen() {
         ) : null}
 
         {/* Nearby preview */}
-        {initialLoading ? (
-          <View
-            style={{
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: colors.line,
-              backgroundColor: colors.surface,
-              padding: 12,
-              gap: 7,
-            }}
-          >
-            <Skeleton width="45%" height={10} />
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
-              <Skeleton width={32} height={32} radius={10} />
-              <View style={{ flex: 1, gap: 5 }}>
-                <Skeleton width="70%" height={11} />
-                <Skeleton width="50%" height={9} />
-              </View>
-            </View>
-          </View>
-        ) : online && nearest ? (
+        {online && nearest ? (
           <View
             style={{
               backgroundColor: colors.surface,

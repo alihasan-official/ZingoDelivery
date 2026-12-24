@@ -1,8 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Modal, Pressable, View } from "react-native";
 
 import {
   ZingoBadge,
@@ -80,8 +79,7 @@ function OfferModal({
   onFailed: (orderId: string, message: string) => void;
   onDeclined: (orderId: string) => void;
 }) {
-  const { colors } = useZingoTheme();
-  const insets = useSafeAreaInsets();
+  const { colors, spacing } = useZingoTheme();
   const router = useRouter();
   const [secondsLeft, setSecondsLeft] = useState(OFFER_SECONDS);
   const [claiming, setClaiming] = useState(false);
@@ -160,13 +158,12 @@ function OfferModal({
         <View
           style={{
             backgroundColor: colors.canvas,
-            borderTopLeftRadius: 22,
-            borderTopRightRadius: 22,
-            paddingHorizontal: 14,
-            paddingTop: 12,
-            paddingBottom: Math.max(insets.bottom, 12),
-            gap: 10,
-            maxHeight: "94%",
+            borderTopLeftRadius: 26,
+            borderTopRightRadius: 26,
+            padding: spacing.lg,
+            paddingBottom: spacing["2xl"],
+            gap: spacing.md,
+            maxHeight: "92%",
           }}
         >
           <View
@@ -187,21 +184,19 @@ function OfferModal({
             >
               <View
                 style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
                   backgroundColor: "#FFFBEB",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <Icon name="notifications" size={17} color="#B45309" />
+                <Icon name="notifications" size={18} color="#B45309" />
               </View>
               <View style={{ gap: 1, flex: 1 }}>
-                <ZingoText variant="cardTitle" style={{ fontSize: 15 }}>
-                  New nearby delivery
-                </ZingoText>
-                <ZingoText variant="caption" tone="muted" numberOfLines={2}>
+                <ZingoText variant="cardTitle">New nearby delivery</ZingoText>
+                <ZingoText variant="caption" tone="muted">
                   {queueLength > 1
                     ? `Offer ${queuePosition} of ${queueLength} · place is held while you decide`
                     : "A Zingo website order is placed near you"}
@@ -215,7 +210,7 @@ function OfferModal({
 
           <View
             style={{
-              height: 6,
+              height: 8,
               borderRadius: 999,
               backgroundColor: colors.surface2,
               overflow: "hidden",
@@ -232,14 +227,7 @@ function OfferModal({
             />
           </View>
 
-          <ScrollView
-            style={{ flexShrink: 1 }}
-            contentContainerStyle={{ paddingBottom: 2 }}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <OrderCard order={offer} fresh showClaim={false} />
-          </ScrollView>
+          <OrderCard order={offer} fresh showClaim={false} />
 
           {error ? (
             <ZingoText variant="caption" tone="danger">
@@ -247,7 +235,7 @@ function OfferModal({
             </ZingoText>
           ) : null}
 
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
               <ZingoButton
                 title="Decline"
@@ -270,7 +258,7 @@ function OfferModal({
             accessibilityRole="button"
             accessibilityLabel="Dismiss alert"
             onPress={handleDecline}
-            style={{ alignItems: "center", paddingVertical: 2 }}
+            style={{ alignItems: "center", paddingVertical: 4 }}
           >
             <ZingoText variant="caption" tone="muted">
               Declining keeps the order in Available for other riders.

@@ -356,7 +356,7 @@ export async function ensureBackgroundRiderTracking(): Promise<boolean> {
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
-        notificationTitle: "ZingoDelivery Rider is online",
+        notificationTitle: "Zingo Rider is online",
         notificationBody:
           "Keeping your delivery location and nearby offers up to date.",
         notificationColor: "#047857",

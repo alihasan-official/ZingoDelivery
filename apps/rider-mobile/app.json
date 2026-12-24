@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "ZingoDelivery Rider",
+    "name": "Zingo Rider",
     "slug": "deliveryhobe-rider",
-    "version": "0.3.0",
+    "version": "0.2.2",
     "orientation": "portrait",
     "scheme": "dhrider",
     "userInterfaceStyle": "light",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.deliveryhobe.rider",
-      "versionCode": 4,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0B3B24",
         "foregroundImage": "./assets/images/adaptive-icon.png"
@@ -60,8 +60,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "ZingoDelivery Rider uses your location to show nearby website orders while you are on duty.",
-          "locationAlwaysAndWhenInUsePermission": "ZingoDelivery Rider keeps tracking nearby orders and active deliveries when the screen is locked.",
+          "locationWhenInUsePermission": "Zingo Rider uses your location to show nearby website orders while you are on duty.",
+          "locationAlwaysAndWhenInUsePermission": "Zingo Rider keeps tracking nearby orders and active deliveries when the screen is locked.",
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
@@ -69,8 +69,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ZingoDelivery Rider lets you pick a delivery proof photo from your gallery.",
-          "cameraPermission": "ZingoDelivery Rider uses the camera to capture delivery proof photos.",
+          "photosPermission": "Zingo Rider lets you pick a delivery proof photo from your gallery.",
+          "cameraPermission": "Zingo Rider uses the camera to capture delivery proof photos.",
           "microphonePermission": false
         }
       ],
@@ -81,18 +81,7 @@
           "defaultChannel": "nearby-orders-alert"
         }
       ],
-      "expo-task-manager",
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "minSdkVersion": 28,
-            "compileSdkVersion": 36,
-            "targetSdkVersion": 36,
-            "buildToolsVersion": "36.0.0"
-          }
-        }
-      ]
+      "expo-task-manager"
     ],
     "experiments": {
       "typedRoutes": true

@@ -517,10 +517,8 @@ export function DeliveryContactCard({
 /** Hold-to-confirm primary action for the sticky order footer. */
 export function ActiveOrderConfirmAction({
   flow,
-  order,
 }: {
   flow: ActiveOrderFlow;
-  order: RiderActiveOrder;
 }) {
   const error = flow.pickupDone ? flow.deliveryError : flow.pickupError;
 
@@ -528,51 +526,11 @@ export function ActiveOrderConfirmAction({
     return (
       <View style={{ gap: 6 }}>
         {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
-        {flow.codDue && !flow.cashConfirmed ? (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: false }}
-            accessibilityLabel={`Confirm you collected ${formatBdt(order.total_payable)} cash from the customer`}
-            onPress={() => flow.setCashConfirmed(true)}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-              minHeight: 44,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: "#FDE68A",
-              backgroundColor: "#FFFBEB",
-              paddingHorizontal: 10,
-              paddingVertical: 6,
-            }}
-          >
-            <View
-              style={{
-                width: 22,
-                height: 22,
-                borderRadius: 7,
-                borderWidth: 1.5,
-                borderColor: "#B45309",
-                backgroundColor: "#FFFFFF",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            />
-            <ZingoText
-              variant="caption"
-              style={{ flex: 1, color: "#92400E", fontWeight: "800" }}
-            >
-              Tap to confirm you collected {formatBdt(order.total_payable)} cash
-              from the customer
-            </ZingoText>
-          </Pressable>
-        ) : null}
         <HoldToConfirmButton
           title="Hold to complete delivery"
           hint={
             flow.codDue && !flow.cashConfirmed
-              ? "Confirm the cash collected above to unlock delivery completion."
+              ? "Tick the cash confirmation above to unlock delivery completion."
               : "Complete the handover first, then hold until the bar fills."
           }
           busy={flow.busyDelivery}

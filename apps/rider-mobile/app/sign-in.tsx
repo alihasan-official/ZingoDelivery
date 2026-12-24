@@ -1,15 +1,9 @@
 import { Redirect } from "expo-router";
 import { useState } from "react";
-import {
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 
 import {
+  ZingoBrandBanner,
   ZingoButton,
   ZingoInput,
   ZingoNotice,
@@ -23,8 +17,7 @@ import { supabase } from "@/lib/supabase";
 
 export default function RiderSignInScreen() {
   const { session } = useAuth();
-  const { colors } = useZingoTheme();
-  const insets = useSafeAreaInsets();
+  const { colors, spacing } = useZingoTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,96 +50,68 @@ export default function RiderSignInScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.canvas }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <KeyboardAvoidingView
         style={{ flex: 1 }}
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          paddingHorizontal: 16,
-          paddingTop: insets.top + 16,
-          paddingBottom: Math.max(insets.bottom, 16) + 16,
-          gap: 12,
-        }}
-        keyboardShouldPersistTaps="handled"
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View
-          style={{
-            backgroundColor: colors.brand900,
-            borderRadius: 18,
-            padding: 14,
-            gap: 8,
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            padding: spacing.lg,
+            gap: spacing.md,
+            paddingBottom: spacing["3xl"],
           }}
+          keyboardShouldPersistTaps="handled"
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Image
-              source={BRAND_LOGO}
-              resizeMode="contain"
-              accessibilityLabel="ZingoDelivery logo"
-              style={{ width: 96, height: 40 }}
-            />
-            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-              <ZingoText
-                variant="title2"
-                tone="onDark"
-                numberOfLines={2}
-                style={{ fontSize: 17, lineHeight: 21 }}
-              >
-                ZingoDelivery Rider
-              </ZingoText>
-              <ZingoText variant="caption" tone="onDarkMuted">
-                Delivery partner sign in
-              </ZingoText>
-            </View>
-          </View>
-          <ZingoText variant="caption" tone="onDarkMuted">
-            Claim nearby deliveries, collect cash on delivery and track your
-            earnings across Chittagong.
+          <ZingoBrandBanner
+            logoSrc={BRAND_LOGO}
+            title="Zingo Rider"
+            subtitle="Sign in to claim nearby deliveries, collect cash on delivery and track your earnings across Chittagong."
+          />
+
+          <ZingoText variant="bodySmall" tone="muted">
+            Use the email and password approved for your Zingo rider profile.
+            New rider accounts must be activated by the Zingo admin team before
+            they can go online.
           </ZingoText>
-        </View>
 
-        <ZingoText variant="caption" tone="muted">
-          Use the email and password approved for your Zingo rider profile. New
-          rider accounts must be activated by the Zingo admin team before they
-          can go online.
-        </ZingoText>
+          <ZingoInput
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            placeholder="you@example.com"
+            label="Email address"
+            value={email}
+            onChangeText={setEmail}
+            returnKeyType="next"
+          />
+          <ZingoInput
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="password"
+            textContentType="password"
+            placeholder="Password"
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            returnKeyType="done"
+            onSubmitEditing={() => void handleSignIn()}
+          />
 
-        <ZingoInput
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType="emailAddress"
-          placeholder="you@example.com"
-          label="Email address"
-          value={email}
-          onChangeText={setEmail}
-          returnKeyType="next"
-        />
-        <ZingoInput
-          secureTextEntry
-          autoCapitalize="none"
-          autoComplete="password"
-          textContentType="password"
-          placeholder="Password"
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          returnKeyType="done"
-          onSubmitEditing={() => void handleSignIn()}
-        />
+          {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
 
-        {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
-
-        <ZingoButton
-          title={busy ? "Signing in…" : "Sign in"}
-          loading={busy}
-          disabled={busy}
-          onPress={() => void handleSignIn()}
-        />
-      </ScrollView>
-    </KeyboardAvoidingView>
+          <ZingoButton
+            title={busy ? "Signing in…" : "Sign in"}
+            loading={busy}
+            disabled={busy}
+            onPress={() => void handleSignIn()}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }

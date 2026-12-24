@@ -84,8 +84,6 @@ export default function RiderOrderDetailScreen() {
 
   const [historyOrder, setHistoryOrder] = useState<RiderHistoryRow | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyError, setHistoryError] = useState<string | null>(null);
-  const [historyRetry, setHistoryRetry] = useState(0);
   const [claiming, setClaiming] = useState(false);
 
   const poolOrder = pool.find((order) => order.id === orderId) ?? null;
@@ -105,24 +103,17 @@ export default function RiderOrderDetailScreen() {
     }
     if (poolOrder || activeOrder || tripOrder) {
       setHistoryOrder(null);
-      setHistoryError(null);
       setHistoryLoading(false);
       return;
     }
     let cancelled = false;
     setHistoryLoading(true);
-    setHistoryError(null);
     loadRiderOrderHistory(riderId, 100)
       .then((result) => {
         if (cancelled) {
           return;
         }
-        setHistoryError(result.error);
-        setHistoryOrder(
-          result.error
-            ? null
-            : (result.data.find((row) => row.id === orderId) ?? null),
-        );
+        setHistoryOrder(result.data.find((row) => row.id === orderId) ?? null);
         setHistoryLoading(false);
       })
       .catch(() => {
@@ -130,9 +121,6 @@ export default function RiderOrderDetailScreen() {
           return;
         }
         setHistoryOrder(null);
-        setHistoryError(
-          "Could not load delivery history. Check your connection and try again.",
-        );
         setHistoryLoading(false);
       });
     return () => {
@@ -141,7 +129,6 @@ export default function RiderOrderDetailScreen() {
   }, [
     orderId,
     riderId,
-    historyRetry,
     poolOrder?.id,
     activeOrder?.id,
     tripOrder?.id,
@@ -203,25 +190,6 @@ export default function RiderOrderDetailScreen() {
     return (
       <ScreenScroll>
         <ListSkeleton count={2} />
-      </ScreenScroll>
-    );
-  }
-
-  if (!poolOrder && !activeOrder && !tripOrder && historyError) {
-    return (
-      <ScreenScroll refreshing={refreshing} onRefresh={() => void refresh()}>
-        <EmptyState
-          icon="cloud-offline-outline"
-          title="Could not load this delivery"
-          body={historyError}
-          action={
-            <ZingoButton
-              title="Try again"
-              variant="secondary"
-              onPress={() => setHistoryRetry((value) => value + 1)}
-            />
-          }
-        />
       </ScreenScroll>
     );
   }
@@ -509,40 +477,6 @@ function ActiveOrderDetail({
           </View>
         </View>
 
-        {order.delivery_note ? (
-          <View
-            style={{
-              backgroundColor: colors.warningBackground,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: colors.warningBorder,
-              paddingHorizontal: 11,
-              paddingVertical: 9,
-              gap: 3,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-              <Icon
-                name="chatbubble-ellipses-outline"
-                size={14}
-                color={colors.warningForeground}
-              />
-              <ZingoText
-                variant="eyebrow"
-                style={{ color: colors.warningForeground }}
-              >
-                DELIVERY INSTRUCTIONS
-              </ZingoText>
-            </View>
-            <ZingoText
-              variant="bodySmall"
-              style={{ color: colors.warningForeground, fontWeight: "600" }}
-            >
-              {order.delivery_note}
-            </ZingoText>
-          </View>
-        ) : null}
-
         <View style={{ flexDirection: "row", gap: 8 }}>
           <StatTile
             label="Rider earning"
@@ -581,7 +515,6 @@ function ActiveOrderDetail({
           value={`${order.pickup_stops.length} ${
             order.pickup_stops.length === 1 ? "stop" : "stops"
           }`}
-          defaultOpen={!flow.pickupDone}
         >
           {order.pickup_stops.length === 0 ? (
             <ZingoText variant="bodySmall" tone="muted">
@@ -655,7 +588,7 @@ function ActiveOrderDetail({
       </ScreenScroll>
 
       <StickyFooter>
-        <ActiveOrderConfirmAction flow={flow} order={order} />
+        <ActiveOrderConfirmAction flow={flow} />
       </StickyFooter>
     </View>
   );

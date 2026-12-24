@@ -87,7 +87,7 @@ export default function EarningsScreen() {
       <ScreenScroll
         refreshing={refreshing}
         onRefresh={() => void refresh()}
-        contentStyle={{ paddingTop: 4, paddingBottom: 12, gap: 10 }}
+        contentStyle={{ paddingTop: 4, paddingBottom: 20, gap: 10 }}
       >
         {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
 
@@ -118,6 +118,11 @@ export default function EarningsScreen() {
           <ZingoText variant="title1" tone="onDark">
             {formatBdt(earnings.today.earnings)}
           </ZingoText>
+          <ZingoText variant="caption" tone="onDarkMuted">
+            Your delivery earnings, separate from the cash you collect from
+            customers.
+          </ZingoText>
+
           <View
             style={{
               flexDirection: "row",
@@ -234,6 +239,38 @@ export default function EarningsScreen() {
           />
         </View>
 
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: colors.line,
+            padding: 12,
+            gap: 8,
+          }}
+        >
+          <SectionTitle
+            title="Platform fee"
+            subtitle="Submit ৳5 for every delivery completed today"
+          />
+          <ZingoText variant="bodySmall" tone="muted">
+            {mine.earnings.deliveries_today} delivery
+            {mine.earnings.deliveries_today === 1 ? "" : "ies"} today · due ৳
+            {feeDue.toFixed(2)}
+          </ZingoText>
+          {feeError ? <ZingoNotice tone="danger">{feeError}</ZingoNotice> : null}
+          {feeSuccess ? (
+            <ZingoNotice tone="success">{feeSuccess}</ZingoNotice>
+          ) : null}
+          <ZingoButton
+            title={feeBusy ? "Submitting…" : "Submit platform fee"}
+            variant="secondary"
+            loading={feeBusy}
+            disabled={feeBusy || !riderId}
+            onPress={() => void handleSubmitPlatformFee()}
+          />
+        </View>
+
         <View style={{ gap: 8 }}>
           <SectionTitle
             title="Recent deliveries"
@@ -326,38 +363,6 @@ export default function EarningsScreen() {
             onPress={() => router.push("/earnings/history")}
           />
         </View>
-        <View
-          style={{
-            backgroundColor: colors.surface,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: colors.line,
-            padding: 12,
-            gap: 8,
-          }}
-        >
-          <SectionTitle
-            title="Platform fee"
-            subtitle="Submit ৳5 for every delivery completed today"
-          />
-          <ZingoText variant="bodySmall" tone="muted">
-            {mine.earnings.deliveries_today} delivery
-            {mine.earnings.deliveries_today === 1 ? "" : "ies"} today · due ৳
-            {feeDue.toFixed(2)}
-          </ZingoText>
-          {feeError ? <ZingoNotice tone="danger">{feeError}</ZingoNotice> : null}
-          {feeSuccess ? (
-            <ZingoNotice tone="success">{feeSuccess}</ZingoNotice>
-          ) : null}
-          <ZingoButton
-            title={feeBusy ? "Submitting…" : "Submit platform fee"}
-            variant="secondary"
-            loading={feeBusy}
-            disabled={feeBusy || !riderId}
-            onPress={() => void handleSubmitPlatformFee()}
-          />
-        </View>
-
       </ScreenScroll>
     </View>
   );
