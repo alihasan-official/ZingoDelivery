@@ -21,8 +21,9 @@ import {
   emptyStats,
   fetchRiderProfile,
   fetchZoneName,
-  loadDispatchSnapshot,
+  loadLiveSnapshot,
   loadNotifications,
+  loadSummarySnapshot,
   markAllNotificationsRead as apiMarkAllNotificationsRead,
   markNotificationRead as apiMarkNotificationRead,
   updateRiderAvailability,
@@ -32,6 +33,7 @@ import {
   attachTripDistance,
   haversineKm,
 } from "@/rider/geo";
+import { dataEqual, sameSet } from "@/rider/equality";
 import {
   ensureBackgroundRiderTracking,
   getCurrentFix,
@@ -69,6 +71,15 @@ import type {
 } from "@/rider/types";
 
 const PREFS_STORAGE_KEY = "zingo_rider_prefs_v1";
+const SUMMARY_REFRESH_MS = 60_000;
+
+function deliverySignature(mine: RiderMyOrdersPayload): string {
+  const activeIds = mine.active.map((order) => order.id).sort();
+  const deliveredIds = mine.delivered_today
+    .map((order) => order.id)
+    .sort();
+  return `${activeIds.join(",")}|${deliveredIds.join(",")}`;
+}
 
 export type AccessState =
   | "loading"
@@ -156,7 +167,10 @@ type RiderContextValue = {
   refreshing: boolean;
   error: string | null;
   lastSyncedAt: number | null;
+  summaryReady: boolean;
+  deliveryVersion: number;
   refresh: (silent?: boolean) => Promise<void>;
+  refreshSummary: (silent?: boolean) => Promise<void>;
 
   prefs: RiderPrefs;
   updatePrefs: (patch: Partial<RiderPrefs>) => void;
@@ -212,6 +226,8 @@ export function RiderProvider({ children }: { children: ReactNode }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [summaryReady, setSummaryReady] = useState(false);
+  const [deliveryVersion, setDeliveryVersion] = useState(0);
 
   const [prefs, setPrefs] = useState<RiderPrefs>(DEFAULT_PREFS);
   const [location, setLocation] = useState<RiderLocationState>(IDLE_LOCATION);
@@ -249,8 +265,15 @@ export function RiderProvider({ children }: { children: ReactNode }) {
   const dismissedIdsRef = useRef<Set<string>>(new Set());
   const seenAtRef = useRef<Map<string, number>>(new Map());
   const offersRef = useRef<OrderWithDistance[]>([]);
-  const refreshInFlightRef = useRef(false);
-  const pendingRefreshRef = useRef(false);
+  const livePromiseRef = useRef<Promise<boolean> | null>(null);
+  const liveRerunRef = useRef(false);
+  const summaryPromiseRef = useRef<Promise<boolean> | null>(null);
+  const summaryRerunRef = useRef(false);
+  const summaryReadyRef = useRef(false);
+  const lastSummaryAtRef = useRef(0);
+  const deliverySignatureRef = useRef("");
+  const syncLiveRef = useRef<() => Promise<boolean>>(async () => false);
+  const syncSummaryRef = useRef<() => Promise<boolean>>(async () => false);
   const dataGenerationRef = useRef(0);
   const dutyBusyRef = useRef(false);
   const hasLoadedRef = useRef(false);
@@ -354,6 +377,13 @@ export function RiderProvider({ children }: { children: ReactNode }) {
     dismissedIdsRef.current = new Set();
     seenAtRef.current = new Map();
     offersRef.current = [];
+    livePromiseRef.current = null;
+    liveRerunRef.current = false;
+    summaryPromiseRef.current = null;
+    summaryRerunRef.current = false;
+    summaryReadyRef.current = false;
+    lastSummaryAtRef.current = 0;
+    deliverySignatureRef.current = "";
     setOffersState([]);
     setFreshIds(new Set());
     setPool([]);
@@ -367,6 +397,8 @@ export function RiderProvider({ children }: { children: ReactNode }) {
     setNotifications([]);
     setError(null);
     setLastSyncedAt(null);
+    setSummaryReady(false);
+    setDeliveryVersion(0);
     setRefreshing(false);
     setLocation(IDLE_LOCATION);
     coordsRef.current = null;
@@ -719,207 +751,344 @@ export function RiderProvider({ children }: { children: ReactNode }) {
   const refreshRef = useRef<(silent?: boolean) => Promise<void>>(
     async () => undefined,
   );
+  const refreshSummaryRef = useRef<(silent?: boolean) => Promise<void>>(
+    async () => undefined,
+  );
+
+  const runLiveOnce = useCallback(async (): Promise<boolean> => {
+    if (!userId || accessRef.current !== "ready") {
+      return false;
+    }
+    const requestGeneration = dataGenerationRef.current;
+    try {
+      const riderCoords = coordsRef.current;
+      const currentPrefs = prefsRef.current;
+      const onlineNow = profileRef.current?.is_available === true;
+
+      const [snapshot, notificationsResult] = await Promise.all([
+        loadLiveSnapshot(),
+        loadNotifications(userId),
+      ]);
+      if (requestGeneration !== dataGenerationRef.current) {
+        // Access changed (sign-out, profile reset or account switch) while
+        // the snapshot was in flight; discard it instead of leaking data.
+        return false;
+      }
+      const now = Date.now();
+
+      const annotatedPool = onlineNow
+        ? snapshot.pool
+            .map((order) =>
+              attachDistance(order, riderCoords, currentPrefs.radiusKm),
+            )
+            .filter((order) => {
+              if (riderCoords) {
+                return order.in_radius;
+              }
+              return currentPrefs.showAllWhenNoLocation;
+            })
+            .sort((a, b) => {
+              const distanceA = a.nearest_distance_km ?? Number.POSITIVE_INFINITY;
+              const distanceB = b.nearest_distance_km ?? Number.POSITIVE_INFINITY;
+              if (distanceA !== distanceB) {
+                return distanceA - distanceB;
+              }
+              return a.created_at.localeCompare(b.created_at);
+            })
+        : [];
+
+      const annotatedTrips = onlineNow
+        ? snapshot.openTrips
+            .map((trip) =>
+              attachTripDistance(trip, riderCoords, currentPrefs.radiusKm),
+            )
+            .filter((trip) =>
+              riderCoords
+                ? trip.in_radius
+                : currentPrefs.showAllWhenNoLocation,
+            )
+            .sort((a, b) => {
+              const distanceA = a.distance_km ?? Number.POSITIVE_INFINITY;
+              const distanceB = b.distance_km ?? Number.POSITIVE_INFINITY;
+              if (distanceA !== distanceB) {
+                return distanceA - distanceB;
+              }
+              return a.created_at.localeCompare(b.created_at);
+            })
+        : [];
+
+      if (!onlineNow) {
+        initializedRef.current = false;
+        knownPoolIdsRef.current = new Set();
+        knownTripIdsRef.current = new Set();
+        seenAtRef.current = new Map();
+        if (offersRef.current.length > 0) {
+          applyOffers(() => []);
+        }
+      }
+
+      // Wait for a location fix (or the explicit no-GPS fallback) before
+      // treating the pool snapshot as the baseline, so going online does not
+      // alert on every pre-existing order once GPS arrives.
+      const baselineReady =
+        onlineNow &&
+        (riderCoords !== null || currentPrefs.showAllWhenNoLocation);
+      const isInitialSnapshot = !initializedRef.current || !baselineReady;
+      const seenAt = seenAtRef.current;
+      const fresh = new Set<string>();
+      for (const order of annotatedPool) {
+        if (!seenAt.has(order.id)) {
+          seenAt.set(order.id, isInitialSnapshot ? -1 : now);
+        }
+        const seen = seenAt.get(order.id) ?? -1;
+        if (seen >= 0 && now - seen < RIDER_DEFAULTS.offerHighlightMs) {
+          fresh.add(order.id);
+        }
+      }
+      for (const trip of annotatedTrips) {
+        if (!seenAt.has(trip.id)) {
+          seenAt.set(trip.id, isInitialSnapshot ? -1 : now);
+        }
+        const seen = seenAt.get(trip.id) ?? -1;
+        if (seen >= 0 && now - seen < RIDER_DEFAULTS.offerHighlightMs) {
+          fresh.add(trip.id);
+        }
+      }
+      if (seenAt.size > 400) {
+        for (const [key, seen] of seenAt) {
+          if (now - seen > 30 * 60 * 1000 || seen < 0) {
+            seenAt.delete(key);
+          }
+        }
+      }
+      setFreshIds((prev) => (sameSet(prev, fresh) ? prev : fresh));
+
+      const newlyDiscoveredOrders = baselineReady
+        ? annotatedPool.filter(
+            (order) =>
+              !knownPoolIdsRef.current.has(order.id) &&
+              !dismissedIdsRef.current.has(order.id),
+          )
+        : [];
+      const newlyDiscoveredTrips = baselineReady
+        ? annotatedTrips.filter(
+            (trip) => !knownTripIdsRef.current.has(trip.id),
+          )
+        : [];
+      if (baselineReady) {
+        // Keep the previous baseline while waiting for GPS again so a
+        // temporary location drop does not re-alert every known order.
+        knownPoolIdsRef.current = new Set(
+          annotatedPool.map((order) => order.id),
+        );
+        knownTripIdsRef.current = new Set(
+          annotatedTrips.map((trip) => trip.id),
+        );
+      }
+
+      if (baselineReady) {
+        initializedRef.current = true;
+      }
+      if (
+        !isInitialSnapshot &&
+        onlineNow &&
+        (newlyDiscoveredOrders.length > 0 || newlyDiscoveredTrips.length > 0)
+      ) {
+        if (currentPrefs.alertsEnabled && newlyDiscoveredOrders.length > 0) {
+          applyOffers((prev) => [
+            ...prev,
+            ...newlyDiscoveredOrders.filter(
+              (order) => !prev.some((existing) => existing.id === order.id),
+            ),
+          ]);
+        }
+        triggerOfferAlert(
+          newlyDiscoveredOrders,
+          newlyDiscoveredTrips.length,
+          currentPrefs,
+        );
+      }
+
+      setPool((prev) =>
+        dataEqual(prev, annotatedPool) ? prev : annotatedPool,
+      );
+      setRawPoolCount((prev) =>
+        prev === snapshot.pool.length ? prev : snapshot.pool.length,
+      );
+      setOpenTrips((prev) =>
+        dataEqual(prev, annotatedTrips) ? prev : annotatedTrips,
+      );
+      const nextMine = snapshot.mine;
+      const nextSignature = deliverySignature(nextMine);
+      if (
+        deliverySignatureRef.current !== "" &&
+        deliverySignatureRef.current !== nextSignature
+      ) {
+        setDeliveryVersion((value) => value + 1);
+      }
+      deliverySignatureRef.current = nextSignature;
+      setMine((prev) => (dataEqual(prev, nextMine) ? prev : nextMine));
+      setPayouts((prev) =>
+        dataEqual(prev, snapshot.payouts) ? prev : snapshot.payouts,
+      );
+      setActiveTrip((prev) =>
+        dataEqual(prev, snapshot.activeTrip) ? prev : snapshot.activeTrip,
+      );
+      setError(snapshot.error);
+      if (!notificationsResult.error) {
+        setNotifications((prev) =>
+          dataEqual(prev, notificationsResult.data)
+            ? prev
+            : notificationsResult.data,
+        );
+      }
+      setLastSyncedAt(now);
+      return true;
+    } catch {
+      if (requestGeneration === dataGenerationRef.current) {
+        setError(
+          "Could not refresh deliveries. Check your connection and try again.",
+        );
+      }
+      return false;
+    }
+  }, [userId, applyOffers, triggerOfferAlert]);
+
+  const runLive = useCallback((): Promise<boolean> => {
+    if (livePromiseRef.current) {
+      liveRerunRef.current = true;
+      return livePromiseRef.current;
+    }
+    let cycle: Promise<boolean> | null = null;
+    cycle = (async () => {
+      let ok = await runLiveOnce();
+      while (liveRerunRef.current && livePromiseRef.current === cycle) {
+        liveRerunRef.current = false;
+        if (accessRef.current !== "ready" || !userId) {
+          break;
+        }
+        ok = await runLiveOnce();
+      }
+      return ok;
+    })().finally(() => {
+      if (livePromiseRef.current === cycle) {
+        livePromiseRef.current = null;
+        liveRerunRef.current = false;
+      }
+      if (!hasLoadedRef.current) {
+        hasLoadedRef.current = true;
+        setDataLoading(false);
+        setRefreshing(false);
+      }
+    });
+    livePromiseRef.current = cycle;
+    return cycle;
+  }, [runLiveOnce, userId]);
+
+  const runSummaryOnce = useCallback(async (): Promise<boolean> => {
+    if (!userId || accessRef.current !== "ready") {
+      return false;
+    }
+    const requestGeneration = dataGenerationRef.current;
+    try {
+      const summary = await loadSummarySnapshot();
+      if (requestGeneration !== dataGenerationRef.current) {
+        return false;
+      }
+      lastSummaryAtRef.current = Date.now();
+      if (summary.earnings) {
+        const nextEarnings = summary.earnings;
+        setEarnings((prev) =>
+          dataEqual(prev, nextEarnings) ? prev : nextEarnings,
+        );
+      }
+      if (summary.stats) {
+        const nextStats = summary.stats;
+        setStats((prev) => (dataEqual(prev, nextStats) ? prev : nextStats));
+      }
+      if (summary.error) {
+        setError((prev) => prev ?? summary.error);
+      }
+      if (!summaryReadyRef.current) {
+        summaryReadyRef.current = true;
+        setSummaryReady(true);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, [userId]);
+
+  const runSummary = useCallback((): Promise<boolean> => {
+    if (summaryPromiseRef.current) {
+      summaryRerunRef.current = true;
+      return summaryPromiseRef.current;
+    }
+    let cycle: Promise<boolean> | null = null;
+    cycle = (async () => {
+      let ok = await runSummaryOnce();
+      while (summaryRerunRef.current && summaryPromiseRef.current === cycle) {
+        summaryRerunRef.current = false;
+        if (accessRef.current !== "ready" || !userId) {
+          break;
+        }
+        ok = await runSummaryOnce();
+      }
+      return ok;
+    })().finally(() => {
+      if (summaryPromiseRef.current === cycle) {
+        summaryPromiseRef.current = null;
+        summaryRerunRef.current = false;
+      }
+    });
+    summaryPromiseRef.current = cycle;
+    return cycle;
+  }, [runSummaryOnce, userId]);
 
   const refresh = useCallback(
     async (silent = false) => {
-      if (refreshInFlightRef.current) {
-        pendingRefreshRef.current = true;
-        return;
-      }
       if (!userId || accessRef.current !== "ready") {
         return;
       }
-      refreshInFlightRef.current = true;
       if (!silent) {
         setRefreshing(true);
       }
-      const requestGeneration = dataGenerationRef.current;
       try {
-        const riderCoords = coordsRef.current;
-        const currentPrefs = prefsRef.current;
-        const onlineNow = profileRef.current?.is_available === true;
-
-        const [snapshot, notificationsResult] = await Promise.all([
-          loadDispatchSnapshot(),
-          loadNotifications(userId),
-        ]);
-        if (requestGeneration !== dataGenerationRef.current) {
-          // Access changed (sign-out, profile reset or account switch) while
-          // the snapshot was in flight; discard it instead of leaking data.
-          return;
-        }
-        const now = Date.now();
-
-        const annotatedPool = onlineNow
-          ? snapshot.pool
-              .map((order) =>
-                attachDistance(order, riderCoords, currentPrefs.radiusKm),
-              )
-              .filter((order) => {
-                if (riderCoords) {
-                  return order.in_radius;
-                }
-                return currentPrefs.showAllWhenNoLocation;
-              })
-              .sort((a, b) => {
-                const distanceA = a.nearest_distance_km ?? Number.POSITIVE_INFINITY;
-                const distanceB = b.nearest_distance_km ?? Number.POSITIVE_INFINITY;
-                if (distanceA !== distanceB) {
-                  return distanceA - distanceB;
-                }
-                return a.created_at.localeCompare(b.created_at);
-              })
-          : [];
-
-        const annotatedTrips = onlineNow
-          ? snapshot.openTrips
-              .map((trip) =>
-                attachTripDistance(trip, riderCoords, currentPrefs.radiusKm),
-              )
-              .filter((trip) =>
-                riderCoords
-                  ? trip.in_radius
-                  : currentPrefs.showAllWhenNoLocation,
-              )
-              .sort((a, b) => {
-                const distanceA = a.distance_km ?? Number.POSITIVE_INFINITY;
-                const distanceB = b.distance_km ?? Number.POSITIVE_INFINITY;
-                if (distanceA !== distanceB) {
-                  return distanceA - distanceB;
-                }
-                return a.created_at.localeCompare(b.created_at);
-              })
-          : [];
-
-        if (!onlineNow) {
-          initializedRef.current = false;
-          knownPoolIdsRef.current = new Set();
-          knownTripIdsRef.current = new Set();
-          seenAtRef.current = new Map();
-          if (offersRef.current.length > 0) {
-            applyOffers(() => []);
-          }
-        }
-
-        // Wait for a location fix (or the explicit no-GPS fallback) before
-        // treating the pool snapshot as the baseline, so going online does not
-        // alert on every pre-existing order once GPS arrives.
-        const baselineReady =
-          onlineNow &&
-          (riderCoords !== null || currentPrefs.showAllWhenNoLocation);
-        const isInitialSnapshot = !initializedRef.current || !baselineReady;
-        const seenAt = seenAtRef.current;
-        const fresh = new Set<string>();
-        for (const order of annotatedPool) {
-          if (!seenAt.has(order.id)) {
-            seenAt.set(order.id, isInitialSnapshot ? -1 : now);
-          }
-          const seen = seenAt.get(order.id) ?? -1;
-          if (seen >= 0 && now - seen < RIDER_DEFAULTS.offerHighlightMs) {
-            fresh.add(order.id);
-          }
-        }
-        for (const trip of annotatedTrips) {
-          if (!seenAt.has(trip.id)) {
-            seenAt.set(trip.id, isInitialSnapshot ? -1 : now);
-          }
-          const seen = seenAt.get(trip.id) ?? -1;
-          if (seen >= 0 && now - seen < RIDER_DEFAULTS.offerHighlightMs) {
-            fresh.add(trip.id);
-          }
-        }
-        if (seenAt.size > 400) {
-          for (const [key, seen] of seenAt) {
-            if (now - seen > 30 * 60 * 1000 || seen < 0) {
-              seenAt.delete(key);
-            }
-          }
-        }
-        setFreshIds(fresh);
-
-        const newlyDiscoveredOrders = baselineReady
-          ? annotatedPool.filter(
-              (order) =>
-                !knownPoolIdsRef.current.has(order.id) &&
-                !dismissedIdsRef.current.has(order.id),
-            )
-          : [];
-        const newlyDiscoveredTrips = baselineReady
-          ? annotatedTrips.filter(
-              (trip) => !knownTripIdsRef.current.has(trip.id),
-            )
-          : [];
-        if (baselineReady) {
-          // Keep the previous baseline while waiting for GPS again so a
-          // temporary location drop does not re-alert every known order.
-          knownPoolIdsRef.current = new Set(
-            annotatedPool.map((order) => order.id),
-          );
-          knownTripIdsRef.current = new Set(
-            annotatedTrips.map((trip) => trip.id),
-          );
-        }
-
-        if (baselineReady) {
-          initializedRef.current = true;
-        }
-        if (
-          !isInitialSnapshot &&
-          onlineNow &&
-          (newlyDiscoveredOrders.length > 0 || newlyDiscoveredTrips.length > 0)
-        ) {
-          if (currentPrefs.alertsEnabled && newlyDiscoveredOrders.length > 0) {
-            applyOffers((prev) => [
-              ...prev,
-              ...newlyDiscoveredOrders.filter(
-                (order) => !prev.some((existing) => existing.id === order.id),
-              ),
-            ]);
-          }
-          triggerOfferAlert(
-            newlyDiscoveredOrders,
-            newlyDiscoveredTrips.length,
-            currentPrefs,
-          );
-        }
-
-        setPool(annotatedPool);
-        setRawPoolCount(snapshot.pool.length);
-        setOpenTrips(annotatedTrips);
-        setMine(snapshot.mine);
-        setPayouts(snapshot.payouts);
-        setActiveTrip(snapshot.activeTrip);
-        setEarnings(snapshot.earnings);
-        setStats(snapshot.stats);
-        setError(snapshot.error);
-        if (!notificationsResult.error) {
-          setNotifications(notificationsResult.data);
-        }
-        setLastSyncedAt(now);
-      } catch {
-        setError("Could not refresh deliveries. Check your connection and try again.");
+        await Promise.all([runLive(), runSummary()]);
       } finally {
-        refreshInFlightRef.current = false;
         if (!silent) {
           setRefreshing(false);
         }
-        if (!hasLoadedRef.current) {
-          hasLoadedRef.current = true;
-          setDataLoading(false);
+      }
+    },
+    [userId, runLive, runSummary],
+  );
+
+  const refreshSummary = useCallback(
+    async (silent = false) => {
+      if (!userId || accessRef.current !== "ready") {
+        return;
+      }
+      if (!silent) {
+        setRefreshing(true);
+      }
+      try {
+        await runSummary();
+      } finally {
+        if (!silent) {
           setRefreshing(false);
-        }
-        if (pendingRefreshRef.current) {
-          pendingRefreshRef.current = false;
-          void refreshRef.current(true);
         }
       }
     },
-    [userId, applyOffers, triggerOfferAlert],
+    [userId, runSummary],
   );
 
   useEffect(() => {
     refreshRef.current = refresh;
-  }, [refresh]);
+    refreshSummaryRef.current = refreshSummary;
+    syncLiveRef.current = runLive;
+    syncSummaryRef.current = runSummary;
+  }, [refresh, refreshSummary, runLive, runSummary]);
 
   // -------------------------------------------------------------------------
   // Duty toggle
@@ -1074,7 +1243,10 @@ export function RiderProvider({ children }: { children: ReactNode }) {
     }
     const interval = setInterval(() => {
       if (AppState.currentState === "active") {
-        void refreshRef.current(true);
+        void syncLiveRef.current();
+        if (Date.now() - lastSummaryAtRef.current >= SUMMARY_REFRESH_MS) {
+          void syncSummaryRef.current();
+        }
       }
     }, RIDER_DEFAULTS.pollIntervalMs);
     return () => {
@@ -1088,7 +1260,10 @@ export function RiderProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (accessRef.current === "ready") {
-        void refreshRef.current(true);
+        void syncLiveRef.current();
+        if (Date.now() - lastSummaryAtRef.current >= SUMMARY_REFRESH_MS) {
+          void syncSummaryRef.current();
+        }
       }
       if (trackingWantedRef.current && !watchActiveRef.current) {
         void startTracking({ requestPermission: false });
@@ -1115,7 +1290,7 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       return;
     }
     locationRefreshRef.current = { coords: current, at: now };
-    void refreshRef.current(true);
+    void syncLiveRef.current();
   }, [location.coords, online, access]);
 
   // -------------------------------------------------------------------------
@@ -1181,6 +1356,15 @@ export function RiderProvider({ children }: { children: ReactNode }) {
     [applyOffers],
   );
 
+  const refreshStable = useCallback(
+    (silent?: boolean) => refreshRef.current(silent ?? false),
+    [],
+  );
+  const refreshSummaryStable = useCallback(
+    (silent?: boolean) => refreshSummaryRef.current(silent ?? false),
+    [],
+  );
+
   const unreadCount = useMemo(
     () => notifications.filter((notification) => !notification.is_read).length,
     [notifications],
@@ -1205,7 +1389,10 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       refreshing,
       error,
       lastSyncedAt,
-      refresh: (silent?: boolean) => refreshRef.current(silent ?? false),
+      summaryReady,
+      deliveryVersion,
+      refresh: refreshStable,
+      refreshSummary: refreshSummaryStable,
       prefs,
       updatePrefs,
       location,
@@ -1245,6 +1432,10 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       refreshing,
       error,
       lastSyncedAt,
+      summaryReady,
+      deliveryVersion,
+      refreshStable,
+      refreshSummaryStable,
       prefs,
       updatePrefs,
       location,

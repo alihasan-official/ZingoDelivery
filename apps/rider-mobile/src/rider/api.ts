@@ -824,34 +824,39 @@ async function fetchPoolOrders(): Promise<{
   return { orders: parsePoolOrders(pool.data), error: null };
 }
 
-export type DispatchSnapshot = {
+export type LiveSnapshot = {
   pool: RiderPoolOrder[];
   mine: RiderMyOrdersPayload;
   payouts: RiderPayouts;
   openTrips: RiderOpenTrip[];
   activeTrip: RiderTrip | null;
-  earnings: RiderEarningsSummary;
-  stats: RiderStats;
   error: string | null;
 };
 
-export async function loadDispatchSnapshot(): Promise<DispatchSnapshot> {
+export type SummarySnapshot = {
+  /** Null when this call failed so a transient error never wipes shown figures. */
+  earnings: RiderEarningsSummary | null;
+  stats: RiderStats | null;
+  error: string | null;
+};
+
+/**
+ * Live dispatch data polled every 15 seconds. Open trips stay in this tier so
+ * order and trip alerts are never delayed.
+ */
+export async function loadLiveSnapshot(): Promise<LiveSnapshot> {
   const [
     poolResult,
     mineResult,
     payoutsResult,
     openTripsResult,
     activeTripResult,
-    earningsResult,
-    statsResult,
   ] = await Promise.all([
     fetchPoolOrders(),
     supabase.rpc("get_rider_my_orders"),
     supabase.rpc("get_rider_payouts"),
     supabase.rpc("get_open_trips"),
     supabase.rpc("get_rider_active_trip"),
-    supabase.rpc("get_rider_earnings_summary"),
-    supabase.rpc("get_rider_stats"),
   ]);
 
   const payouts = payoutsResult.error
@@ -881,12 +886,9 @@ export async function loadDispatchSnapshot(): Promise<DispatchSnapshot> {
     ? null
     : parseRiderTrip(activeTripResult.data);
 
-  const errors = [
-    poolResult.error,
-    mineResult.error,
-    earningsResult.error,
-    statsResult.error,
-  ].filter((value): value is string => Boolean(value));
+  const errors = [poolResult.error, mineResult.error].filter(
+    (value): value is string => Boolean(value),
+  );
 
   return {
     pool,
@@ -900,9 +902,25 @@ export async function loadDispatchSnapshot(): Promise<DispatchSnapshot> {
     payouts,
     openTrips,
     activeTrip,
-    earnings: earningsResult.error ? emptyEarningsSummary() : parseEarningsSummary(earningsResult.data),
-    stats: statsResult.error ? emptyStats() : parseStats(statsResult.data),
     error: errors.length > 0 ? errors[0] : null,
+  };
+}
+
+/** Earnings and rating summary refreshed every 60 seconds and on demand. */
+export async function loadSummarySnapshot(): Promise<SummarySnapshot> {
+  const [earningsResult, statsResult] = await Promise.all([
+    supabase.rpc("get_rider_earnings_summary"),
+    supabase.rpc("get_rider_stats"),
+  ]);
+  const firstError = earningsResult.error ?? statsResult.error;
+  return {
+    earnings: earningsResult.error
+      ? null
+      : parseEarningsSummary(earningsResult.data),
+    stats: statsResult.error ? null : parseStats(statsResult.data),
+    error: firstError
+      ? errorMessage(firstError, "Could not load rider summary.")
+      : null,
   };
 }
 

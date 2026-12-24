@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
 
 import {
@@ -35,12 +35,19 @@ export default function EarningsScreen() {
     stats,
     refreshing,
     refresh,
+    refreshSummary,
     error,
     showToast,
   } = useRider();
   const { colors } = useZingoTheme();
   const router = useRouter();
   const riderId = session?.user.id ?? null;
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshSummary(true);
+    }, [refreshSummary]),
+  );
 
   const [feeBusy, setFeeBusy] = useState(false);
   const [feeError, setFeeError] = useState<string | null>(null);
