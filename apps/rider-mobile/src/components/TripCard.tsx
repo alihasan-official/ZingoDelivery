@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { View } from "react-native";
 
 import {
@@ -17,7 +18,7 @@ import {
 import type { TripWithDistance } from "@/rider/types";
 
 /** Compact multi-order delivery trip offer in the Available pool. */
-export function TripCard({
+export const TripCard = memo(function TripCard({
   trip,
   fresh = false,
   onClaim,
@@ -168,7 +169,7 @@ export function TripCard({
       />
     </View>
   );
-}
+});
 
 function Chip({
   icon,

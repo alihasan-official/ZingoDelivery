@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Pressable, View } from "react-native";
 
 import {
@@ -18,7 +19,7 @@ import {
 import type { OrderWithDistance } from "@/rider/types";
 
 /** Compact nearby pool offer card shown on Orders, Home and the offer sheet. */
-export function OrderCard({
+export const OrderCard = memo(function OrderCard({
   order,
   fresh = false,
   onOpen,
@@ -267,7 +268,7 @@ export function OrderCard({
       ) : null}
     </View>
   );
-}
+});
 
 function MetaChip({
   icon,

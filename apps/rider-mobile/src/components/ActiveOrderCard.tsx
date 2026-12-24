@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { View } from "react-native";
 
 import {
@@ -18,7 +19,7 @@ import { activeOrderStage } from "@/lib/riderFlow";
 import type { RiderActiveOrder } from "@/rider/types";
 
 /** Compact card for an accepted or in-progress single delivery order. */
-export function ActiveOrderCard({
+export const ActiveOrderCard = memo(function ActiveOrderCard({
   order,
   onOpen,
 }: {
@@ -164,7 +165,7 @@ export function ActiveOrderCard({
       />
     </View>
   );
-}
+});
 
 function Meta({
   icon,
