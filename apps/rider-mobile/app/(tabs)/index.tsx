@@ -12,7 +12,6 @@ import {
   Icon,
   ScreenHeader,
   ScreenScroll,
-  StatTile,
   TextAction,
 } from "@/components/ui";
 import { APP_IDENTITY } from "@/config";
@@ -41,6 +40,7 @@ export default function HomeScreen() {
     activeTrip,
     earnings,
     stats,
+    summaryReady,
     loading,
     refreshing,
     refresh,
@@ -72,6 +72,17 @@ export default function HomeScreen() {
     0,
   );
   const gpsReady = location.coords !== null;
+
+  const todayEarnings = summaryReady
+    ? earnings.today.earnings
+    : mine.earnings.today;
+  const todayCount = summaryReady
+    ? earnings.today.count
+    : mine.earnings.deliveries_today;
+  const weekEarnings = summaryReady
+    ? earnings.last7.earnings
+    : mine.earnings.week;
+  const weekCount = summaryReady ? earnings.last7.count : mine.earnings.deliveries_week;
 
   async function toggleDuty(nextOnline: boolean) {
     if (dutyBusy) {
@@ -157,8 +168,6 @@ export default function HomeScreen() {
         onRefresh={() => void refresh()}
         contentStyle={{ paddingTop: 4, paddingBottom: 20, gap: 10 }}
       >
-        {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
-
         {/* Duty switch */}
         <View
           style={{
@@ -167,8 +176,8 @@ export default function HomeScreen() {
             borderWidth: online ? 0 : 1,
             borderColor: colors.line,
             paddingHorizontal: 14,
-            paddingVertical: 12,
-            gap: 9,
+            paddingVertical: 11,
+            gap: 8,
           }}
         >
           <View
@@ -309,34 +318,89 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Daily stats */}
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <StatTile
-            label="Today"
-            value={formatBdt(earnings.today.earnings)}
-            hint={`${earnings.today.count} delivered`}
-            icon="wallet-outline"
-            tone="brand"
-          />
-          <StatTile
-            label="Deliveries"
-            value={String(earnings.today.count)}
-            hint="today"
-            icon="checkmark-done-outline"
-          />
-          <StatTile
-            label="Rating"
-            value={
-              stats.rating_avg !== null
-                ? `${stats.rating_avg.toFixed(1)} ★`
-                : "New"
-            }
-            hint={`${stats.rating_count} ${
-              stats.rating_count === 1 ? "rating" : "ratings"
-            }`}
-            icon="star-outline"
-            tone="amber"
-          />
+        {/* Compact earnings strip */}
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: colors.line,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            gap: 6,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
+            <View style={{ flex: 1.25, minWidth: 0, gap: 1 }}>
+              <ZingoText
+                variant="caption"
+                tone="muted"
+                numberOfLines={1}
+                style={{ fontSize: 10.5 }}
+              >
+                Today
+              </ZingoText>
+              <ZingoText
+                variant="price"
+                numberOfLines={1}
+                style={{ fontSize: 20, color: colors.content }}
+              >
+                {formatBdt(todayEarnings)}
+              </ZingoText>
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+              <ZingoText
+                variant="caption"
+                tone="muted"
+                numberOfLines={1}
+                style={{ fontSize: 10.5 }}
+              >
+                Deliveries
+              </ZingoText>
+              <ZingoText
+                variant="cardTitle"
+                numberOfLines={1}
+                style={{ fontSize: 15 }}
+              >
+                {summaryReady ? String(todayCount) : "—"}
+              </ZingoText>
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+              <ZingoText
+                variant="caption"
+                tone="muted"
+                numberOfLines={1}
+                style={{ fontSize: 10.5 }}
+              >
+                Rating
+              </ZingoText>
+              <ZingoText
+                variant="cardTitle"
+                numberOfLines={1}
+                style={{ fontSize: 15 }}
+              >
+                {summaryReady
+                  ? stats.rating_avg !== null
+                    ? `${stats.rating_avg.toFixed(1)} ★`
+                    : "New"
+                  : "—"}
+              </ZingoText>
+            </View>
+          </View>
+          <ZingoText
+            variant="caption"
+            tone="muted"
+            numberOfLines={1}
+            style={{ fontSize: 11 }}
+          >
+            This week {formatBdt(weekEarnings)} · {weekCount}{" "}
+            {weekCount === 1 ? "delivery" : "deliveries"}
+            {summaryReady
+              ? ` · ${stats.rating_count} ${
+                  stats.rating_count === 1 ? "rating" : "ratings"
+                }`
+              : ""}
+          </ZingoText>
         </View>
 
         {/* Active delivery summary */}
@@ -409,7 +473,7 @@ export default function HomeScreen() {
                   <ZingoText
                     variant="caption"
                     tone="muted"
-                    numberOfLines={2}
+                    numberOfLines={1}
                     style={{ fontSize: 11, color: colors.brand800 }}
                   >
                     {activeStage.nextAction}
@@ -582,9 +646,7 @@ export default function HomeScreen() {
                 numberOfLines={1}
                 style={{ fontWeight: "800", fontSize: 13.5 }}
               >
-                {!online
-                  ? "Nearby orders locked"
-                  : "No nearby orders yet"}
+                {!online ? "Nearby orders locked" : "No nearby orders yet"}
               </ZingoText>
               <ZingoText
                 variant="caption"
@@ -597,7 +659,9 @@ export default function HomeScreen() {
                   : `Nothing inside ${prefs.radiusKm} km right now`}
               </ZingoText>
             </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 2 }}
+            >
               <ZingoText
                 variant="label"
                 style={{ color: colors.brand700, fontSize: 11.5 }}
@@ -608,6 +672,8 @@ export default function HomeScreen() {
             </View>
           </Pressable>
         )}
+
+        {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
 
         <ZingoText
           variant="caption"
