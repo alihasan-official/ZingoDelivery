@@ -5,6 +5,7 @@ import {
   ZingoBadge,
   ZingoButton,
   ZingoNotice,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -98,7 +99,7 @@ export default function EarningsHistoryScreen() {
       onRefresh={() => void handleRefresh()}
       contentStyle={{ paddingBottom: 32, gap: 10 }}
     >
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <ZingoFlex direction="row" spacing={8}>
         <StatTile
           label="Delivered payout"
           value={formatBdt(deliveredEarnings)}
@@ -115,7 +116,7 @@ export default function EarningsHistoryScreen() {
           icon="cash-outline"
           tone="amber"
         />
-      </View>
+      </ZingoFlex>
 
       <ZingoText variant="caption" tone="subtle">
         Totals are calculated from the {rows.length} most recent completed and
@@ -233,7 +234,7 @@ function HistoryCard({
         />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <ZingoFlex direction="row" spacing={6} alignItems="center">
           <ZingoText
             variant="eyebrow"
             tone={isCancelled ? "muted" : "brand"}
@@ -244,7 +245,7 @@ function HistoryCard({
           <ZingoBadge tone={orderStatusTone(row.status)}>
             {orderStatusLabel(row.status)}
           </ZingoBadge>
-        </View>
+        </ZingoFlex>
         <ZingoText variant="caption" tone="muted" numberOfLines={1}>
           {row.delivery_address ||
             (isCancelled ? "Cancelled order" : "Delivered order")}

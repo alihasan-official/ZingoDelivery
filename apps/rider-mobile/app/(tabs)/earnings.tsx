@@ -6,6 +6,7 @@ import {
   ZingoBadge,
   ZingoButton,
   ZingoNotice,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -152,7 +153,7 @@ export default function EarningsScreen() {
           </View>
         </View>
 
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <ZingoFlex direction="row" spacing={8}>
           <StatTile
             label="Completed"
             value={String(stats.total_deliveries)}
@@ -178,7 +179,7 @@ export default function EarningsScreen() {
             hint="cash returned"
             icon="business-outline"
           />
-        </View>
+        </ZingoFlex>
 
         <View
           style={{

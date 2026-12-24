@@ -23,6 +23,7 @@ import {
   ZingoBadge,
   ZingoButton,
   ZingoNotice,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -681,7 +682,7 @@ export default function OrdersScreen() {
             />
           </View>
 
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <ZingoFlex direction="row" spacing={8} alignItems="center">
             <View style={{ flex: 1 }}>
               <SegmentedControl<PoolTab>
                 options={[
@@ -700,7 +701,7 @@ export default function OrdersScreen() {
                 accessibilityLabel={`Filter and sort nearby orders. Currently sorted by ${SORT_LABELS[sort]}.`}
               />
             ) : null}
-          </View>
+          </ZingoFlex>
         </>
       ) : null}
     </View>

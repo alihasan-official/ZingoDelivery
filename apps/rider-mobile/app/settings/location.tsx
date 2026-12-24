@@ -4,6 +4,7 @@ import { View } from "react-native";
 import {
   ZingoBadge,
   ZingoNotice,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -75,12 +76,12 @@ export default function LocationSettingsScreen() {
             gap: 8,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+          <ZingoFlex direction="row" spacing={7} alignItems="center">
             <Icon name="location-outline" size={18} color={colors.brand700} />
             <ZingoText variant="body" style={{ fontWeight: "800" }}>
               Location status
             </ZingoText>
-          </View>
+          </ZingoFlex>
           <ZingoBadge tone={locationTone}>{locationText}</ZingoBadge>
         </View>
 

@@ -6,6 +6,7 @@ import {
   ZingoButton,
   ZingoInput,
   ZingoNotice,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -154,7 +155,7 @@ export default function DepositScreen() {
         onRefresh={() => void handleRefresh()}
         contentStyle={{ paddingBottom: 32, gap: 10 }}
       >
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <ZingoFlex direction="row" spacing={8}>
         <StatTile
           label="COD cash in hand"
           value={formatBdt(pendingCash)}
@@ -168,7 +169,7 @@ export default function DepositScreen() {
           hint={`${deposits.filter((d) => d.status === "pending").length} pending`}
           icon="hourglass-outline"
         />
-      </View>
+      </ZingoFlex>
 
       <Card tone="amber" style={{ gap: 4 }}>
         <ZingoText variant="eyebrow" style={{ color: "#92400E" }}>
