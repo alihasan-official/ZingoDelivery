@@ -27,6 +27,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import {
   IonIcon,
   ListIcon,
+  Skeleton,
   type CustomerIconName,
 } from "@/components/customer-ui";
 import {
@@ -606,9 +607,10 @@ export default function NewDeliveryScreen() {
         <ZingoSectionHeader title="Delivery fee" />
         <ZingoCard style={{ gap: 10, padding: 16 }}>
           {distance.status === "loading" ? (
-            <ZingoText variant="bodySmall" tone="muted">
-              Calculating route distance…
-            </ZingoText>
+            <View style={{ gap: 8 }}>
+              <Skeleton width="58%" height={12} />
+              <Skeleton width="36%" height={20} radius={10} />
+            </View>
           ) : null}
           {distance.status === "error" ? (
             <ZingoNotice>{distance.message}</ZingoNotice>

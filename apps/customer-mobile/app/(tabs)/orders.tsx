@@ -18,6 +18,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import {
   IonIcon,
   ListIcon,
+  ListSkeleton,
   ScreenTitle,
   StatusBadge,
 } from "@/components/customer-ui";
@@ -249,11 +250,7 @@ export default function OrdersScreen() {
       {error ? <ZingoNotice>{error}</ZingoNotice> : null}
 
       {loading && orders.length === 0 ? (
-        <ZingoCard>
-          <ZingoText variant="bodySmall" tone="muted">
-            Loading your deliveries…
-          </ZingoText>
-        </ZingoCard>
+        <ListSkeleton count={3} />
       ) : null}
 
       {!loading && !error && filtered.length === 0 ? (

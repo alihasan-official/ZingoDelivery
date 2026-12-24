@@ -27,7 +27,12 @@ import {
 } from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
-import { IonIcon, ListIcon, ScreenTitle } from "@/components/customer-ui";
+import {
+  IonIcon,
+  ListIcon,
+  ListSkeleton,
+  ScreenTitle,
+} from "@/components/customer-ui";
 import {
   deleteCustomerAddress,
   saveCustomerAddress,
@@ -560,11 +565,7 @@ export default function AddressesScreen() {
         {notice ? <ZingoNotice tone="success">{notice}</ZingoNotice> : null}
 
         {loading && addresses.length === 0 ? (
-          <ZingoCard>
-            <ZingoText variant="bodySmall" tone="muted">
-              Loading your addresses…
-            </ZingoText>
-          </ZingoCard>
+          <ListSkeleton count={2} />
         ) : null}
 
         {!loading && addresses.length === 0 ? (
