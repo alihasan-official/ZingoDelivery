@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Image,
   PanResponder,
@@ -116,6 +124,36 @@ function markerPalette(kind: MapMarkerKind): {
   }
 }
 
+const TileImage = memo(function TileImage({
+  uri,
+  left,
+  top,
+  onError,
+}: {
+  uri: string;
+  left: number;
+  top: number;
+  onError: () => void;
+}) {
+  // Keep the source array identity stable per URI so panning never re-fetches
+  // unchanged tiles. Array source is required on Android to forward headers.
+  const source = useMemo(() => [{ uri, headers: TILE_HEADERS }], [uri]);
+  return (
+    <Image
+      source={source}
+      onError={onError}
+      fadeDuration={0}
+      style={{
+        position: "absolute",
+        left,
+        top,
+        width: TILE_SIZE,
+        height: TILE_SIZE,
+      }}
+    />
+  );
+});
+
 /**
  * Embedded, pannable OpenStreetMap surface built from raster tiles with plain
  * React Native primitives. Pins, the search-radius ring and the rider position
@@ -163,6 +201,8 @@ export function TileMap({
 
   const viewRef = useRef<Coords | null>(center);
   const gestureStartRef = useRef<Coords | null>(null);
+  const pendingViewRef = useRef<Coords | null>(null);
+  const frameRef = useRef<number | null>(null);
 
   useEffect(() => {
     viewRef.current = view;
@@ -181,6 +221,41 @@ export function TileMap({
   useEffect(() => {
     setTileErrors(0);
   }, [view?.lat, view?.lng, zoom]);
+
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+      pendingViewRef.current = null;
+    },
+    [],
+  );
+
+  const commitPendingView = useCallback(() => {
+    frameRef.current = null;
+    const pending = pendingViewRef.current;
+    pendingViewRef.current = null;
+    if (pending) {
+      setView(pending);
+      setUserMoved(true);
+    }
+  }, []);
+
+  const finishGesture = useCallback(() => {
+    gestureStartRef.current = null;
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+    const pending = pendingViewRef.current;
+    pendingViewRef.current = null;
+    if (pending) {
+      setView(pending);
+      setUserMoved(true);
+    }
+  }, []);
 
   const panResponder = useMemo(
     () =>
@@ -204,18 +279,18 @@ export function TileMap({
             { x: startPoint.x - gesture.dx, y: startPoint.y - gesture.dy },
             zoom,
           );
+          // Native pan events can fire several times per frame. Keep only the
+          // latest target and commit at most one state update per animation frame.
           viewRef.current = next;
-          setView(next);
-          setUserMoved(true);
+          pendingViewRef.current = next;
+          if (frameRef.current === null) {
+            frameRef.current = requestAnimationFrame(commitPendingView);
+          }
         },
-        onPanResponderRelease: () => {
-          gestureStartRef.current = null;
-        },
-        onPanResponderTerminate: () => {
-          gestureStartRef.current = null;
-        },
+        onPanResponderRelease: finishGesture,
+        onPanResponderTerminate: finishGesture,
       }),
-    [panAllDirections, zoom],
+    [panAllDirections, zoom, commitPendingView, finishGesture],
   );
 
   function onLayout(event: LayoutChangeEvent) {
@@ -227,11 +302,20 @@ export function TileMap({
 
   function recenter() {
     if (center) {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+      pendingViewRef.current = null;
       viewRef.current = center;
       setView(center);
       setUserMoved(false);
     }
   }
+
+  const onTileError = useCallback(() => {
+    setTileErrors((count) => count + 1);
+  }, []);
 
   function changeZoom(delta: number) {
     setZoom((current) => clamp(current + delta, MIN_ZOOM, MAX_ZOOM));
@@ -268,7 +352,7 @@ export function TileMap({
     const maxTile = 2 ** zoom;
     const result: Array<{
       key: string;
-      source: Array<{ uri: string; headers: typeof TILE_HEADERS }>;
+      uri: string;
       left: number;
       top: number;
     }> = [];
@@ -283,8 +367,7 @@ export function TileMap({
           .replace("{y}", String(y));
         result.push({
           key: `${zoom}/${wrappedX}/${y}`,
-          // Array source is required on Android so RN forwards the headers.
-          source: [{ uri, headers: TILE_HEADERS }],
+          uri,
           left: x * TILE_SIZE - projection.topLeft.x,
           top: y * TILE_SIZE - projection.topLeft.y,
         });
@@ -389,18 +472,12 @@ export function TileMap({
       {...panResponder.panHandlers}
     >
       {tiles.map((tile) => (
-        <Image
+        <TileImage
           key={tile.key}
-          source={tile.source}
-          onError={() => setTileErrors((count) => count + 1)}
-          fadeDuration={0}
-          style={{
-            position: "absolute",
-            left: tile.left,
-            top: tile.top,
-            width: TILE_SIZE,
-            height: TILE_SIZE,
-          }}
+          uri={tile.uri}
+          left={tile.left}
+          top={tile.top}
+          onError={onTileError}
         />
       ))}
 
