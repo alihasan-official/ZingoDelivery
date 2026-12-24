@@ -18,6 +18,7 @@ export const ZINGO_COMPONENTS = tokens.components;
 export const ZINGO_ICONOGRAPHY = tokens.iconography;
 export const ZINGO_ROLE_THEMES = tokens.roles;
 export const ZINGO_ANDROID = tokens.android;
+export const ZINGO_IOS = tokens.ios;
 export const ZINGO_ACCESSIBILITY = tokens.accessibility;
 
 export type ZingoCustomerTheme = (typeof tokens.roles)["customer"];
@@ -40,24 +41,24 @@ export const ZINGO_MOBILE_COLORS = {
   brand800: tokens.colors.brand["800"],
   brand900: tokens.colors.brand["900"],
   brand950: tokens.colors.brand["950"],
-  // iOS-inspired grouped surfaces and labels. Kept separate from the web token
-  // palette so the storefront keeps its existing brand colours.
-  canvas: "#F2F2F7",
-  surface: "#FFFFFF",
-  surface2: "#EFEFF4",
-  line: "#E5E5EA",
-  separator: "#D1D1D6",
-  fill: "#E9E9EB",
-  content: "#1C1C1E",
-  muted: "#636366",
-  subtle: "#6C6C70",
-  placeholder: "#8E8E93",
-  ink: "#000000",
-  white: "#FFFFFF",
-  iosBlue: "#007AFF",
-  iosGreen: "#34C759",
-  iosOrange: "#FF9500",
-  iosRed: "#FF3B30",
+  // iOS-inspired grouped surfaces and labels, sourced from tokens.ios so the
+  // mobile palette stays in sync with the single token source of truth.
+  canvas: tokens.ios.systemColors.groupBackground,
+  surface: tokens.ios.systemColors.background,
+  surface2: tokens.ios.systemColors.secondaryBackground,
+  line: tokens.ios.systemColors.separator,
+  separator: tokens.ios.systemColors.separatorInactive,
+  fill: tokens.ios.systemColors.fill,
+  content: tokens.ios.systemColors.label,
+  muted: tokens.ios.systemColors.labelSecondary,
+  subtle: tokens.ios.systemColors.subtle,
+  placeholder: tokens.ios.systemColors.placeholder,
+  ink: tokens.ios.systemColors.ink,
+  white: tokens.ios.systemColors.background,
+  iosBlue: tokens.ios.systemColors.blue,
+  iosGreen: tokens.ios.systemColors.green,
+  iosOrange: tokens.ios.systemColors.orange,
+  iosRed: tokens.ios.systemColors.red,
   danger: tokens.colors.status.danger.foreground,
   dangerBackground: tokens.colors.status.danger.background,
   dangerBorder: tokens.colors.status.danger.border,

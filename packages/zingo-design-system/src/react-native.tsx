@@ -29,6 +29,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
+  ZINGO_IOS,
   ZINGO_MOBILE_COLORS,
   ZINGO_MOBILE_SPACING,
   ZINGO_RADII,
@@ -318,6 +319,70 @@ export function ZingoScrollScreen({
   );
 }
 
+type FlexDirection = "row" | "column" | "column-reverse" | "row-reverse";
+
+type ZingoFlexProps = {
+  direction?: FlexDirection;
+  spacing?: number;
+  children: ReactNode;
+  alignItems?:
+    | "flex-start"
+    | "flex-end"
+    | "center"
+    | "stretch"
+    | "baseline";
+  justifyContent?:
+    | "flex-start"
+    | "flex-end"
+    | "center"
+    | "space-between"
+    | "space-around"
+    | "space-evenly";
+  style?: StyleProp<ViewStyle>;
+};
+
+export function ZingoFlex({
+  direction = "row",
+  spacing,
+  children,
+  alignItems = "stretch",
+  justifyContent = "flex-start",
+  style,
+}: ZingoFlexProps) {
+  const { spacing: themeSpacing } = useZingoTheme();
+  const gap = spacing ?? themeSpacing.sm;
+  return (
+    <View
+      style={[
+        {
+          flexDirection: direction,
+          alignItems,
+          justifyContent,
+          gap,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Breakpoint hooks for the Apple-inspired (iOS HIG) layout system.
+ * Thresholds come from tokens.ios.breakpoints so the web and native
+ * scales stay in sync.
+ */
+export function useIsHandset(): boolean {
+  const { width } = useWindowDimensions();
+  return width <= ZINGO_IOS.breakpoints.handsetMax;
+}
+
+export function useIsTablet(): boolean {
+  const { width } = useWindowDimensions();
+  return width >= ZINGO_IOS.breakpoints.tabletMin;
+}
+
 export function ZingoCard({
   children,
   style,
@@ -344,7 +409,7 @@ export function ZingoCard({
   );
 }
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "tinted";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "tinted" | "outline" | "link";
 type ButtonSize = "sm" | "md" | "lg";
 
 export function ZingoButton({
@@ -376,6 +441,7 @@ export function ZingoButton({
       pressed: string;
       foreground: string;
       border: string;
+      borderWidth?: number;
       shadow?: boolean;
     }
   > = {
@@ -403,6 +469,20 @@ export function ZingoButton({
       pressed: colors.surface2,
       foreground: colors.brand700,
       border: "transparent",
+    },
+    outline: {
+      background: "transparent",
+      pressed: colors.surface,
+      foreground: colors.brand700,
+      border: colors.brand700,
+      borderWidth: 1,
+    },
+    link: {
+      background: "transparent",
+      pressed: "transparent",
+      foreground: colors.iosBlue,
+      border: "transparent",
+      borderWidth: 0,
     },
     danger: {
       background: colors.dangerBackground,
@@ -435,6 +515,7 @@ export function ZingoButton({
             ? activePalette.pressed
             : activePalette.background,
           borderColor: activePalette.border,
+          borderWidth: activePalette.borderWidth ?? 1,
         },
         activePalette.shadow && !isDisabled ? styles.buttonShadow : null,
         pressed && !isDisabled ? styles.buttonPressed : null,
