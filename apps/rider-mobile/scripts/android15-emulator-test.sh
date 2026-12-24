@@ -10,8 +10,8 @@ set -euo pipefail
 : "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
 
 readonly PACKAGE_NAME="com.deliveryhobe.rider"
-readonly APK="$GITHUB_WORKSPACE/apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Release.apk"
-readonly REPORT="$GITHUB_WORKSPACE/apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Verification.txt"
+readonly APK="$GITHUB_WORKSPACE/apps/rider-mobile/dist/Zingo-Rider-Android15-Release.apk"
+readonly REPORT="$GITHUB_WORKSPACE/apps/rider-mobile/dist/Zingo-Rider-Android15-Verification.txt"
 readonly LOGCAT="$GITHUB_WORKSPACE/apps/rider-mobile/dist/android15-emulator-logcat.txt"
 readonly INSTALL_LOG="$GITHUB_WORKSPACE/apps/rider-mobile/dist/android15-install.log"
 

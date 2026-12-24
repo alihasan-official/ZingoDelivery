@@ -38,7 +38,7 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL || 'https://igdmsrigpymmdtbbwaih.supabase.co' }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_vX2dIbAO4T5csoNfkf2hxA_ZuA0Lshk' }}
       RELEASE_TAG: rider-v0.3.0
-      APK_NAME: DeliveryHobe-Rider-Android15-Release.apk
+      APK_NAME: Zingo-Rider-Android15-Release.apk
     steps:
       - uses: actions/checkout@v4
 
@@ -233,7 +233,7 @@ jobs:
           BUILD_TOOLS="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/build-tools/36.0.0"
           mkdir -p dist
           APK="dist/$APK_NAME"
-          REPORT="dist/DeliveryHobe-Rider-Android15-Verification.txt"
+          REPORT="dist/Zingo-Rider-Android15-Verification.txt"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK"
 
           unzip -tq "$APK" > "$RUNNER_TEMP/unzip-check.txt"
@@ -395,7 +395,7 @@ jobs:
           path: |
             apps/rider-mobile/dist/android15-emulator-logcat.txt
             apps/rider-mobile/dist/android15-install.log
-            apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Verification.txt
+            apps/rider-mobile/dist/Zingo-Rider-Android15-Verification.txt
           if-no-files-found: ignore
           retention-days: 14
 
@@ -404,9 +404,9 @@ jobs:
         with:
           name: zingo-rider-android15-release
           path: |
-            apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Release.apk
-            apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Release.apk.sha256
-            apps/rider-mobile/dist/DeliveryHobe-Rider-Android15-Verification.txt
+            apps/rider-mobile/dist/Zingo-Rider-Android15-Release.apk
+            apps/rider-mobile/dist/Zingo-Rider-Android15-Release.apk.sha256
+            apps/rider-mobile/dist/Zingo-Rider-Android15-Verification.txt
           if-no-files-found: error
           retention-days: 30
 
@@ -417,7 +417,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="dist/$APK_NAME"
-          REPORT="dist/DeliveryHobe-Rider-Android15-Verification.txt"
+          REPORT="dist/Zingo-Rider-Android15-Verification.txt"
           NOTES="$RUNNER_TEMP/release-notes.md"
           APK_HASH="$(awk '{print $1}' "${APK}.sha256")"
           APK_SIZE="$(stat -c %s "$APK")"

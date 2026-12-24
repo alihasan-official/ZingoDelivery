@@ -120,7 +120,7 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
 - `node scripts/validate-phase6a.mjs` and
   `node scripts/validate-phase6a1-branding.mjs` from the repository root
 - `.github/workflows/build-rider-apk.yml` builds the production-signed release
-  APK (`DeliveryHobe-Rider-Android15-Release.apk`, arm64-v8a + armeabi-v7a +
+  APK (`Zingo-Rider-Android15-Release.apk`, arm64-v8a + armeabi-v7a +
   x86_64, version 0.3.0 / versionCode 4) with v1+v2+v3 signatures and legacy
   native-library packaging.
 - Release signing requires the repository secrets `ANDROID_KEYSTORE_BASE64`,
