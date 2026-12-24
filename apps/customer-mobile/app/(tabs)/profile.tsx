@@ -155,7 +155,7 @@ export default function ProfileScreen() {
               {initialsOf(displayName)}
             </ZingoText>
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
+          <ZingoFlex direction="column" spacing={2} style={{ flex: 1 }}>
             <ZingoText variant="cardTitle">{displayName}</ZingoText>
             <ZingoText variant="caption" tone="muted" numberOfLines={1}>
               {account}
@@ -166,7 +166,7 @@ export default function ProfileScreen() {
                 : "English preferred"}
               {profile?.status === "suspended" ? " · Suspended" : ""}
             </ZingoText>
-          </View>
+          </ZingoFlex>
           <ZingoButton
             title="Edit"
             variant="tinted"
@@ -203,7 +203,7 @@ export default function ProfileScreen() {
           <ZingoText variant="eyebrow" tone="muted">
             ABOUT THIS APP
           </ZingoText>
-          <View style={{ gap: 8, marginTop: 6 }}>
+          <ZingoFlex direction="column" spacing={8} style={{ marginTop: 6 }}>
             <InfoRow label="App" value={APP_IDENTITY.appName} />
             <InfoRow label="Version" value={Constants.expoConfig?.version ?? "0.2.0"} />
             <InfoRow
@@ -211,7 +211,7 @@ export default function ProfileScreen() {
               value={APP_IDENTITY.androidPackage}
             />
             <InfoRow label="Payments" value="Cash on delivery" />
-          </View>
+          </ZingoFlex>
         </ZingoCard>
 
         <ActionRow
@@ -233,7 +233,7 @@ export default function ProfileScreen() {
           }
         }}
         footer={
-          <View style={{ gap: 8 }}>
+          <ZingoFlex direction="column" spacing={8}>
             {saveError ? <ZingoNotice>{saveError}</ZingoNotice> : null}
             <ZingoButton
               title={saving ? "Saving…" : "Save changes"}
@@ -241,10 +241,10 @@ export default function ProfileScreen() {
               disabled={saving}
               onPress={() => void handleSave()}
             />
-          </View>
+          </ZingoFlex>
         }
       >
-        <View style={{ gap: spacing.sm }}>
+        <ZingoFlex direction="column" spacing={spacing.sm}>
           <ZingoInput
             label="Full name"
             placeholder="e.g. Ayesha Rahman"
@@ -259,7 +259,7 @@ export default function ProfileScreen() {
             onChangeText={setPhone}
             keyboardType="phone-pad"
           />
-          <View style={{ gap: 7 }}>
+          <ZingoFlex direction="column" spacing={7}>
             <ZingoText variant="label" tone="muted" style={{ paddingHorizontal: 4 }}>
               Preferred language
             </ZingoText>
@@ -271,8 +271,8 @@ export default function ProfileScreen() {
                 { value: "bn", label: "বাংলা" },
               ]}
             />
-          </View>
-        </View>
+          </ZingoFlex>
+        </ZingoFlex>
       </ZingoSheet>
     </>
   );
