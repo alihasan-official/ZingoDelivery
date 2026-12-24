@@ -2,10 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Animated,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   Switch,
+  useWindowDimensions,
   View,
   type DimensionValue,
   type StyleProp,
@@ -775,6 +777,97 @@ export function CollapsibleSection({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** Bottom sheet panel for compact filters and secondary actions. */
+export function Sheet({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { colors } = useZingoTheme();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const maxHeight = Math.max(240, Math.round(height * 0.7));
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        <Pressable
+          accessibilityLabel="Close"
+          onPress={onClose}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.45)",
+          }}
+        />
+        <View
+          style={{
+            maxHeight,
+            backgroundColor: colors.surface,
+            borderTopLeftRadius: 22,
+            borderTopRightRadius: 22,
+            borderTopWidth: 1,
+            borderTopColor: colors.line,
+            paddingHorizontal: 16,
+            paddingTop: 14,
+            paddingBottom: Math.max(insets.bottom, 14),
+            gap: 12,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+            }}
+          >
+            <ZingoText variant="cardTitle">{title}</ZingoText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              onPress={onClose}
+              hitSlop={8}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 12,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: colors.canvas,
+              }}
+            >
+              <Icon name="close" size={18} color={colors.content} />
+            </Pressable>
+          </View>
+          <ScrollView
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 10, paddingBottom: 4 }}
+          >
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
