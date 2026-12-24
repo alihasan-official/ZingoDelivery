@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import {
   ZingoButton,
@@ -310,19 +310,13 @@ export default function HomeScreen() {
       <ZingoSectionHeader
         title="Recent deliveries"
         action={
-          <Pressable
-            accessibilityRole="button"
+          <ZingoButton
+            variant="link"
+            title="See all"
             accessibilityLabel="View all orders"
             onPress={() => router.push("/(tabs)/orders")}
-            hitSlop={8}
-          >
-            <ZingoText
-              variant="bodySmall"
-              style={{ color: colors.brand700, fontWeight: "600" }}
-            >
-              See all
-            </ZingoText>
-          </Pressable>
+            size="sm"
+          />
         }
       />
       {loadingOrders && orders.length === 0 ? (
