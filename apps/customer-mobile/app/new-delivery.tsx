@@ -19,6 +19,7 @@ import {
   ZingoStickyFooter,
   ZingoText,
   ZingoScreen,
+  useIsTablet,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
@@ -125,6 +126,7 @@ export default function NewDeliveryScreen() {
     refresh,
   } = useCustomer();
   const router = useRouter();
+  const isTablet = useIsTablet();
   const { colors, spacing } = useZingoTheme();
 
   const [pickupId, setPickupId] = useState<string | null>(null);
