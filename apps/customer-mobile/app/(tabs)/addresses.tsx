@@ -280,7 +280,7 @@ function AddressFormSheet({
         </ZingoFlex>
       }
     >
-      <View style={{ gap: 6 }}>
+      <ZingoFlex direction="column" spacing={6}>
         <ZingoText variant="label" tone="muted">
           SEARCH IN CHATTOGRAM
         </ZingoText>
@@ -333,7 +333,7 @@ function AddressFormSheet({
             ))}
           </ZingoGroupedList>
         ) : null}
-      </View>
+      </ZingoFlex>
 
       <ZingoInput
         label="Label"
@@ -577,7 +577,7 @@ export default function AddressesScreen() {
           />
         ) : null}
 
-        <View style={{ gap: 12 }}>
+        <ZingoFlex direction="column" spacing={12}>
           {addresses.map((address) => {
             const busy = busyId === address.id;
             return (
@@ -607,7 +607,7 @@ export default function AddressesScreen() {
                     <ZingoBadge tone="success">DEFAULT</ZingoBadge>
                   ) : null}
                 </ZingoFlex>
-                <View style={{ gap: 3, paddingLeft: 40 }}>
+                <ZingoFlex direction="column" spacing={3} style={{ paddingLeft: 40 }}>
                   <ZingoText variant="bodySmall" style={{ color: colors.content }}>
                     {address.address_line}
                   </ZingoText>
@@ -627,7 +627,7 @@ export default function AddressesScreen() {
                     {Number(address.latitude).toFixed(4)},{" "}
                     {Number(address.longitude).toFixed(4)}
                   </ZingoText>
-                </View>
+                </ZingoFlex>
                 <ZingoFlex
                   direction="row"
                   spacing={spacing.md}
@@ -688,7 +688,7 @@ export default function AddressesScreen() {
               </ZingoCard>
             );
           })}
-        </View>
+        </ZingoFlex>
 
         <ZingoText variant="caption" tone="subtle" style={{ paddingHorizontal: 4 }}>
           {serviceAreas.length > 0
