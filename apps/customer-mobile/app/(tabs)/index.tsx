@@ -174,7 +174,7 @@ export default function HomeScreen() {
           <ZingoText variant="title2" tone="onDark">
             {statusLabel(activeOrder.status)}
           </ZingoText>
-          <View style={{ gap: 6 }}>
+          <ZingoFlex direction="column" spacing={6}>
             <ZingoFlex
               direction="row"
               spacing={8}
@@ -221,7 +221,7 @@ export default function HomeScreen() {
                 {activeOrder.dropoff_address_text}
               </ZingoText>
             </ZingoFlex>
-          </View>
+          </ZingoFlex>
           <ZingoText variant="caption" tone="onDarkMuted">
             Fee {formatBdt(Number(activeOrder.delivery_fee))} · Cash on delivery{" "}
             {formatBdt(Number(activeOrder.cod_amount))}

@@ -449,8 +449,8 @@ export default function NewDeliveryScreen() {
           title="Route"
           subtitle="Choose where the rider picks up and delivers."
         />
-        <View style={{ gap: 12 }}>
-          <View style={{ gap: 8 }}>
+        <ZingoFlex direction="column" spacing={12}>
+          <ZingoFlex direction="column" spacing={8}>
             <ZingoFlex direction="row" spacing={8} alignItems="center">
               <ListIcon icon="arrow-up-circle-outline" />
               <ZingoText variant="label" tone="muted">
@@ -474,9 +474,9 @@ export default function NewDeliveryScreen() {
                 roleLabel="Pickup"
               />
             ))}
-          </View>
+          </ZingoFlex>
 
-          <View style={{ gap: 8 }}>
+          <ZingoFlex direction="column" spacing={8}>
             <ZingoFlex direction="row" spacing={8} alignItems="center">
               <ListIcon icon="arrow-down-circle-outline" tint="orange" />
               <ZingoText variant="label" tone="muted">
@@ -500,8 +500,8 @@ export default function NewDeliveryScreen() {
                 roleLabel="Drop-off"
               />
             ))}
-          </View>
-        </View>
+          </ZingoFlex>
+        </ZingoFlex>
 
         {dropoff && serviceAreas.length > 0 && !dropoffArea ? (
           <ZingoNotice>
@@ -607,10 +607,10 @@ export default function NewDeliveryScreen() {
         <ZingoSectionHeader title="Delivery fee" />
         <ZingoCard style={{ gap: 10, padding: 16 }}>
           {distance.status === "loading" ? (
-            <View style={{ gap: 8 }}>
+            <ZingoFlex direction="column" spacing={8}>
               <Skeleton width="58%" height={12} />
               <Skeleton width="36%" height={20} radius={10} />
-            </View>
+            </ZingoFlex>
           ) : null}
           {distance.status === "error" ? (
             <ZingoNotice>{distance.message}</ZingoNotice>
