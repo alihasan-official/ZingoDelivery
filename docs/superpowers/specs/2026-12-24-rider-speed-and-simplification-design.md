@@ -23,7 +23,7 @@ Success: Home's useful info fits one phone screen; Orders scrolls as a virtualiz
 - **G1 Home** fits the first viewport (reference 360×640 dp, 320 dp min width) in the online-idle and active-delivery states without vertical scrolling; secondary info scrolls only as fallback.
 - **G2 Orders** uses one virtualized `FlatList` per tab; sort + Orders/Trips become one bottom-sheet filter instead of rows above the list.
 - **G3 Order detail**: task header + next action + primary task + sticky primary button within/near the first viewport; secondary sections collapsed by default; route-map tiles not mounted until that section is opened.
-- **G4 Cheaper refresh**: poll only live data every 15 s; heavy summary data (earnings, stats, open trips) loads on start, every 60 s, on explicit pull-to-refresh, and on relevant tab focus. Skip state updates when parsed results are unchanged.
+- **G4 Cheaper refresh**: poll only live data every 15 s; heavy summary data (earnings, stats) loads on start, every 60 s, on explicit pull-to-refresh, and on relevant tab focus. Skip state updates when parsed results are unchanged.
 - **G5 History** loads lazily (Completed/Cancelled tab) and is cached for a short freshness window instead of re-querying on every focus.
 - **G6 Lists** use `FlatList` with memoized rows and stable callbacks; Map panning re-renders smoothly (coalesced state updates, memoized tiles).
 - **G7** No business-rule, RPC, RLS, auth, location-tracking, notification, deep-link or navigation change.
@@ -65,10 +65,10 @@ Success: Home's useful info fits one phone screen; Orders scrolls as a virtualiz
 Split today's single 8-call snapshot into two tiers:
 
 - **Live snapshot** (every 15 s poll, GPS-move refresh, app resume, offer detection):
-  `get_available_rider_orders`, `get_rider_my_orders`, `get_rider_active_trip`, `get_rider_payouts`, `notifications` (existing `loadNotifications`). 5 calls instead of 8. New-order detection (`knownPoolIdsRef`, `knownTripIdsRef`, offer queue, local alert) stays driven by this tick so alerts are not delayed.
-- **Summary snapshot** (initial load, then at most every 60 s while online/active, on explicit pull-to-refresh, and when Orders/Earnings need fresh figures):
-  `get_rider_earnings_summary`, `get_rider_stats`, `get_open_trips`.
-  Until the first summary arrives, Home/Earnings show compact skeletons/placeholders and Orders' Trips segment shows a light loading row; live data (pool, active orders, active trip) renders immediately.
+  `get_available_rider_orders`, `get_rider_my_orders`, `get_rider_active_trip`, `get_rider_payouts`, `get_open_trips`, `notifications` (existing `loadNotifications`). 6 calls instead of 8. New-order detection (`knownPoolIdsRef`, `knownTripIdsRef`, offer queue, local alert) and the Trips list stay driven by this tick so order and trip alerts are never delayed, and the pool/trip baseline logic is unchanged.
+- **Summary snapshot** (initial load, then at most every 60 s while online/active, and on explicit pull-to-refresh):
+  `get_rider_earnings_summary`, `get_rider_stats`. 2 calls.
+  Until the first summary arrives, Home/Earnings show compact skeletons/placeholders; live data (pool, active orders, active trip, open trips) renders immediately.
 - Sign-out / account switch / access change discards both tiers via the existing `dataGenerationRef` guard.
 - Failure handling stays per-field as today (missing summary does not blank live data); errors surface with the same notices.
 
@@ -81,7 +81,9 @@ Split today's single 8-call snapshot into two tiers:
 
 **Orders history:**
 
-- Remove the `useFocusEffect` full reload. Load history only when Completed/Cancelled is selected (or arrives via `?tab=completed|cancelled`) and it is older than 60 s (or never loaded). Pull-to-refresh forces a reload. Keep result/error/loading state; stale data stays visible while refreshing. History never runs on the 15 s tick.
+- Remove the `useFocusEffect` full reload. History loads only when Completed/Cancelled is selected (or arrives via `?tab=completed|cancelled`) when it is never loaded, older than 60 s, or the delivery version has changed. Pull-to-refresh forces a reload. Keep result/error/loading state; stale data stays visible while refreshing. History never runs on the 15 s tick.
+- **Invalidation on completion/cancellation:** the provider derives a `deliveryVersion` that increments whenever the live snapshot's active-order or delivered-today id sets change (from `get_rider_my_orders`) and resets on sign-out/account switch. A just-completed or removed delivery therefore shows in history on the next Orders focus without waiting for the 60 s window. (My call — keeps the cache local to Orders while preserving today's "completed order appears immediately" behavior.)
+- **Chip counts before history loads:** Completed/Cancelled chips omit their count (label only) until history has loaded for the session; once loaded they show the real counts and keep them cached. This avoids showing a misleading "0" while keeping history lazy. (My call.)
 
 ### 2. Shared UI primitives (`src/components/ui.tsx`)
 
@@ -128,7 +130,7 @@ Reference sketch, 360 dp wide:
 ### 4. Orders (`app/(tabs)/orders.tsx`) — list-first
 
 - Fixed `ScreenHeader` (title + online badge + short subtitle).
-- Status `ChipTabs` (Available, Accepted, Active, Completed, Cancelled with counts) directly under the header, outside the list, so they stay put while the list scrolls.
+- Status `ChipTabs` (Available, Accepted, Active, Completed, Cancelled) directly under the header, outside the list, so they stay put while the list scrolls. Completed/Cancelled counts appear only after history loads (see history rules).
 - One `FlatList` renders the active tab's rows:
   - **Available:** pool orders (or trips when pool type = Trips) via memoized `OrderCard`/`TripCard`.
   - **Accepted:** `ActiveOrderCard` list.
