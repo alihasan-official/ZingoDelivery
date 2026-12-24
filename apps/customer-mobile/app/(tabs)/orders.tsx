@@ -10,6 +10,7 @@ import {
   ZingoNotice,
   ZingoScrollScreen,
   ZingoSegmentedControl,
+  ZingoSectionHeader,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -237,6 +238,8 @@ export default function OrdersScreen() {
         }
       />
 
+      <ZingoSectionHeader title="Orders" />
+
       <ZingoSegmentedControl<OrderFilter>
         value={filter}
         onChange={setFilter}
@@ -279,7 +282,7 @@ export default function OrdersScreen() {
         />
       ) : null}
 
-      <View style={{ gap: 12 }}>
+      <ZingoFlex direction="column" spacing={12} alignItems="stretch">
         {filtered.map((order) => (
           <OrderCard
             key={order.id}
@@ -292,7 +295,7 @@ export default function OrdersScreen() {
             }
           />
         ))}
-      </View>
+      </ZingoFlex>
     </ZingoScrollScreen>
   );
 }
