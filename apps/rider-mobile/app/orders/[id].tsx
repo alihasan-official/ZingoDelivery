@@ -54,6 +54,8 @@ import { claimOrder, loadRiderOrderHistory } from "@/rider/api";
 import { mapsDirectionsUrl, mapsSearchUrl, telUrl } from "@/rider/geo";
 import { useRider } from "@/rider/RiderProvider";
 import type {
+  Coords,
+  OrderStatus,
   OrderWithDistance,
   PickupStop,
   RiderActiveOrder,
@@ -234,28 +236,14 @@ export default function RiderOrderDetailScreen() {
           refreshing={refreshing}
           onRefresh={() => void refresh()}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-            }}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <ZingoText variant="eyebrow" tone="brand">
-                {tripOrder.order_number}
-              </ZingoText>
-              <ZingoText variant="title1">Trip delivery</ZingoText>
-              <ZingoText variant="caption" tone="muted">
-                {orderStatusLabel(tripOrder.status)} · placed{" "}
-                {formatTime(tripOrder.created_at)}
-              </ZingoText>
-            </View>
-            <ZingoBadge tone={orderStatusTone(tripOrder.status)}>
-              {orderStatusLabel(tripOrder.status)}
-            </ZingoBadge>
-          </View>
+          <OrderSummaryHeader
+            orderNumber={tripOrder.order_number}
+            title="Trip delivery"
+            meta={`${orderStatusLabel(tripOrder.status)} · placed ${formatTime(
+              tripOrder.created_at,
+            )}`}
+            status={tripOrder.status}
+          />
 
           <ZingoNotice tone="info">
             {tripStop
@@ -341,7 +329,13 @@ export default function RiderOrderDetailScreen() {
           </CollapsibleSection>
 
           {riderId ? (
-            <IssueReportForm orderId={tripOrder.id} riderId={riderId} />
+            <CollapsibleSection
+              title="Report an issue"
+              subtitle="Something wrong with this delivery?"
+              icon="alert-circle-outline"
+            >
+              <IssueReportForm orderId={tripOrder.id} riderId={riderId} />
+            </CollapsibleSection>
           ) : null}
         </ScreenScroll>
         <StickyFooter>
@@ -400,31 +394,32 @@ function ActiveOrderDetail({
       <ScreenScroll
         refreshing={refreshing}
         onRefresh={onRefresh}
-        contentStyle={{ paddingBottom: 20 }}
+        contentStyle={{ paddingBottom: 20, gap: 10 }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
-        >
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <ZingoText variant="eyebrow" tone="brand">
-              {order.order_number}
-            </ZingoText>
-            <ZingoText variant="title1" numberOfLines={1}>
-              {order.customer_name || "Customer"}
-            </ZingoText>
-            <ZingoText variant="caption" tone="muted">
-              {orderStatusHint(order.status)} · placed{" "}
-              {formatTime(order.created_at)}
-            </ZingoText>
-          </View>
-          <ZingoBadge tone={orderStatusTone(order.status)}>
-            {orderStatusLabel(order.status)}
-          </ZingoBadge>
+        <OrderSummaryHeader
+          orderNumber={order.order_number}
+          title={order.customer_name || "Customer"}
+          meta={`${orderStatusHint(order.status)} · placed ${formatTime(
+            order.created_at,
+          )}`}
+          status={order.status}
+        />
+
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <StatTile
+            label="Rider earning"
+            value={formatBdt(order.rider_cost)}
+            hint={order.zone_name}
+            icon="wallet-outline"
+            tone="brand"
+          />
+          <StatTile
+            label="Cash to collect"
+            value={formatBdt(order.total_payable)}
+            hint="COD"
+            icon="cash-outline"
+            tone="amber"
+          />
         </View>
 
         <View
@@ -477,70 +472,56 @@ function ActiveOrderDetail({
           </View>
         </View>
 
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <StatTile
-            label="Rider earning"
-            value={formatBdt(order.rider_cost)}
-            hint={order.zone_name}
-            icon="wallet-outline"
-            tone="brand"
-          />
-          <StatTile
-            label="Cash to collect"
-            value={formatBdt(order.total_payable)}
-            hint="COD"
-            icon="cash-outline"
-            tone="amber"
-          />
-        </View>
-
         {flow.pickupDone ? (
-          <DeliveryCashCard order={order} flow={flow} />
-        ) : null}
+          <>
+            <CollapsibleSection
+              title="Cash & delivery"
+              subtitle="Collect cash and hand over to the customer"
+              icon="cash-outline"
+              value={formatBdt(order.total_payable)}
+              defaultOpen
+            >
+              <DeliveryCashCard order={order} flow={flow} />
+              <DeliveryContactCard order={order} />
+            </CollapsibleSection>
 
-        <CollapsibleSection
-          title="Shopping list & checklist"
-          subtitle="Tick each item as collected at the store"
-          icon="cube-outline"
-          value={`${flow.pickedItemCount}/${order.items.length} collected`}
-          defaultOpen
-        >
-          <PickupChecklist order={order} flow={flow} />
-        </CollapsibleSection>
-
-        <CollapsibleSection
-          title="Requested stores"
-          subtitle="Pickup preferences for this order"
-          icon="storefront-outline"
-          value={`${order.pickup_stops.length} ${
-            order.pickup_stops.length === 1 ? "stop" : "stops"
-          }`}
-        >
-          {order.pickup_stops.length === 0 ? (
-            <ZingoText variant="bodySmall" tone="muted">
-              No pickup stops are listed. Collect the items and deliver to the
-              customer.
+            <CollapsibleSection
+              title="Shopping list & pickup stops"
+              subtitle="Collected items and stores"
+              icon="cube-outline"
+              value={`${flow.pickedItemCount}/${order.items.length} collected`}
+            >
+              <PickupChecklist order={order} flow={flow} />
+              <PickupStopsList stops={order.pickup_stops} />
+            </CollapsibleSection>
+          </>
+        ) : (
+          <CollapsibleSection
+            title="Shopping list & checklist"
+            subtitle="Tick each item as collected at the store"
+            icon="cube-outline"
+            value={`${flow.pickedItemCount}/${order.items.length} collected`}
+            defaultOpen
+          >
+            <PickupChecklist order={order} flow={flow} />
+            <View style={{ height: 1, backgroundColor: colors.line }} />
+            <ZingoText variant="label" tone="muted">
+              REQUESTED STORES
             </ZingoText>
-          ) : (
-            order.pickup_stops.map((stop, index) => (
-              <StopCard
-                key={`${stop.label}:${index}`}
-                stop={stop}
-                index={index}
-              />
-            ))
-          )}
-        </CollapsibleSection>
+            <PickupStopsList stops={order.pickup_stops} />
+          </CollapsibleSection>
+        )}
 
-        <CollapsibleSection
-          title="Customer & drop-off"
-          subtitle={order.delivery_address || "Drop-off details"}
-          icon="person-outline"
-          value={order.customer_name || "Customer"}
-          defaultOpen
-        >
-          <DeliveryContactCard order={order} />
-        </CollapsibleSection>
+        {!flow.pickupDone ? (
+          <CollapsibleSection
+            title="Customer & drop-off"
+            subtitle={order.delivery_address || "Drop-off details"}
+            icon="person-outline"
+            value={order.customer_name || "Customer"}
+          >
+            <DeliveryContactCard order={order} />
+          </CollapsibleSection>
+        ) : null}
 
         <CollapsibleSection
           title="Route map"
@@ -548,15 +529,10 @@ function ActiveOrderDetail({
           icon="map-outline"
           value={`${formatKm(order.distance_km)} route`}
         >
-          <TileMap
+          <ActiveOrderRouteMap
+            order={order}
             center={location.coords}
-            markers={activeOrderMapMarkers(order, location.coords)}
             radiusKm={prefs.radiusKm}
-            height={180}
-            initialZoom={14}
-            emptyTitle="Waiting for GPS"
-            emptyBody="Pickup and drop-off pins still show when your location is available."
-            accessibilityLabel={`Map of pickup stops and drop-off for ${order.order_number}`}
           />
           <ZingoText variant="caption" tone="muted">
             Pickup stops are amber, the customer drop-off is red and your
@@ -583,7 +559,13 @@ function ActiveOrderDetail({
         ) : null}
 
         {riderId ? (
-          <IssueReportForm orderId={order.id} riderId={riderId} />
+          <CollapsibleSection
+            title="Report an issue"
+            subtitle="Something wrong with this delivery?"
+            icon="alert-circle-outline"
+          >
+            <IssueReportForm orderId={order.id} riderId={riderId} />
+          </CollapsibleSection>
         ) : null}
       </ScreenScroll>
 
@@ -591,6 +573,85 @@ function ActiveOrderDetail({
         <ActiveOrderConfirmAction flow={flow} />
       </StickyFooter>
     </View>
+  );
+}
+
+function OrderSummaryHeader({
+  orderNumber,
+  title,
+  meta,
+  status,
+}: {
+  orderNumber: string;
+  title: string;
+  meta: string;
+  status: OrderStatus;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 8,
+      }}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <ZingoText variant="eyebrow" tone="brand">
+          {orderNumber}
+        </ZingoText>
+        <ZingoText variant="title1" numberOfLines={1}>
+          {title}
+        </ZingoText>
+        <ZingoText variant="caption" tone="muted" numberOfLines={1}>
+          {meta}
+        </ZingoText>
+      </View>
+      <ZingoBadge tone={orderStatusTone(status)}>
+        {orderStatusLabel(status)}
+      </ZingoBadge>
+    </View>
+  );
+}
+
+function PickupStopsList({ stops }: { stops: PickupStop[] }) {
+  if (stops.length === 0) {
+    return (
+      <ZingoText variant="bodySmall" tone="muted">
+        No pickup stops are listed. Collect the items and deliver to the
+        customer.
+      </ZingoText>
+    );
+  }
+  return (
+    <>
+      {stops.map((stop, index) => (
+        <StopCard key={`${stop.label}:${index}`} stop={stop} index={index} />
+      ))}
+    </>
+  );
+}
+
+function ActiveOrderRouteMap({
+  order,
+  center,
+  radiusKm,
+}: {
+  order: RiderActiveOrder;
+  center: Coords | null;
+  radiusKm: number;
+}) {
+  return (
+    <TileMap
+      center={center}
+      markers={activeOrderMapMarkers(order, center)}
+      radiusKm={radiusKm}
+      height={180}
+      initialZoom={14}
+      emptyTitle="Waiting for GPS"
+      emptyBody="Pickup and drop-off pins still show when your location is available."
+      accessibilityLabel={`Map of pickup stops and drop-off for ${order.order_number}`}
+    />
   );
 }
 
@@ -633,30 +694,14 @@ function PoolOrderDetail({
         onRefresh={onRefresh}
         contentStyle={{ paddingBottom: 20 }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
-        >
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <ZingoText variant="eyebrow" tone="brand">
-              {order.order_number}
-            </ZingoText>
-            <ZingoText variant="title1" numberOfLines={1}>
-              Nearby order
-            </ZingoText>
-            <ZingoText variant="caption" tone="muted">
-              {orderStatusHint(order.status)} · placed{" "}
-              {formatTime(order.created_at)}
-            </ZingoText>
-          </View>
-          <ZingoBadge tone={orderStatusTone(order.status)}>
-            {orderStatusLabel(order.status)}
-          </ZingoBadge>
-        </View>
+        <OrderSummaryHeader
+          orderNumber={order.order_number}
+          title="Nearby order"
+          meta={`${orderStatusHint(order.status)} · placed ${formatTime(
+            order.created_at,
+          )}`}
+          status={order.status}
+        />
 
         <View style={{ flexDirection: "row", gap: 8 }}>
           <StatTile
@@ -709,7 +754,7 @@ function PoolOrderDetail({
         </View>
 
         <CollapsibleSection
-          title="Shopping list & stores"
+          title="Items & stores"
           subtitle="Items to collect and where to collect them"
           icon="storefront-outline"
           value={`${pickupCount} ${
@@ -719,20 +764,7 @@ function PoolOrderDetail({
           }`}
           defaultOpen
         >
-          {pickupCount === 0 ? (
-            <ZingoText variant="bodySmall" tone="muted">
-              Pickup stops are not listed. Collect the items for this order,
-              then deliver to the customer.
-            </ZingoText>
-          ) : (
-            order.pickup_stops.map((stop, index) => (
-              <StopCard
-                key={`${stop.label}:${index}`}
-                stop={stop}
-                index={index}
-              />
-            ))
-          )}
+          <PickupStopsList stops={order.pickup_stops} />
 
           <View style={{ height: 1, backgroundColor: colors.line }} />
           <ZingoText variant="label" tone="muted">
@@ -767,7 +799,6 @@ function PoolOrderDetail({
           subtitle={order.delivery_address || "Drop-off details"}
           icon="location-outline"
           value={order.customer_name || "Customer"}
-          defaultOpen
         >
           <View style={{ gap: 8 }}>
             <View
@@ -805,15 +836,10 @@ function PoolOrderDetail({
           subtitle="Pickup stops and drop-off around you"
           icon="map-outline"
         >
-          <TileMap
+          <PoolOrderRouteMap
+            order={order}
             center={locationCoords}
-            markers={poolMapMarkers([order], locationCoords, 1)}
             radiusKm={radiusKm}
-            height={180}
-            initialZoom={14}
-            emptyTitle="Waiting for GPS"
-            emptyBody="Allow location access to see pickup and drop-off pins for this order."
-            accessibilityLabel={`Map preview of pickup and drop-off for ${order.order_number}`}
           />
           <ZingoText variant="caption" tone="muted">
             Pickup stops are amber, the customer drop-off is red and your
@@ -859,6 +885,29 @@ function PoolOrderDetail({
         )}
       </StickyFooter>
     </View>
+  );
+}
+
+function PoolOrderRouteMap({
+  order,
+  center,
+  radiusKm,
+}: {
+  order: OrderWithDistance;
+  center: Coords | null;
+  radiusKm: number;
+}) {
+  return (
+    <TileMap
+      center={center}
+      markers={poolMapMarkers([order], center, 1)}
+      radiusKm={radiusKm}
+      height={180}
+      initialZoom={14}
+      emptyTitle="Waiting for GPS"
+      emptyBody="Allow location access to see pickup and drop-off pins for this order."
+      accessibilityLabel={`Map preview of pickup and drop-off for ${order.order_number}`}
+    />
   );
 }
 
