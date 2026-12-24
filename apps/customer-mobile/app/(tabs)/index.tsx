@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import {
   ZingoButton,
   ZingoCard,
+  ZingoFlex,
   ZingoGroupedList,
   ZingoListRow,
   ZingoNotice,
@@ -149,13 +150,11 @@ export default function HomeScreen() {
             gap: 10,
           }}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-            }}
+          <ZingoFlex
+            direction="row"
+            spacing={8}
+            alignItems="center"
+            justifyContent="space-between"
           >
             <ZingoText
               variant="eyebrow"
@@ -171,13 +170,15 @@ export default function HomeScreen() {
                 backgroundColor: colors.brandAccent,
               }}
             />
-          </View>
+          </ZingoFlex>
           <ZingoText variant="title2" tone="onDark">
             {statusLabel(activeOrder.status)}
           </ZingoText>
           <View style={{ gap: 6 }}>
-            <View
-              style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}
+            <ZingoFlex
+              direction="row"
+              spacing={8}
+              alignItems="flex-start"
             >
               <View
                 style={{
@@ -196,9 +197,11 @@ export default function HomeScreen() {
               >
                 {activeOrder.pickup_address_text}
               </ZingoText>
-            </View>
-            <View
-              style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}
+            </ZingoFlex>
+            <ZingoFlex
+              direction="row"
+              spacing={8}
+              alignItems="flex-start"
             >
               <View
                 style={{
@@ -217,7 +220,7 @@ export default function HomeScreen() {
               >
                 {activeOrder.dropoff_address_text}
               </ZingoText>
-            </View>
+            </ZingoFlex>
           </View>
           <ZingoText variant="caption" tone="onDarkMuted">
             Fee {formatBdt(Number(activeOrder.delivery_fee))} · Cash on delivery{" "}
@@ -274,11 +277,11 @@ export default function HomeScreen() {
         </ZingoCard>
       )}
 
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+      <ZingoFlex direction="row" spacing={spacing.sm}>
         <StatBox label="Active" value={String(activeOrders.length)} />
         <StatBox label="Delivered" value={String(deliveredCount)} />
         <StatBox label="Saved places" value={String(addresses.length)} />
-      </View>
+      </ZingoFlex>
 
       <ZingoSectionHeader title="Quick actions" />
       <ZingoGroupedList>

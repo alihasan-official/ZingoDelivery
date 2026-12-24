@@ -10,6 +10,7 @@ import {
 import {
   ZingoButton,
   ZingoCard,
+  ZingoFlex,
   ZingoEmptyState,
   ZingoInput,
   ZingoNotice,
@@ -447,12 +448,12 @@ export default function NewDeliveryScreen() {
         />
         <View style={{ gap: 12 }}>
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <ZingoFlex direction="row" spacing={8} alignItems="center">
               <ListIcon icon="arrow-up-circle-outline" />
               <ZingoText variant="label" tone="muted">
                 PICKUP FROM
               </ZingoText>
-            </View>
+            </ZingoFlex>
             {addresses.map((address) => (
               <AddressOption
                 key={`pickup-${address.id}`}
@@ -473,12 +474,12 @@ export default function NewDeliveryScreen() {
           </View>
 
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <ZingoFlex direction="row" spacing={8} alignItems="center">
               <ListIcon icon="arrow-down-circle-outline" tint="orange" />
               <ZingoText variant="label" tone="muted">
                 DELIVER TO
               </ZingoText>
-            </View>
+            </ZingoFlex>
             {addresses.map((address) => (
               <AddressOption
                 key={`dropoff-${address.id}`}
@@ -516,7 +517,7 @@ export default function NewDeliveryScreen() {
           subtitle="Tell the rider what to carry."
         />
         <ZingoCard style={{ gap: 12, padding: 16 }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <ZingoFlex direction="row" spacing={8} style={{ flexWrap: "wrap" }}>
             {CATEGORIES.map((item) => {
               const selected = item.value === category;
               return (
@@ -560,7 +561,7 @@ export default function NewDeliveryScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </ZingoFlex>
           <ZingoInput
             label="Package description"
             placeholder="e.g. Documents envelope, 2 kg"
@@ -569,7 +570,7 @@ export default function NewDeliveryScreen() {
             multiline
             style={{ minHeight: 76, textAlignVertical: "top" }}
           />
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          <ZingoFlex direction="row" spacing={spacing.sm}>
             <View style={{ flex: 1 }}>
               <ZingoInput
                 label="Weight kg (optional)"
@@ -589,7 +590,7 @@ export default function NewDeliveryScreen() {
                 helper="Max ৳5,000"
               />
             </View>
-          </View>
+          </ZingoFlex>
           <ZingoInput
             label="Notes for the rider (optional)"
             placeholder="Fragile, call before arrival…"
