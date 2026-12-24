@@ -56,8 +56,8 @@ fi
 
 adb shell dumpsys package "$PACKAGE_NAME" | tr -d '\r' > "$RUNNER_TEMP/package-dump.txt" 2>&1 || true
 grep -E 'versionCode=|versionName=' "$RUNNER_TEMP/package-dump.txt" | head -2 >> "$REPORT" || true
-if ! grep -q 'versionCode=3\( \|$\)' "$RUNNER_TEMP/package-dump.txt" || ! grep -q 'versionName=0\.2\.2' "$RUNNER_TEMP/package-dump.txt"; then
-  echo "Android 15 emulator install: FAIL (installed version is not 0.2.2 / versionCode 3)" >> "$REPORT"
+if ! grep -q 'versionCode=4\( \|$\)' "$RUNNER_TEMP/package-dump.txt" || ! grep -q 'versionName=0\.3\.0' "$RUNNER_TEMP/package-dump.txt"; then
+  echo "Android 15 emulator install: FAIL (installed version is not 0.3.0 / versionCode 4)" >> "$REPORT"
   exit 1
 fi
 

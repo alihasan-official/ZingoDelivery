@@ -121,7 +121,7 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
   `node scripts/validate-phase6a1-branding.mjs` from the repository root
 - `.github/workflows/build-rider-apk.yml` builds the production-signed release
   APK (`DeliveryHobe-Rider-Android15-Release.apk`, arm64-v8a + armeabi-v7a +
-  x86_64, version 0.2.2 / versionCode 3) with v1+v2+v3 signatures and legacy
+  x86_64, version 0.3.0 / versionCode 4) with v1+v2+v3 signatures and legacy
   native-library packaging.
 - Release signing requires the repository secrets `ANDROID_KEYSTORE_BASE64`,
   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`,
@@ -134,7 +134,7 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
   for 64-bit native libraries (4 KB for 32-bit ARM). It then runs
   `apps/rider-mobile/scripts/android15-emulator-test.sh`, which installs and
   launches the exact APK on an Android 15 emulator before uploading the
-  `zingo-rider-android15-release` artifact and publishing release `rider-v0.2.2`
+  `zingo-rider-android15-release` artifact and publishing release `rider-v0.3.0`
   with its SHA-256 and verification report.
 - Releases `rider-v0.2.0` and `rider-v0.2.1` were signed with the public
   Android debug certificate. Uninstall any older `com.deliveryhobe.rider`

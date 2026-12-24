@@ -2,7 +2,7 @@
   "expo": {
     "name": "Zingo Rider",
     "slug": "deliveryhobe-rider",
-    "version": "0.2.2",
+    "version": "0.3.0",
     "orientation": "portrait",
     "scheme": "dhrider",
     "userInterfaceStyle": "light",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.deliveryhobe.rider",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#0B3B24",
         "foregroundImage": "./assets/images/adaptive-icon.png"
