@@ -8,8 +8,8 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const apps = [
-  { dir: "apps/customer-mobile", expectedPackage: "com.deliveryhobe.customer", expectedScheme: "dhcustomer" },
-  { dir: "apps/rider-mobile", expectedPackage: "com.deliveryhobe.rider", expectedScheme: "dhrider" },
+  { dir: "apps/customer-mobile", expectedPackage: "com.zingodelivery.customer", expectedScheme: "dhcustomer" },
+  { dir: "apps/rider-mobile", expectedPackage: "com.zingodelivery.rider", expectedScheme: "dhrider" },
 ];
 
 const errors = [];

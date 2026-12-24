@@ -5,7 +5,8 @@ account, go on duty, see nearby orders placed on the Zingo website, claim and
 deliver them with cash-on-delivery handling, proof photos and earnings tracking.
 
 - App name: `Zingo Rider`
-- Android package: `com.deliveryhobe.rider` (legacy ID kept so existing installs can update)
+- Version: `0.4.0` (versionCode `5`)
+- Android package: `com.zingodelivery.rider`
 - Deep link scheme: `dhrider` (example: `dhrider://orders/<orderId>`)
 - Design system: `@zingo/design-system` (rider theme: primary `#047857`, forest
   `#0B3B24`, role accent `#FBBF24`)
@@ -121,7 +122,7 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
   `node scripts/validate-phase6a1-branding.mjs` from the repository root
 - `.github/workflows/build-rider-apk.yml` builds the production-signed release
   APK (`Zingo-Rider-Android15-Release.apk`, arm64-v8a + armeabi-v7a +
-  x86_64, version 0.3.0 / versionCode 4) with v1+v2+v3 signatures and legacy
+  x86_64, version 0.4.0 / versionCode 5) with v1+v2+v3 signatures and legacy
   native-library packaging.
 - Release signing requires the repository secrets `ANDROID_KEYSTORE_BASE64`,
   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`,
@@ -134,9 +135,10 @@ Optional: `EXPO_PUBLIC_RIDER_SUPPORT_WHATSAPP` (digits with country code, e.g.
   for 64-bit native libraries (4 KB for 32-bit ARM). It then runs
   `apps/rider-mobile/scripts/android15-emulator-test.sh`, which installs and
   launches the exact APK on an Android 15 emulator before uploading the
-  `zingo-rider-android15-release` artifact and publishing release `rider-v0.3.0`
+  `zingo-rider-android15-release` artifact and publishing release `rider-v0.4.0`
   with its SHA-256 and verification report.
 - Releases `rider-v0.2.0` and `rider-v0.2.1` were signed with the public
-  Android debug certificate. Uninstall any older `com.deliveryhobe.rider`
-  install before installing the production-signed APK; later builds keep the
-  new production signing identity.
+  Android debug certificate. v0.4.0 also changes the Android package ID from
+  `com.deliveryhobe.rider` to `com.zingodelivery.rider`, so uninstall any older
+  Zingo Rider app before installing this APK. Later `com.zingodelivery.rider`
+  builds keep the production signing identity and can update in place.

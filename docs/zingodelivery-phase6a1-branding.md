@@ -43,23 +43,27 @@ role pills and icon/splash distinction; on light surfaces the darker accent
 
 ## Mobile apps
 
-Both Expo apps keep their Phase 6A package IDs and deep-link schemes:
+Both Expo apps keep their deep-link schemes and now use ZingoDelivery package
+IDs with iOS-inspired grouped light surfaces:
 
 | App | Display name | Package | Scheme | Role accent |
 | --- | --- | --- | --- | --- |
-| Customer | Zingo Customer | `com.deliveryhobe.customer` | `dhcustomer` | `#22E58A` mint |
-| Rider | Zingo Rider | `com.deliveryhobe.rider` | `dhrider` | `#FBBF24` amber |
+| Customer | Zingo Customer | `com.zingodelivery.customer` | `dhcustomer` | `#22E58A` mint |
+| Rider | Zingo Rider | `com.zingodelivery.rider` | `dhrider` | `#FBBF24` amber |
 
-The `com.deliveryhobe.*` package IDs are legacy install identities retained so
-existing users keep receiving updates; the displayed brand is ZingoDelivery.
+The earlier `com.deliveryhobe.*` IDs were legacy install identities. Renaming
+the application ID means existing installs must be uninstalled before the new
+build is installed; deep-link schemes and backend identifiers are unchanged.
 
-Every screen uses the shared React Native primitives. The tab shell shows the
-original horizontal logo on the forest `#0B3B24` header with a role pill;
-sign-in, home/profile banners, cards, inputs, buttons, badges, loading and
-error states all come from the design system. Iconography uses
-`@expo/vector-icons/Ionicons`. Expo dependencies were aligned to the SDK 57
-versions (including `expo-splash-screen` and `expo-font`) and a workspace
-`metro.config.js` resolves the two local packages.
+Every screen uses the shared React Native primitives, with iOS-style grouped
+surfaces (`#F2F2F7` canvas, white cards, hairline separators), large titles,
+segmented controls, sheets, sticky footers and pull-to-refresh. The customer
+tab shell keeps the Zingo header lockup and role pill; the rider app uses
+in-screen large-title headers and an iOS-style tab bar. Sign-in and profile
+carry role-branded banners, and iconography uses `@expo/vector-icons/Ionicons`.
+Expo dependencies were aligned to the SDK 57 versions (including
+`expo-splash-screen` and `expo-font`) and a workspace `metro.config.js`
+resolves the two local packages.
 
 ## Android launcher icons and splash screens
 

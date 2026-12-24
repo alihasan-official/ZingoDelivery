@@ -53,8 +53,8 @@ export function ScreenHeader({
     <View
       style={{
         paddingTop: insets.top + 8,
-        paddingHorizontal: 14,
-        paddingBottom: 8,
+        paddingHorizontal: 16,
+        paddingBottom: 10,
         backgroundColor: colors.canvas,
         flexDirection: "row",
         alignItems: "center",
@@ -72,7 +72,7 @@ export function ScreenHeader({
             {eyebrow}
           </ZingoText>
         ) : null}
-        <ZingoText variant="title1" numberOfLines={1} style={{ fontSize: 21 }}>
+        <ZingoText variant="display2" numberOfLines={1} style={{ fontSize: 28 }}>
           {title}
         </ZingoText>
         {subtitle ? (
@@ -109,9 +109,9 @@ export function HeaderIconButton({
       style={({ pressed }) => ({
         width: 44,
         height: 44,
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: colors.line,
+        borderRadius: 16,
+        borderWidth: 0.5,
+        borderColor: colors.separator,
         backgroundColor: pressed ? colors.surface2 : colors.surface,
         alignItems: "center",
         justifyContent: "center",
@@ -172,10 +172,10 @@ export function ScreenScroll({
       style={{ flex: 1, backgroundColor: colors.canvas }}
       contentContainerStyle={[
         {
-          paddingHorizontal: 14,
+          paddingHorizontal: 16,
           paddingTop: 12,
           paddingBottom: 28,
-          gap: 12,
+          gap: 14,
         },
         contentStyle,
       ]}
@@ -221,9 +221,9 @@ export function Card({
     <View
       style={[
         {
-          borderRadius: 16,
-          borderWidth: 1,
-          padding: 12,
+          borderRadius: 18,
+          borderWidth: 0.5,
+          padding: 14,
           gap: 8,
           ...palette,
         },

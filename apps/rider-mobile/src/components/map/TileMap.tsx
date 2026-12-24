@@ -39,7 +39,7 @@ const TILE_HEADERS = {
   // The OSM tile usage policy requires an identifying user agent.
   // React Native Android only sends this when the Image source is an array
   // (see the `source` prop on the tile Image below); an object source drops it.
-  "User-Agent": "ZingoRider/0.3.0 (ZingoDelivery Chittagong)",
+  "User-Agent": "ZingoRider/0.4.0 (ZingoDelivery Chittagong)",
 };
 
 function resolveTileUrl(): string {

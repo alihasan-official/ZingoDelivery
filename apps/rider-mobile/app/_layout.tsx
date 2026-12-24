@@ -22,10 +22,15 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
                 headerStyle: {
-                  backgroundColor: ZINGO_MOBILE_COLORS.brandForest,
+                  backgroundColor: ZINGO_MOBILE_COLORS.surface,
                 },
-                headerTintColor: ZINGO_MOBILE_COLORS.white,
-                headerTitleStyle: { fontWeight: "700", fontSize: 17 },
+                headerTintColor: ZINGO_MOBILE_COLORS.brand700,
+                headerTitleStyle: {
+                  fontWeight: "600",
+                  fontSize: 17,
+                  color: ZINGO_MOBILE_COLORS.content,
+                },
+                headerShadowVisible: false,
                 contentStyle: {
                   backgroundColor: ZINGO_MOBILE_COLORS.canvas,
                 },

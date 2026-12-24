@@ -8,7 +8,7 @@ import {
   singleFlight,
 } from "@/lib/geo/upstream";
 import type { GeoPoint } from "@/lib/geo/chittagong";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestUser } from "@/lib/supabase/requestAuth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -212,11 +212,7 @@ async function fetchUpstreamRoute(
 }
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { user, error: authError } = await getRequestUser(request);
   if (authError || !user) {
     return NextResponse.json({ code: "unauthorized" }, { status: 401 });
   }

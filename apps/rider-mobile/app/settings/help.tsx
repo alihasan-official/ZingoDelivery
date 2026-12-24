@@ -39,7 +39,7 @@ export default function HelpScreen() {
   const { colors } = useZingoTheme();
   const { showToast } = useRider();
   const router = useRouter();
-  const version = Constants.expoConfig?.version ?? "0.3.0";
+  const version = Constants.expoConfig?.version ?? "0.4.0";
 
   function openSupport() {
     if (!RIDER_SUPPORT_WHATSAPP_URL) {

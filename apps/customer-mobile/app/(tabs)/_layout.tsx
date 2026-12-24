@@ -30,6 +30,12 @@ const TABS: ReadonlyArray<{
     activeIcon: "receipt",
   },
   {
+    name: "addresses",
+    title: "Addresses",
+    icon: "location-outline",
+    activeIcon: "location",
+  },
+  {
     name: "profile",
     title: "Profile",
     icon: "person-outline",
@@ -67,12 +73,15 @@ export default function TabsLayout() {
           </View>
         ),
         tabBarActiveTintColor: colors.brand700,
-        tabBarInactiveTintColor: colors.subtle,
+        tabBarInactiveTintColor: colors.placeholder,
+        tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: colors.surface,
-          borderTopColor: colors.line,
+          borderTopColor: colors.separator,
+          borderTopWidth: 0.5,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+        tabBarLabelStyle: { fontSize: 10.5, fontWeight: "600" },
+        tabBarItemStyle: { minHeight: 48 },
       }}
     >
       {TABS.map((tab) => (
@@ -84,7 +93,7 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={focused ? tab.activeIcon : tab.icon}
-                size={size}
+                size={size - 1}
                 color={color}
               />
             ),

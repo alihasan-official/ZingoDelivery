@@ -146,13 +146,16 @@ Supabase dashboard configuration still required before production use:
 
 | App | Name | Android package | Scheme | Deep link example |
 | --- | --- | --- | --- | --- |
-| Customer | ZingoDelivery Customer | `com.deliveryhobe.customer` | `dhcustomer` | `dhcustomer://orders/<orderId>` |
-| Rider | ZingoDelivery Rider | `com.deliveryhobe.rider` | `dhrider` | `dhrider://orders/<orderId>` |
+| Customer | Zingo Customer | `com.zingodelivery.customer` | `dhcustomer` | `dhcustomer://orders/<orderId>` |
+| Rider | Zingo Rider | `com.zingodelivery.rider` | `dhrider` | `dhrider://orders/<orderId>` |
 
 Both use Expo SDK 57 / expo-router (matching the original APK SDK) with
 separate names, placeholder icons, navigation shells and Supabase client
-configuration. The `com.deliveryhobe.*` package IDs are retained as legacy
-installation identities so existing installs keep receiving updates. Rider shell includes duty toggle, available
+configuration. The Android package IDs were later renamed to
+`com.zingodelivery.customer` and `com.zingodelivery.rider`; because Android
+application IDs are the install identity, existing `com.deliveryhobe.*`
+installs must be uninstalled and reinstalled once. The `dhcustomer` and
+`dhrider` deep-link schemes are unchanged. Rider shell includes duty toggle, available
 orders list/claim, active orders, earnings ledger and profile tabs. Customer
 shell includes home, own-orders list, order detail (deep-link target),
 profile and sign-in.

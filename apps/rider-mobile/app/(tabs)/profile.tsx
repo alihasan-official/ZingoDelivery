@@ -40,7 +40,7 @@ export default function ProfileScreen() {
   const router = useRouter();
 
   const online = profile?.is_available === true;
-  const version = Constants.expoConfig?.version ?? "0.3.0";
+  const version = Constants.expoConfig?.version ?? "0.4.0";
   const displayName = profile?.full_name?.trim() || "Zingo rider";
 
   function confirmSignOut() {

@@ -9,7 +9,7 @@ set -euo pipefail
 : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE must be set}"
 : "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
 
-readonly PACKAGE_NAME="com.deliveryhobe.rider"
+readonly PACKAGE_NAME="com.zingodelivery.rider"
 readonly APK="$GITHUB_WORKSPACE/apps/rider-mobile/dist/Zingo-Rider-Android15-Release.apk"
 readonly REPORT="$GITHUB_WORKSPACE/apps/rider-mobile/dist/Zingo-Rider-Android15-Verification.txt"
 readonly LOGCAT="$GITHUB_WORKSPACE/apps/rider-mobile/dist/android15-emulator-logcat.txt"
@@ -56,8 +56,8 @@ fi
 
 adb shell dumpsys package "$PACKAGE_NAME" | tr -d '\r' > "$RUNNER_TEMP/package-dump.txt" 2>&1 || true
 grep -E 'versionCode=|versionName=' "$RUNNER_TEMP/package-dump.txt" | head -2 >> "$REPORT" || true
-if ! grep -q 'versionCode=4\( \|$\)' "$RUNNER_TEMP/package-dump.txt" || ! grep -q 'versionName=0\.3\.0' "$RUNNER_TEMP/package-dump.txt"; then
-  echo "Android 15 emulator install: FAIL (installed version is not 0.3.0 / versionCode 4)" >> "$REPORT"
+if ! grep -q 'versionCode=5\( \|$\)' "$RUNNER_TEMP/package-dump.txt" || ! grep -q 'versionName=0\.4\.0' "$RUNNER_TEMP/package-dump.txt"; then
+  echo "Android 15 emulator install: FAIL (installed version is not 0.4.0 / versionCode 5)" >> "$REPORT"
   exit 1
 fi
 

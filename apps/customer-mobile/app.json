@@ -2,19 +2,19 @@
   "expo": {
     "name": "Zingo Customer",
     "slug": "zingodelivery-customer",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "scheme": "dhcustomer",
     "userInterfaceStyle": "light",
     "icon": "./assets/images/icon.png",
     "newArchEnabled": true,
     "ios": {
-      "bundleIdentifier": "com.deliveryhobe.customer",
+      "bundleIdentifier": "com.zingodelivery.customer",
       "supportsTablet": false
     },
     "android": {
-      "package": "com.deliveryhobe.customer",
-      "versionCode": 1,
+      "package": "com.zingodelivery.customer",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#0B3B24",
         "foregroundImage": "./assets/images/adaptive-icon.png"

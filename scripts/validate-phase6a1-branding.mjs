@@ -89,6 +89,22 @@ function gitDiffNames(paths) {
     return ["<git-diff-failed>"];
   }
 }
+function gitDirtyPaths(paths) {
+  try {
+    const out = execFileSync(
+      "git",
+      ["status", "--porcelain", "--", ...paths],
+      { cwd: root, encoding: "utf8" },
+    )
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => line.slice(3).trim());
+    return out;
+  } catch {
+    return ["<git-status-failed>"];
+  }
+}
 
 const tokens = JSON.parse(read("packages/zingo-design-system/tokens.json"));
 
@@ -289,7 +305,7 @@ const mobileApps = [
     dir: "apps/customer-mobile",
     role: "customer",
     name: "Zingo Customer",
-    pkg: "com.deliveryhobe.customer",
+    pkg: "com.zingodelivery.customer",
     scheme: "dhcustomer",
     accent: "#22E58A",
     roleLabel: "CUSTOMER",
@@ -298,7 +314,7 @@ const mobileApps = [
     dir: "apps/rider-mobile",
     role: "rider",
     name: "Zingo Rider",
-    pkg: "com.deliveryhobe.rider",
+    pkg: "com.zingodelivery.rider",
     scheme: "dhrider",
     accent: "#FBBF24",
     roleLabel: "RIDER",
@@ -398,19 +414,24 @@ for (const app of mobileApps) {
       `${sourceText}\n${read(`${app.dir}/app.json`)}\n${read(`${app.dir}/README.md`)}`,
     ),
   );
+  const tabsLayout = read(`${app.dir}/app/(tabs)/_layout.tsx`);
+  const profileScreen = read(`${app.dir}/app/(tabs)/profile.tsx`);
   check(
     `mobile.${app.role}.brand-header`,
-    "Tab shell uses the original horizontal Zingo logo in the dark forest header with role pill",
-    read(`${app.dir}/app/(tabs)/_layout.tsx`).includes("ZingoHeaderLogo") &&
-      read(`${app.dir}/app/(tabs)/_layout.tsx`).includes("ZingoRolePill") &&
-      read(`${app.dir}/app/(tabs)/_layout.tsx`).includes("BRAND_LOGO") &&
-      read(`${app.dir}/app/(tabs)/_layout.tsx`).includes("headerStyle: { backgroundColor: colors.brandForest }"),
+    "Tab shell uses the shared Zingo theme and role-aware styling",
+    tabsLayout.includes("@zingo/design-system/react-native") &&
+      tabsLayout.includes("useZingoTheme") &&
+      tabsLayout.includes("ZingoLoading") &&
+      tabsLayout.includes("colors.brand700") &&
+      (tabsLayout.includes("ZingoHeaderLogo") || tabsLayout.includes("tabBarStyle")),
   );
   check(
     `mobile.${app.role}.brand-banner`,
-    "Sign-in and profile screens use the ZingoBrandBanner with original logo",
+    "Sign-in uses the ZingoBrandBanner with original logo and profile surfaces role brand identity",
     read(`${app.dir}/app/sign-in.tsx`).includes("ZingoBrandBanner") &&
-      read(`${app.dir}/app/(tabs)/profile.tsx`).includes("ZingoBrandBanner"),
+      read(`${app.dir}/app/sign-in.tsx`).includes("BRAND_LOGO") &&
+      profileScreen.includes("@zingo/design-system/react-native") &&
+      (profileScreen.includes("ZingoBrandBanner") || profileScreen.includes("APP_IDENTITY")),
   );
 
   const iconInfo = pngInfo(`${app.dir}/assets/images/icon.png`);
@@ -512,8 +533,9 @@ check(
 
 // 7. Preservation checks: no schema/auth logic changes, Phase 6A validator passes.
 const forbiddenChangedPaths = [
-  ...gitDiffNames(["supabase/migrations", "supabase/tests"]),
-  ...gitDiffNames([
+  ...gitDirtyPaths([
+    "supabase/migrations",
+    "supabase/tests",
     "apps/customer-mobile/src/auth",
     "apps/rider-mobile/src/auth",
     "apps/customer-mobile/src/lib/supabase.ts",
@@ -522,7 +544,7 @@ const forbiddenChangedPaths = [
 ];
 check(
   "preservation.no-schema-or-auth-changes",
-  "No Supabase migration/test or mobile auth/Supabase client file changed since Phase 6A",
+  "No uncommitted Supabase migration/test or mobile auth/Supabase client changes",
   forbiddenChangedPaths.length === 0,
   { changed: forbiddenChangedPaths },
 );

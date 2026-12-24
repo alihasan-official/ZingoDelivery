@@ -1,158 +1,298 @@
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import { Pressable, View } from "react-native";
 
-import { DH_ORDER_STATUS_LABELS, isDhOrderStatus } from "@zingodelivery/domain";
 import {
-  ZingoBadge,
   ZingoButton,
   ZingoCard,
+  ZingoEmptyState,
   ZingoNotice,
   ZingoScrollScreen,
+  ZingoSegmentedControl,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
-import { supabase } from "@/lib/supabase";
+import {
+  IonIcon,
+  ListIcon,
+  ScreenTitle,
+  StatusBadge,
+} from "@/components/customer-ui";
+import { loadOrders } from "@/customer/api";
+import type { DhOrderRow } from "@/customer/types";
+import { errorMessage } from "@/lib/errors";
+import {
+  formatBdt,
+  formatDateTime,
+  isActiveStatus,
+  statusLabel,
+  statusTone,
+} from "@/lib/format";
 
-type OrderRow = {
-  id: string;
-  order_code: string;
-  status: string;
-  pickup_address_text: string;
-  dropoff_address_text: string;
-  delivery_fee: number;
-  cod_amount: number;
-  created_at: string;
-};
+type OrderFilter = "all" | "active" | "completed";
 
-function statusLabel(status: string): string {
-  return isDhOrderStatus(status) ? DH_ORDER_STATUS_LABELS[status] : status;
-}
+function OrderCard({
+  order,
+  onOpen,
+}: {
+  order: DhOrderRow;
+  onOpen: () => void;
+}) {
+  const { colors } = useZingoTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${order.order_code}, ${statusLabel(order.status)}`}
+      onPress={onOpen}
+      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+    >
+      <ZingoCard style={{ gap: 12, padding: 16, borderRadius: 20 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <ListIcon icon="cube-outline" />
+            <View style={{ gap: 1 }}>
+              <ZingoText
+                variant="body"
+                style={{ fontWeight: "600", fontSize: 16 }}
+              >
+                {order.order_code}
+              </ZingoText>
+              <ZingoText variant="caption" tone="subtle">
+                {formatDateTime(order.created_at)}
+              </ZingoText>
+            </View>
+          </View>
+          <StatusBadge
+            label={statusLabel(order.status)}
+            tone={statusTone(order.status)}
+          />
+        </View>
 
-function statusTone(status: string): "brand" | "success" | "warning" | "danger" {
-  if (status === "delivered") {
-    return "success";
-  }
-  if (status === "cancelled") {
-    return "danger";
-  }
-  if (status === "pending") {
-    return "warning";
-  }
-  return "brand";
+        <View style={{ gap: 8 }}>
+          <View
+            style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
+          >
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: colors.brandAccent,
+                marginTop: 6,
+              }}
+            />
+            <ZingoText
+              variant="bodySmall"
+              numberOfLines={2}
+              style={{ flex: 1, color: colors.content }}
+            >
+              {order.pickup_address_text}
+            </ZingoText>
+          </View>
+          <View
+            style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
+          >
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 2,
+                backgroundColor: colors.brand700,
+                marginTop: 6,
+              }}
+            />
+            <ZingoText
+              variant="bodySmall"
+              numberOfLines={2}
+              style={{ flex: 1, color: colors.content }}
+            >
+              {order.dropoff_address_text}
+            </ZingoText>
+          </View>
+        </View>
+
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingTop: 12,
+            borderTopWidth: 0.5,
+            borderTopColor: colors.separator,
+          }}
+        >
+          <View style={{ gap: 2 }}>
+            <ZingoText variant="caption" tone="muted">
+              Delivery fee {formatBdt(Number(order.delivery_fee))} · COD{" "}
+              {formatBdt(Number(order.cod_amount))}
+            </ZingoText>
+            <ZingoText variant="bodySmall" style={{ fontWeight: "600" }}>
+              Collectable {formatBdt(Number(order.total_collectable))}
+            </ZingoText>
+          </View>
+          <IonIcon name="chevron-forward" size={18} color={colors.placeholder} />
+        </View>
+      </ZingoCard>
+    </Pressable>
+  );
 }
 
 export default function OrdersScreen() {
   const { session } = useAuth();
   const router = useRouter();
-  const { colors, spacing } = useZingoTheme();
-  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [orders, setOrders] = useState<DhOrderRow[]>([]);
+  const [filter, setFilter] = useState<OrderFilter>("all");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const userId = session?.user.id ?? null;
 
-  useEffect(() => {
-    const userId = session?.user.id;
+  const load = useCallback(async () => {
     if (!userId) {
       setOrders([]);
-      setError(null);
       setLoading(false);
       return;
     }
-    let active = true;
-    setLoading(true);
-    setError(null);
-    supabase
-      .from("dh_orders")
-      .select(
-        "id, order_code, status, pickup_address_text, dropoff_address_text, delivery_fee, cod_amount, created_at",
-      )
-      .eq("customer_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .then(({ data, error: queryError }) => {
-        if (!active) {
-          return;
-        }
-        if (queryError) {
-          setError(queryError.message);
-        } else {
-          setOrders((data ?? []) as OrderRow[]);
-        }
-        setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [session?.user.id]);
+    try {
+      const rows = await loadOrders(userId, 100);
+      setOrders(rows);
+      setError(null);
+    } catch (caught) {
+      setError(errorMessage(caught, "Couldn't load your deliveries."));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [userId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+  }, [load]);
+
+  const counts = useMemo(
+    () => ({
+      all: orders.length,
+      active: orders.filter((order) => isActiveStatus(order.status)).length,
+      completed: orders.filter(
+        (order) => !isActiveStatus(order.status),
+      ).length,
+    }),
+    [orders],
+  );
+
+  const filtered = useMemo(() => {
+    if (filter === "active") {
+      return orders.filter((order) => isActiveStatus(order.status));
+    }
+    if (filter === "completed") {
+      return orders.filter((order) => !isActiveStatus(order.status));
+    }
+    return orders;
+  }, [filter, orders]);
 
   return (
-    <ZingoScrollScreen>
-      <View style={{ gap: spacing["2xs"] }}>
-        <ZingoText variant="eyebrow" tone="brand">
-          Zingo Customer
-        </ZingoText>
-        <ZingoText variant="title1">My orders</ZingoText>
-        <ZingoText variant="bodySmall" tone="muted">
-          Row Level Security limits this list to orders owned by your signed-in
-          account.
-        </ZingoText>
-      </View>
+    <ZingoScrollScreen
+      refreshing={refreshing}
+      onRefresh={() => void onRefresh()}
+    >
+      <ScreenTitle
+        title="Deliveries"
+        subtitle="Track active deliveries and review past orders."
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="New delivery"
+            onPress={() => router.push("/new-delivery")}
+            style={({ pressed }) => ({
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: pressed ? "#046C4E" : "#047857",
+            })}
+          >
+            <IonIcon name="add" size={24} color="#FFFFFF" />
+          </Pressable>
+        }
+      />
 
-      {loading ? (
-        <ActivityIndicator color={colors.brand700} />
-      ) : null}
+      <ZingoSegmentedControl<OrderFilter>
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "all", label: "All", count: counts.all },
+          { value: "active", label: "Active", count: counts.active },
+          { value: "completed", label: "Completed", count: counts.completed },
+        ]}
+      />
+
       {error ? <ZingoNotice>{error}</ZingoNotice> : null}
 
-      {!loading && !error && orders.length === 0 ? (
+      {loading && orders.length === 0 ? (
         <ZingoCard>
-          <ZingoText variant="cardTitle">No deliveries yet</ZingoText>
           <ZingoText variant="bodySmall" tone="muted">
-            No Zingo delivery orders yet. New orders you place will appear here
-            with their live status and cash-on-delivery total.
+            Loading your deliveries…
           </ZingoText>
         </ZingoCard>
       ) : null}
 
-      {orders.map((order) => (
-        <ZingoCard key={order.id}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: spacing.xs,
-            }}
-          >
-            <ZingoText variant="eyebrow" tone="brand">
-              {order.order_code}
-            </ZingoText>
-            <ZingoBadge tone={statusTone(order.status)}>
-              {statusLabel(order.status)}
-            </ZingoBadge>
-          </View>
-          <ZingoText variant="body" tone="content">
-            {order.pickup_address_text} → {order.dropoff_address_text}
-          </ZingoText>
-          <ZingoText variant="caption" tone="subtle">
-            Fee ৳{Number(order.delivery_fee).toFixed(2)} · COD ৳
-            {Number(order.cod_amount).toFixed(2)}
-          </ZingoText>
-          <ZingoButton
-            title="Open delivery details"
-            variant="secondary"
-            size="sm"
-            onPress={() =>
+      {!loading && !error && filtered.length === 0 ? (
+        <ZingoEmptyState
+          title={
+            filter === "active"
+              ? "No active deliveries"
+              : filter === "completed"
+                ? "No past deliveries"
+                : "No deliveries yet"
+          }
+          body={
+            filter === "completed"
+              ? "Delivered and cancelled orders will be listed here."
+              : "Book a delivery from your saved addresses and follow it in real time."
+          }
+          icon={<IonIcon name="cube-outline" size={26} color="#047857" />}
+          action={
+            filter !== "completed" ? (
+              <ZingoButton
+                title="New delivery"
+                onPress={() => router.push("/new-delivery")}
+              />
+            ) : undefined
+          }
+        />
+      ) : null}
+
+      <View style={{ gap: 12 }}>
+        {filtered.map((order) => (
+          <OrderCard
+            key={order.id}
+            order={order}
+            onOpen={() =>
               router.push({
                 pathname: "/orders/[id]",
                 params: { id: order.id },
               })
             }
-            style={{ marginTop: spacing.xs }}
           />
-        </ZingoCard>
-      ))}
+        ))}
+      </View>
     </ZingoScrollScreen>
   );
 }

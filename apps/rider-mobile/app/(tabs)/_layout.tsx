@@ -78,17 +78,17 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.brand700,
-        tabBarInactiveTintColor: colors.subtle,
+        tabBarInactiveTintColor: colors.placeholder,
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: colors.surface,
-          borderTopColor: colors.line,
-          borderTopWidth: 1,
+          borderTopColor: colors.separator,
+          borderTopWidth: 0.5,
         },
         tabBarItemStyle: { minHeight: 48 },
         tabBarLabelStyle: {
           fontSize: 10.5,
-          fontWeight: "700",
+          fontWeight: "600",
           letterSpacing: 0.1,
         },
         tabBarIconStyle: { marginTop: 1 },

@@ -3,7 +3,7 @@ name: Build Zingo Rider APK
 # Builds the Rider Android app with Expo prebuild + Gradle, signs it with the
 # production release key from GitHub Actions Secrets, verifies the APK, tests
 # installation and launch on a stock Android 15 emulator, and only then
-# publishes the verified APK and checksum to the rider-v0.3.0 GitHub Release.
+# publishes the verified APK and checksum to the rider-v0.4.0 GitHub Release.
 #
 # The public Supabase URL and publishable key are inlined at bundle time. They
 # are safe to ship in the client; never add a service-role or sb_secret key.
@@ -37,7 +37,7 @@ jobs:
       EXPO_NO_TELEMETRY: "1"
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL || 'https://igdmsrigpymmdtbbwaih.supabase.co' }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_vX2dIbAO4T5csoNfkf2hxA_ZuA0Lshk' }}
-      RELEASE_TAG: rider-v0.3.0
+      RELEASE_TAG: rider-v0.4.0
       APK_NAME: Zingo-Rider-Android15-Release.apk
     steps:
       - uses: actions/checkout@v4
@@ -256,7 +256,7 @@ jobs:
           badging = Path(badging_path).read_text()
           manifest = Path(manifest_path).read_text()
 
-          if "package: name='com.deliveryhobe.rider' versionCode='4' versionName='0.3.0'" not in badging:
+          if "package: name='com.zingodelivery.rider' versionCode='5' versionName='0.4.0'" not in badging:
               raise SystemExit("unexpected package/version metadata")
           if "minSdkVersion:'24'" not in badging and "sdkVersion:'24'" not in badging:
               raise SystemExit("unexpected minSdkVersion")
@@ -267,10 +267,10 @@ jobs:
                   raise SystemExit(f"missing ABI in badging: {abi}")
           if "application-debuggable" in badging:
               raise SystemExit("release APK is debuggable")
-          if not re.search(r"android:versionCode\([^)]*\)=4\b", manifest):
-              raise SystemExit("manifest versionCode is not 4")
-          if 'android:versionName(0x0101021c)="0.3.0"' not in manifest:
-              raise SystemExit("manifest versionName is not 0.3.0")
+          if not re.search(r"android:versionCode\([^)]*\)=5\b", manifest):
+              raise SystemExit("manifest versionCode is not 5")
+          if 'android:versionName(0x0101021c)="0.4.0"' not in manifest:
+              raise SystemExit("manifest versionName is not 0.4.0")
           if not re.search(r"android:extractNativeLibs\([^)]*\)=true\b", manifest):
               raise SystemExit("extractNativeLibs is not true")
 
@@ -345,8 +345,8 @@ jobs:
             echo "APK: $APK_NAME"
             echo "Size: $APK_SIZE bytes"
             echo "SHA-256: $APK_HASH"
-            echo "Package: com.deliveryhobe.rider"
-            echo "Version: 0.3.0 (versionCode 4)"
+            echo "Package: com.zingodelivery.rider"
+            echo "Version: 0.4.0 (versionCode 5)"
             echo "minSdkVersion: 24"
             echo "targetSdkVersion: 36"
             echo "Native ABIs: arm64-v8a, armeabi-v7a, x86_64"
@@ -423,25 +423,25 @@ jobs:
           APK_SIZE="$(stat -c %s "$APK")"
           CERT_SHA="$(awk -F': ' '/Signing certificate SHA-256:/{print $2; exit}' "$REPORT")"
           cat > "$NOTES" <<EOF
-          Zingo Rider v0.3.0 — production-signed Android 15 release.
+          Zingo Rider v0.4.0 — production-signed Android 15 release.
 
           - APK: \`$APK_NAME\` ($APK_SIZE bytes)
           - SHA-256: \`$APK_HASH\`
-          - Package: \`com.deliveryhobe.rider\` (versionCode 4, versionName 0.3.0)
+          - Package: \`com.zingodelivery.rider\` (versionCode 5, versionName 0.4.0)
           - Signing certificate SHA-256: \`$CERT_SHA\`
           - Signed with v1 + v2 + v3 schemes using the production release key stored in GitHub Actions Secrets.
           - Verified in CI: archive integrity, 16 KB zipalign, Android 15 signature verification, native ELF 16 KB alignment, and installation + launch on an Android 15 emulator.
 
-          **Upgrading from v0.2.0 or v0.2.1:** those builds were signed with the public Android debug certificate. Uninstall any existing Zingo Rider app first, then install this production-signed APK. Future v0.2.2+ builds keep this release signing identity.
+          **Installing over an older build:** v0.4.0 changes the Android package ID from `com.deliveryhobe.rider` to `com.zingodelivery.rider`, so uninstall any older Zingo Rider app first and install this APK fresh. Future `com.zingodelivery.rider` builds keep this release signing identity and can update in place.
 
           Verify the downloaded file before installing: its SHA-256 must equal the hash above. Do not install if the file size or checksum differs.
           EOF
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" "$APK" "${APK}.sha256" "$REPORT" \
-              --title "Zingo Rider v0.3.0 (Android 15 Production Release)" \
+              --title "Zingo Rider v0.4.0 (Android 15 Production Release)" \
               --notes-file "$NOTES"
           else
-            gh release edit "$RELEASE_TAG" --title "Zingo Rider v0.3.0 (Android 15 Production Release)" --notes-file "$NOTES"
+            gh release edit "$RELEASE_TAG" --title "Zingo Rider v0.4.0 (Android 15 Production Release)" --notes-file "$NOTES"
             gh release upload "$RELEASE_TAG" "$APK" "${APK}.sha256" "$REPORT" --clobber
           fi
 
