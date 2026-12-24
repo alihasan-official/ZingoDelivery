@@ -12,6 +12,7 @@ import {
   ZingoBadge,
   ZingoButton,
   ZingoNotice,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -524,7 +525,7 @@ export default function MapScreen() {
                   />
                 ) : null}
 
-                <View style={{ flexDirection: "row", gap: 8 }}>
+                <ZingoFlex direction="row" spacing={8}>
                   <View style={{ flex: 1 }}>
                     <PillButton
                       label={
@@ -547,7 +548,7 @@ export default function MapScreen() {
                       onPress={() => void refresh()}
                     />
                   </View>
-                </View>
+                </ZingoFlex>
 
                 {activeCount > 0 ? (
                   <View style={{ gap: 6 }}>
@@ -781,14 +782,14 @@ function MapOrderRow({
         <Icon name="storefront" size={15} color="#B45309" />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <ZingoFlex direction="row" spacing={6} alignItems="center">
           <ZingoText variant="eyebrow" tone="brand" numberOfLines={1}>
             {order.order_number}
           </ZingoText>
           <ZingoBadge tone={orderStatusTone(order.status)}>
             {orderStatusLabel(order.status)}
           </ZingoBadge>
-        </View>
+        </ZingoFlex>
         <ZingoText variant="caption" tone="muted" numberOfLines={1}>
           {order.customer_name || "Customer"} ·{" "}
           {order.delivery_address || "Drop-off pin shared after claim"}

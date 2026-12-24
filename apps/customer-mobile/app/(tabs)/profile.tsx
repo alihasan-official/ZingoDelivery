@@ -7,6 +7,7 @@ import {
   ZingoBrandBanner,
   ZingoButton,
   ZingoCard,
+  ZingoFlex,
   ZingoGroupedList,
   ZingoListRow,
   ZingoSegmentedControl,
@@ -134,7 +135,8 @@ export default function ProfileScreen() {
           />
         </ZingoCard>
 
-        <ZingoCard style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <ZingoCard>
+          <ZingoFlex direction="row" spacing={14} alignItems="center">
           <View
             style={{
               width: 54,
@@ -172,6 +174,7 @@ export default function ProfileScreen() {
             onPress={openEdit}
             style={{ minHeight: 38 }}
           />
+                  </ZingoFlex>
         </ZingoCard>
 
         <ZingoGroupedList>
@@ -277,13 +280,11 @@ export default function ProfileScreen() {
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
-      }}
+    <ZingoFlex
+      direction="row"
+      spacing={12}
+      justifyContent="space-between"
+      alignItems="center"
     >
       <ZingoText variant="bodySmall" tone="muted">
         {label}
@@ -294,6 +295,6 @@ function InfoRow({ label, value }: { label: string; value: string }) {
       >
         {value}
       </ZingoText>
-    </View>
+    </ZingoFlex>
   );
 }

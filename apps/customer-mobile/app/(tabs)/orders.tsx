@@ -6,6 +6,7 @@ import {
   ZingoButton,
   ZingoCard,
   ZingoEmptyState,
+  ZingoFlex,
   ZingoNotice,
   ZingoScrollScreen,
   ZingoSegmentedControl,
@@ -17,6 +18,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import {
   IonIcon,
   ListIcon,
+  ListSkeleton,
   ScreenTitle,
   StatusBadge,
 } from "@/components/customer-ui";
@@ -49,15 +51,13 @@ function OrderCard({
       style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
     >
       <ZingoCard style={{ gap: 12, padding: 16, borderRadius: 20 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 10,
-          }}
+        <ZingoFlex
+          direction="row"
+          spacing={10}
+          alignItems="center"
+          justifyContent="space-between"
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <ZingoFlex direction="row" spacing={10} alignItems="center">
             <ListIcon icon="cube-outline" />
             <View style={{ gap: 1 }}>
               <ZingoText
@@ -70,16 +70,18 @@ function OrderCard({
                 {formatDateTime(order.created_at)}
               </ZingoText>
             </View>
-          </View>
+          </ZingoFlex>
           <StatusBadge
             label={statusLabel(order.status)}
             tone={statusTone(order.status)}
           />
-        </View>
+        </ZingoFlex>
 
         <View style={{ gap: 8 }}>
-          <View
-            style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
+          <ZingoFlex
+            direction="row"
+            spacing={10}
+            alignItems="flex-start"
           >
             <View
               style={{
@@ -97,9 +99,11 @@ function OrderCard({
             >
               {order.pickup_address_text}
             </ZingoText>
-          </View>
-          <View
-            style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
+          </ZingoFlex>
+          <ZingoFlex
+            direction="row"
+            spacing={10}
+            alignItems="flex-start"
           >
             <View
               style={{
@@ -117,7 +121,7 @@ function OrderCard({
             >
               {order.dropoff_address_text}
             </ZingoText>
-          </View>
+          </ZingoFlex>
         </View>
 
         <View
@@ -246,11 +250,7 @@ export default function OrdersScreen() {
       {error ? <ZingoNotice>{error}</ZingoNotice> : null}
 
       {loading && orders.length === 0 ? (
-        <ZingoCard>
-          <ZingoText variant="bodySmall" tone="muted">
-            Loading your deliveries…
-          </ZingoText>
-        </ZingoCard>
+        <ListSkeleton count={3} />
       ) : null}
 
       {!loading && !error && filtered.length === 0 ? (

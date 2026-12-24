@@ -1,6 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps, ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import {
+  useEffect,
+  useRef,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import {
+  Animated,
+  Pressable,
+  View,
+  type DimensionValue,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import {
   ZingoBadge,
@@ -226,5 +238,95 @@ export function ActionRow({
         <Ionicons name="chevron-forward" size={18} color={colors.placeholder} />
       ) : null}
     </Pressable>
+  );
+}
+
+export function Skeleton({
+  width,
+  height = 14,
+  radius = 8,
+  style,
+}: {
+  width?: DimensionValue;
+  height?: number;
+  radius?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useZingoTheme();
+  const opacity = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.95,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.5,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [opacity]);
+  return (
+    <Animated.View
+      style={[
+        {
+          width: width ?? "100%",
+          height,
+          borderRadius: radius,
+          backgroundColor: colors.surface2,
+          opacity,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+export function SkeletonCard() {
+  const { colors } = useZingoTheme();
+  return (
+    <View
+      style={{
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: colors.line,
+        backgroundColor: colors.surface,
+        padding: 12,
+        gap: 8,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <Skeleton width={96} height={12} />
+        <Skeleton width={58} height={20} radius={10} />
+      </View>
+      <Skeleton width={78} height={20} />
+      <Skeleton width="86%" height={12} />
+      <Skeleton width="64%" height={12} />
+      <Skeleton width="100%" height={44} radius={22} />
+    </View>
+  );
+}
+
+export function ListSkeleton({ count = 2 }: { count?: number }) {
+  return (
+    <View style={{ gap: 10 }}>
+      {Array.from({ length: count }).map((_, index) => (
+        <SkeletonCard key={index} />
+      ))}
+    </View>
   );
 }

@@ -3,6 +3,7 @@ import { Pressable, Switch, View } from "react-native";
 
 import {
   ZingoNotice,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -330,7 +331,7 @@ export default function HomeScreen() {
             gap: 6,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
+          <ZingoFlex direction="row" spacing={10} alignItems="flex-end">
             <View style={{ flex: 1.25, minWidth: 0, gap: 1 }}>
               <ZingoText
                 variant="caption"
@@ -386,7 +387,7 @@ export default function HomeScreen() {
                   : "—"}
               </ZingoText>
             </View>
-          </View>
+          </ZingoFlex>
           <ZingoText
             variant="caption"
             tone="muted"

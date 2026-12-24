@@ -15,6 +15,7 @@ import {
   ZingoBadge,
   ZingoButton,
   ZingoCard,
+  ZingoFlex,
   ZingoEmptyState,
   ZingoGroupedList,
   ZingoInput,
@@ -26,7 +27,12 @@ import {
 } from "@zingo/design-system/react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
-import { IonIcon, ListIcon, ScreenTitle } from "@/components/customer-ui";
+import {
+  IonIcon,
+  ListIcon,
+  ListSkeleton,
+  ScreenTitle,
+} from "@/components/customer-ui";
 import {
   deleteCustomerAddress,
   saveCustomerAddress,
@@ -257,7 +263,7 @@ function AddressFormSheet({
       subtitle="Save a pickup or drop-off place for quick booking."
       onClose={onClose}
       footer={
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <ZingoFlex direction="row" spacing={spacing.sm}>
           <ZingoButton
             title="Cancel"
             variant="secondary"
@@ -271,14 +277,14 @@ function AddressFormSheet({
             onPress={() => void handleSave()}
             style={{ flex: 1.4 }}
           />
-        </View>
+        </ZingoFlex>
       }
     >
       <View style={{ gap: 6 }}>
         <ZingoText variant="label" tone="muted">
           SEARCH IN CHATTOGRAM
         </ZingoText>
-        <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+        <ZingoFlex direction="row" spacing={8} alignItems="flex-start">
           <View style={{ flex: 1 }}>
             <ZingoInput
               placeholder="e.g. Agrabad, Chattogram"
@@ -297,7 +303,7 @@ function AddressFormSheet({
               onPress={() => void runSearch()}
             />
           </View>
-        </View>
+        </ZingoFlex>
         {searchMessage ? (
           <ZingoText variant="caption" tone="muted">
             {searchMessage}
@@ -350,7 +356,7 @@ function AddressFormSheet({
         onChangeText={(value) => update("landmark", value)}
       />
 
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+      <ZingoFlex direction="row" spacing={spacing.sm}>
         <View style={{ flex: 1 }}>
           <ZingoInput
             label="Latitude"
@@ -369,7 +375,7 @@ function AddressFormSheet({
             onChangeText={(value) => update("longitude", value)}
           />
         </View>
-      </View>
+      </ZingoFlex>
       {matchedArea ? (
         <ZingoText variant="caption" tone="success">
           Inside the {serviceAreas.find((area) => area.id === matchedArea)?.name ?? "active"}{" "}
@@ -382,7 +388,7 @@ function AddressFormSheet({
         </ZingoText>
       ) : null}
 
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+      <ZingoFlex direction="row" spacing={spacing.sm}>
         <View style={{ flex: 1 }}>
           <ZingoInput
             label="Contact name (optional)"
@@ -400,7 +406,7 @@ function AddressFormSheet({
             onChangeText={(value) => update("contactPhone", value)}
           />
         </View>
-      </View>
+      </ZingoFlex>
 
       <View
         style={{
@@ -559,11 +565,7 @@ export default function AddressesScreen() {
         {notice ? <ZingoNotice tone="success">{notice}</ZingoNotice> : null}
 
         {loading && addresses.length === 0 ? (
-          <ZingoCard>
-            <ZingoText variant="bodySmall" tone="muted">
-              Loading your addresses…
-            </ZingoText>
-          </ZingoCard>
+          <ListSkeleton count={2} />
         ) : null}
 
         {!loading && addresses.length === 0 ? (
@@ -580,21 +582,17 @@ export default function AddressesScreen() {
             const busy = busyId === address.id;
             return (
               <ZingoCard key={address.id} style={{ padding: 16, gap: 10 }}>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 10,
-                  }}
+                <ZingoFlex
+                  direction="row"
+                  spacing={10}
+                  alignItems="center"
+                  justifyContent="space-between"
                 >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 10,
-                      flex: 1,
-                    }}
+                  <ZingoFlex
+                    direction="row"
+                    spacing={10}
+                    alignItems="center"
+                    style={{ flex: 1 }}
                   >
                     <ListIcon icon="location-outline" />
                     <ZingoText
@@ -604,11 +602,11 @@ export default function AddressesScreen() {
                     >
                       {address.label}
                     </ZingoText>
-                  </View>
+                  </ZingoFlex>
                   {address.is_default ? (
                     <ZingoBadge tone="success">DEFAULT</ZingoBadge>
                   ) : null}
-                </View>
+                </ZingoFlex>
                 <View style={{ gap: 3, paddingLeft: 40 }}>
                   <ZingoText variant="bodySmall" style={{ color: colors.content }}>
                     {address.address_line}
@@ -630,11 +628,11 @@ export default function AddressesScreen() {
                     {Number(address.longitude).toFixed(4)}
                   </ZingoText>
                 </View>
-                <View
+                <ZingoFlex
+                  direction="row"
+                  spacing={spacing.md}
+                  alignItems="center"
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: spacing.md,
                     paddingTop: 10,
                     marginLeft: 40,
                     borderTopWidth: 0.5,
@@ -686,7 +684,7 @@ export default function AddressesScreen() {
                       Delete
                     </ZingoText>
                   </Pressable>
-                </View>
+                </ZingoFlex>
               </ZingoCard>
             );
           })}

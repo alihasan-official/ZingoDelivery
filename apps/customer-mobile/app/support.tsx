@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import {
   ZingoButton,
   ZingoCard,
+  ZingoFlex,
   ZingoInput,
   ZingoLoading,
   ZingoNotice,
@@ -249,7 +250,7 @@ export default function SupportScreen() {
         subtitle="Choose a topic and add details."
       />
       <ZingoCard style={{ gap: 14, padding: 16 }}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <ZingoFlex direction="row" spacing={8} style={{ flexWrap: "wrap" }}>
           {CATEGORIES.map((item) => {
             const selected = item.value === category;
             return (
@@ -293,13 +294,13 @@ export default function SupportScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </ZingoFlex>
 
         <View style={{ gap: 8 }}>
           <ZingoText variant="label" tone="muted">
             RELATED ORDER (OPTIONAL)
           </ZingoText>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <ZingoFlex direction="row" spacing={8} style={{ flexWrap: "wrap" }}>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ selected: selectedOrderId === null }}
@@ -361,7 +362,7 @@ export default function SupportScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </ZingoFlex>
           {selectedOrderId &&
           !pickerOrders.some((order) => order.id === selectedOrderId) ? (
             <ZingoText variant="caption" tone="muted">
@@ -414,21 +415,17 @@ export default function SupportScreen() {
       <View style={{ gap: spacing.sm }}>
         {complaints.map((complaint) => (
           <ZingoCard key={complaint.id} style={{ gap: 8, padding: 16 }}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-              }}
+            <ZingoFlex
+              direction="row"
+              spacing={10}
+              alignItems="center"
+              justifyContent="space-between"
             >
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                  flex: 1,
-                }}
+              <ZingoFlex
+                direction="row"
+                spacing={10}
+                alignItems="center"
+                style={{ flex: 1 }}
               >
                 <ListIcon icon="chatbubble-ellipses-outline" tint="orange" />
                 <View style={{ flex: 1, gap: 1 }}>
@@ -442,12 +439,12 @@ export default function SupportScreen() {
                     {formatDateTime(complaint.created_at)}
                   </ZingoText>
                 </View>
-              </View>
+              </ZingoFlex>
               <StatusBadge
                 label={complaintStatusLabel(complaint.status)}
                 tone={complaintStatusTone(complaint.status)}
               />
-            </View>
+            </ZingoFlex>
             <ZingoText variant="bodySmall" style={{ color: colors.content }}>
               {complaint.description}
             </ZingoText>

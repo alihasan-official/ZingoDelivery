@@ -5,6 +5,7 @@ import { Alert, Linking, View } from "react-native";
 import {
   ZingoBadge,
   ZingoButton,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -261,12 +262,12 @@ export default function ProfileScreen() {
         </Card>
 
         <Card style={{ gap: 4 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <ZingoFlex direction="row" spacing={6} alignItems="center">
             <Icon name="information-circle-outline" size={15} color={colors.muted} />
             <ZingoText variant="eyebrow" tone="muted">
               APP INFO
             </ZingoText>
-          </View>
+          </ZingoFlex>
           <ZingoText variant="bodySmall" tone="muted">
             {APP_IDENTITY.appName} v{version} · {APP_IDENTITY.brandName}
           </ZingoText>

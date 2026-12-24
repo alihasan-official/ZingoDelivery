@@ -6,6 +6,7 @@ import {
   ZingoBadge,
   ZingoButton,
   ZingoNotice,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -251,7 +252,7 @@ export default function RiderOrderDetailScreen() {
               : "This order is part of an active delivery trip. Complete it from the trip stop list."}
           </ZingoNotice>
 
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <ZingoFlex direction="row" spacing={8}>
             <StatTile
               label="Rider earning"
               value={formatBdt(tripOrder.rider_cost)}
@@ -265,7 +266,7 @@ export default function RiderOrderDetailScreen() {
               icon="cash-outline"
               tone="amber"
             />
-          </View>
+          </ZingoFlex>
 
           <CollapsibleSection
             title="Customer & drop-off"
@@ -296,7 +297,7 @@ export default function RiderOrderDetailScreen() {
                 Route distance {formatKm(tripOrder.distance_km)}
               </ZingoText>
 
-              <View style={{ flexDirection: "row", gap: 8 }}>
+              <ZingoFlex direction="row" spacing={8}>
                 <View style={{ flex: 1 }}>
                   <PillButton
                     label="Navigate"
@@ -324,7 +325,7 @@ export default function RiderOrderDetailScreen() {
                     />
                   </View>
                 ) : null}
-              </View>
+              </ZingoFlex>
             </View>
           </CollapsibleSection>
 
@@ -405,7 +406,7 @@ function ActiveOrderDetail({
           status={order.status}
         />
 
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <ZingoFlex direction="row" spacing={8}>
           <StatTile
             label="Rider earning"
             value={formatBdt(order.rider_cost)}
@@ -420,7 +421,7 @@ function ActiveOrderDetail({
             icon="cash-outline"
             tone="amber"
           />
-        </View>
+        </ZingoFlex>
 
         <View
           style={{
@@ -703,7 +704,7 @@ function PoolOrderDetail({
           status={order.status}
         />
 
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <ZingoFlex direction="row" spacing={8}>
           <StatTile
             label="Rider earning"
             value={formatBdt(order.rider_cost)}
@@ -718,7 +719,7 @@ function PoolOrderDetail({
             icon="cash-outline"
             tone="amber"
           />
-        </View>
+        </ZingoFlex>
 
         <View
           style={{
@@ -943,7 +944,7 @@ function HistoryOrderDetail({ row }: { row: RiderHistoryRow }) {
         </ZingoBadge>
       </View>
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <ZingoFlex direction="row" spacing={8}>
         <StatTile
           label="Rider earning"
           value={formatBdt(row.rider_cost)}
@@ -957,7 +958,7 @@ function HistoryOrderDetail({ row }: { row: RiderHistoryRow }) {
           hint="COD"
           icon="cash-outline"
         />
-      </View>
+      </ZingoFlex>
 
       <View
         style={{
