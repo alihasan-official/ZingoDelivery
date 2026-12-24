@@ -283,7 +283,7 @@ optimistic actions always revert visibly on failure.
 
 ---
 
-## 5. Data mapping (DeliveryHobe concepts → this platform)
+## 5. Data mapping (ZingoDelivery concepts → this platform)
 
 | Concept | Implementation |
 | --- | --- |

@@ -24,7 +24,7 @@ export type DhErrorCode = (typeof DH_ERROR_CODES)[keyof typeof DH_ERROR_CODES];
 export const DH_ERROR_MESSAGES: Readonly<Record<DhErrorCode, string>> = {
   [DH_ERROR_CODES.UNAUTHENTICATED]: "Authentication is required.",
   [DH_ERROR_CODES.FORBIDDEN]: "You do not have permission to perform this action.",
-  [DH_ERROR_CODES.INVALID_ROLE]: "The selected role is not valid for DeliveryHobe.",
+  [DH_ERROR_CODES.INVALID_ROLE]: "The selected role is not valid for ZingoDelivery.",
   [DH_ERROR_CODES.INVALID_ORDER_STATUS]: "The order status is not recognised.",
   [DH_ERROR_CODES.INVALID_ORDER_TRANSITION]: "This order status transition is not allowed.",
   [DH_ERROR_CODES.ORDER_NOT_CLAIMABLE]: "This order is no longer available to claim.",

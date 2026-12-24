@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate simple placeholder PNG icons for the DeliveryHobe Android apps.
+"""Generate simple placeholder PNG icons for the ZingoDelivery Android apps.
 
 Uses only the Python standard library so it works in Termux without Pillow.
 These are intentionally simple scaffolding assets and can be replaced by

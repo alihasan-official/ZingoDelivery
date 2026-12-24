@@ -4,9 +4,9 @@ Expo SDK 57 / expo-router Android target for ZingoDelivery customers, styled
 with the shared `@zingo/design-system` tokens and components.
 
 - App name: `Zingo Customer`
-- Android package: `com.deliveryhobe.customer`
+- Android package: `com.deliveryhobe.customer` (legacy ID kept so existing installs can update)
 - Deep link scheme: `dhcustomer` (example: `dhcustomer://orders/<orderId>`)
-- Shared rules: `@deliveryhobe/domain` (`packages/deliveryhobe-domain`)
+- Shared rules: `@zingodelivery/domain` (`packages/zingodelivery-domain`)
 - Design system: `@zingo/design-system` (`packages/zingo-design-system`)
 - Backend: Supabase via public anon/publishable key only
 - Launcher/splash assets are generated from the original ZingoDelivery artwork

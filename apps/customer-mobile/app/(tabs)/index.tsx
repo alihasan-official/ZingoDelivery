@@ -4,7 +4,7 @@ import { View } from "react-native";
 import {
   DH_ORDER_STATUS_LABELS,
   DH_ORDER_STATUSES,
-} from "@deliveryhobe/domain";
+} from "@zingodelivery/domain";
 import {
   ZingoBadge,
   ZingoBrandBanner,

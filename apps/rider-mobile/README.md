@@ -5,7 +5,7 @@ account, go on duty, see nearby orders placed on the Zingo website, claim and
 deliver them with cash-on-delivery handling, proof photos and earnings tracking.
 
 - App name: `Zingo Rider`
-- Android package: `com.deliveryhobe.rider`
+- Android package: `com.deliveryhobe.rider` (legacy ID kept so existing installs can update)
 - Deep link scheme: `dhrider` (example: `dhrider://orders/<orderId>`)
 - Design system: `@zingo/design-system` (rider theme: primary `#047857`, forest
   `#0B3B24`, role accent `#FBBF24`)

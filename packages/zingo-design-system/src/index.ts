@@ -20,7 +20,10 @@ export const ZINGO_ROLE_THEMES = tokens.roles;
 export const ZINGO_ANDROID = tokens.android;
 export const ZINGO_ACCESSIBILITY = tokens.accessibility;
 
-export type ZingoRoleTheme = (typeof tokens.roles)["customer" | "rider" | "admin"];
+export type ZingoCustomerTheme = (typeof tokens.roles)["customer"];
+export type ZingoRiderTheme = (typeof tokens.roles)["rider"];
+export type ZingoAdminTheme = (typeof tokens.roles)["admin"];
+export type ZingoRoleTheme = ZingoCustomerTheme | ZingoRiderTheme | ZingoAdminTheme;
 
 /** Flat light-theme colour map consumed by the React Native design system. */
 export const ZINGO_MOBILE_COLORS = {
@@ -76,6 +79,10 @@ export function isZingoRole(value: unknown): value is ZingoRoleName {
   );
 }
 
+export function getZingoRoleTheme(role: "customer"): ZingoCustomerTheme;
+export function getZingoRoleTheme(role: "rider"): ZingoRiderTheme;
+export function getZingoRoleTheme(role: "admin"): ZingoAdminTheme;
+export function getZingoRoleTheme(role: ZingoRoleName): ZingoRoleTheme;
 export function getZingoRoleTheme(role: ZingoRoleName): ZingoRoleTheme {
   const themes: Record<ZingoRoleName, ZingoRoleTheme> = {
     customer: tokens.roles.customer,

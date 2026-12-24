@@ -41,7 +41,7 @@ const pendingOrder = {
   codAmount: 1200,
 };
 
-test("role guards recognise only DeliveryHobe roles", () => {
+test("role guards recognise only ZingoDelivery roles", () => {
   assert.equal(isDhRole("customer"), true);
   assert.equal(isDhRole("rider"), true);
   assert.equal(isDhRole("admin"), true);

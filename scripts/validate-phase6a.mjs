@@ -57,7 +57,7 @@ for (const app of apps) {
   const adaptiveSize = pngSize(adaptive);
   if (iconSize.width !== 1024 || iconSize.height !== 1024) appErrors.push("icon.png must be 1024x1024");
   if (adaptiveSize.width !== 1024 || adaptiveSize.height !== 1024) appErrors.push("adaptive-icon.png must be 1024x1024");
-  if (!pkg.dependencies?.["@deliveryhobe/domain"]) appErrors.push("missing @deliveryhobe/domain dependency");
+  if (!pkg.dependencies?.["@zingodelivery/domain"]) appErrors.push("missing @zingodelivery/domain dependency");
   if (!pkg.dependencies?.["@supabase/supabase-js"]) appErrors.push("missing @supabase/supabase-js dependency");
   const envExample = fs.readFileSync(path.join(dir, ".env.example"), "utf8");
   if (/service_role|sb_secret/i.test(envExample.replace(/^#.*$/gm, ""))) {

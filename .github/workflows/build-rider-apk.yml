@@ -18,7 +18,7 @@ on:
     paths:
       - "apps/rider-mobile/**"
       - "packages/zingo-design-system/**"
-      - "packages/deliveryhobe-domain/**"
+      - "packages/zingodelivery-domain/**"
       - ".github/workflows/build-rider-apk.yml"
 
 concurrency:

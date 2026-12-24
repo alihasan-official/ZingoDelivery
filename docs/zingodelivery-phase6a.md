@@ -1,4 +1,4 @@
-# DeliveryHobe Phase 6A — Shared Foundation & Supabase Backend
+# ZingoDelivery Phase 6A — Shared Foundation & Supabase Backend
 
 This document records what Phase 6A implements inside the existing
 ZingoDelivery repository, how the two Android application boundaries are
@@ -24,7 +24,7 @@ made a different choice is listed under "Known gaps" below.
   - `backup/zingodelivery-pre-phase6a-src.tar.gz` (source snapshot without
     `node_modules`, `.next`, `.git`)
 - Existing migrations `001`–`052` were not deleted or modified.
-- Existing web admin routes and tables remain in place. New DeliveryHobe tables
+- Existing web admin routes and tables remain in place. New ZingoDelivery tables
   use the `dh_` prefix in the `public` schema.
 
 ## Project structure
@@ -32,20 +32,20 @@ made a different choice is listed under "Known gaps" below.
 ```text
 ZingoDelivery/
   app/, components/, lib/, types/        Existing admin/storefront web app (preserved)
-  app/admin/deliveryhobe/page.tsx        New admin compatibility view for dh_orders
-  lib/deliveryhobe/admin.ts              Narrow adapter + shared domain labels
-  packages/deliveryhobe-domain/          Shared TypeScript domain package
+  app/admin/zingodelivery/page.tsx        New admin compatibility view for dh_orders
+  lib/zingodelivery/admin.ts              Narrow adapter + shared domain labels
+  packages/zingodelivery-domain/          Shared TypeScript domain package
   apps/customer-mobile/                  Expo SDK 57 customer Android target
   apps/rider-mobile/                     Expo SDK 57 rider Android target
-  supabase/migrations/053..056           New DeliveryHobe migrations
-  supabase/tests/deliveryhobe/           Local PostgreSQL RLS/RPC test harness
-  scripts/generate-deliveryhobe-icons.py Placeholder icon generator
+  supabase/migrations/053..056           New ZingoDelivery migrations
+  supabase/tests/zingodelivery/           Local PostgreSQL RLS/RPC test harness
+  scripts/generate-zingodelivery-icons.py Placeholder icon generator
   scripts/validate-phase6a.mjs           Scaffold/config validator
 ```
 
 ### Shared domain package
 
-`@deliveryhobe/domain` is the single source of truth for:
+`@zingodelivery/domain` is the single source of truth for:
 
 - roles (`customer`, `rider`, `admin`) and role guards;
 - order statuses (`pending`, `accepted`, `picked_up`, `delivered`,
@@ -146,12 +146,13 @@ Supabase dashboard configuration still required before production use:
 
 | App | Name | Android package | Scheme | Deep link example |
 | --- | --- | --- | --- | --- |
-| Customer | DeliveryHobe Customer | `com.deliveryhobe.customer` | `dhcustomer` | `dhcustomer://orders/<orderId>` |
-| Rider | DeliveryHobe Rider | `com.deliveryhobe.rider` | `dhrider` | `dhrider://orders/<orderId>` |
+| Customer | ZingoDelivery Customer | `com.deliveryhobe.customer` | `dhcustomer` | `dhcustomer://orders/<orderId>` |
+| Rider | ZingoDelivery Rider | `com.deliveryhobe.rider` | `dhrider` | `dhrider://orders/<orderId>` |
 
 Both use Expo SDK 57 / expo-router (matching the original APK SDK) with
-separate names, package IDs, placeholder icons, navigation shells and
-Supabase client configuration. Rider shell includes duty toggle, available
+separate names, placeholder icons, navigation shells and Supabase client
+configuration. The `com.deliveryhobe.*` package IDs are retained as legacy
+installation identities so existing installs keep receiving updates. Rider shell includes duty toggle, available
 orders list/claim, active orders, earnings ledger and profile tabs. Customer
 shell includes home, own-orders list, order detail (deep-link target),
 profile and sign-in.
@@ -167,7 +168,7 @@ installed in this environment.
 
 - The existing admin dashboard, storefront, API routes and migrations remain
   untouched.
-- A new read-only `/admin/deliveryhobe` page queries `dh_orders` and uses the
+- A new read-only `/admin/zingodelivery` page queries `dh_orders` and uses the
   shared domain status labels. It handles the "migrations not yet applied"
   error without breaking the existing admin.
 - Admin feature migration needs (legacy `orders`, `cod_ledger`, rider panels,
@@ -195,6 +196,6 @@ and outcomes. Summary:
 
 See `11_known_gaps_and_blockers.json` and `12_phase6a_completion_report.json`.
 Highlights: missing Phase 5A/5B inputs, no Phase 6A admin screen for managing
-DeliveryHobe orders beyond read-only list, no server-side pricing authority
+ZingoDelivery orders beyond read-only list, no server-side pricing authority
 beyond quote/order consistency checks, no push/background location, no mobile
 device tests, generated database types not refreshed.

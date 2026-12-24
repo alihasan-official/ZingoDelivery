@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import { DH_ORDER_STATUS_LABELS, isDhOrderStatus } from "@deliveryhobe/domain";
+import { DH_ORDER_STATUS_LABELS, isDhOrderStatus } from "@zingodelivery/domain";
 import {
   ZingoBadge,
   ZingoButton,
@@ -55,10 +55,14 @@ export default function OrdersScreen() {
   useEffect(() => {
     const userId = session?.user.id;
     if (!userId) {
+      setOrders([]);
+      setError(null);
+      setLoading(false);
       return;
     }
     let active = true;
     setLoading(true);
+    setError(null);
     supabase
       .from("dh_orders")
       .select(

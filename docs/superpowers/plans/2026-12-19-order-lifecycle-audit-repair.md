@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
-**Goal:** Trace the complete Zingo/DeliveryHobe order lifecycle across web, rider Android app, Supabase, admin, realtime and payments; repair only evidence-backed failures; verify end-to-end consistency without destructive production operations.
+**Goal:** Trace the complete Zingo/ZingoDelivery order lifecycle across web, rider Android app, Supabase, admin, realtime and payments; repair only evidence-backed failures; verify end-to-end consistency without destructive production operations.
 
 **Architecture:** Read-only production inspection via the Supabase Management API plus repository-wide static tracing. Repairs are minimal, grouped by domain (backend/RPC, customer web, rider web/Android, admin), with corrective SQL migrations only for approved changes. Verification is build + typecheck + read-only SQL consistency probes + code-path assertion; no destructive operations against real orders.
 

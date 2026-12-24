@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DH_ORDER_STATUS_LABELS,
   isDhOrderStatus,
-} from "@deliveryhobe/domain";
+} from "@zingodelivery/domain";
 
 import type { Database } from "@/types/database";
 
@@ -48,14 +48,14 @@ function asNumber(value: unknown): number {
 }
 
 /**
- * Narrow compatibility adapter for the Phase 6A DeliveryHobe tables.
+ * Narrow compatibility adapter for the Phase 6A dh_* order tables.
  *
  * `types/database.ts` is generated from the legacy ZingoDelivery schema and
  * does not include the dh_* tables yet, so this module isolates the cast in
  * one place until the admin database types are regenerated in Phase 6B.
  * Existing legacy admin tables and routes are untouched.
  */
-export async function listDeliveryHobeOrders(
+export async function listZingoDeliveryOrders(
   supabase: SupabaseClient<Database>,
   limit = 50,
 ): Promise<{ rows: DhAdminOrderRow[]; error: string | null }> {

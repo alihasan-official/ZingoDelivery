@@ -1,8 +1,8 @@
 {
-  "name": "@deliveryhobe/domain",
+  "name": "@zingodelivery/domain",
   "version": "0.1.0",
   "private": true,
-  "description": "Shared DeliveryHobe roles, order state machine, fee, COD and validation rules for customer, rider and admin clients.",
+  "description": "Shared ZingoDelivery roles, order state machine, fee, COD and validation rules for customer, rider and admin clients.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": ["dist", "src"],

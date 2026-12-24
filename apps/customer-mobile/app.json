@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Zingo Customer",
-    "slug": "deliveryhobe-customer",
+    "slug": "zingodelivery-customer",
     "version": "0.1.0",
     "orientation": "portrait",
     "scheme": "dhcustomer",
@@ -48,7 +48,7 @@
     "extra": {
       "brand": "ZingoDelivery",
       "role": "customer",
-      "deliveryhobeApp": "customer",
+      "zingodeliveryApp": "customer",
       "deepLinkBase": "dhcustomer://"
     }
   }

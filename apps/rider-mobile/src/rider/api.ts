@@ -750,7 +750,7 @@ export async function fetchRiderProfile(userId: string): Promise<{
       phone: asNullableString(data.phone),
       role,
       is_active: data.is_active !== false,
-      is_available: data.is_available !== false,
+      is_available: data.is_available === true,
       default_zone_id: asNullableString(data.default_zone_id),
     },
     error: null,

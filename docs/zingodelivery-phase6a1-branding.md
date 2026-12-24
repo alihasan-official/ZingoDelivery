@@ -50,6 +50,9 @@ Both Expo apps keep their Phase 6A package IDs and deep-link schemes:
 | Customer | Zingo Customer | `com.deliveryhobe.customer` | `dhcustomer` | `#22E58A` mint |
 | Rider | Zingo Rider | `com.deliveryhobe.rider` | `dhrider` | `#FBBF24` amber |
 
+The `com.deliveryhobe.*` package IDs are legacy install identities retained so
+existing users keep receiving updates; the displayed brand is ZingoDelivery.
+
 Every screen uses the shared React Native primitives. The tab shell shows the
 original horizontal logo on the forest `#0B3B24` header with a role pill;
 sign-in, home/profile banners, cards, inputs, buttons, badges, loading and

@@ -1,7 +1,7 @@
-import { useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 
-import { DH_ORDER_STATUS_LABELS, isDhOrderStatus } from "@deliveryhobe/domain";
+import { DH_ORDER_STATUS_LABELS, isDhOrderStatus } from "@zingodelivery/domain";
 import {
   ZingoCard,
   ZingoLabelValue,
@@ -29,17 +29,29 @@ type OrderDetail = {
 
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id || !session?.user.id) {
+    if (authLoading) {
+      return;
+    }
+    if (!session?.user.id) {
+      setOrder(null);
+      setLoading(false);
+      return;
+    }
+    if (!id) {
+      setOrder(null);
+      setError("Order not found or not accessible.");
+      setLoading(false);
       return;
     }
     let active = true;
     setLoading(true);
+    setError(null);
     supabase
       .from("dh_orders")
       .select(
@@ -52,8 +64,10 @@ export default function OrderDetailScreen() {
           return;
         }
         if (queryError) {
+          setOrder(null);
           setError(queryError.message);
         } else if (!data) {
+          setOrder(null);
           setError("Order not found or not accessible.");
         } else {
           setOrder(data as OrderDetail);
@@ -64,14 +78,18 @@ export default function OrderDetailScreen() {
     return () => {
       active = false;
     };
-  }, [id, session?.user.id]);
+  }, [authLoading, id, session?.user.id]);
 
-  if (loading) {
+  if (authLoading || (loading && session)) {
     return (
       <ZingoScreen>
         <ZingoLoading />
       </ZingoScreen>
     );
+  }
+
+  if (!session) {
+    return <Redirect href="/sign-in" />;
   }
 
   return (

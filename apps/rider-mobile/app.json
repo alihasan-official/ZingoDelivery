@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Zingo Rider",
-    "slug": "deliveryhobe-rider",
+    "slug": "zingodelivery-rider",
     "version": "0.3.0",
     "orientation": "portrait",
     "scheme": "dhrider",
@@ -89,7 +89,7 @@
     "extra": {
       "brand": "ZingoDelivery",
       "role": "rider",
-      "deliveryhobeApp": "rider",
+      "zingodeliveryApp": "rider",
       "deepLinkBase": "dhrider://"
     }
   }

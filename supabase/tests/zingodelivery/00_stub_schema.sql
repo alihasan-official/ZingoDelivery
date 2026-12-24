@@ -1,7 +1,7 @@
 -- Local test harness stubs for Supabase-managed schemas.
 -- Used only by the disposable local PostgreSQL test database; never run on
 -- production. Mirrors the subset of migration 001 and Supabase auth/storage
--- that the DeliveryHobe migrations depend on.
+-- that the ZingoDelivery migrations depend on.
 
 DO $$
 BEGIN

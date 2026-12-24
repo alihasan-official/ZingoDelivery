@@ -362,7 +362,7 @@ for (const app of mobileApps) {
     `mobile.${app.role}.metro-workspace`,
     "Metro config watches shared domain and design-system packages",
     read(`${app.dir}/metro.config.js`).includes("packages/zingo-design-system") &&
-      read(`${app.dir}/metro.config.js`).includes("packages/deliveryhobe-domain"),
+      read(`${app.dir}/metro.config.js`).includes("packages/zingodelivery-domain"),
   );
   const tsconfig = read(`${app.dir}/tsconfig.json`);
   check(

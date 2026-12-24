@@ -1,5 +1,5 @@
 {
-  "name": "deliveryhobe-rider",
+  "name": "zingodelivery-rider",
   "version": "0.3.0",
   "private": true,
   "main": "expo-router/entry",
@@ -10,7 +10,7 @@
     "prebuild:android": "expo prebuild --platform android"
   },
   "dependencies": {
-    "@deliveryhobe/domain": "file:../../packages/deliveryhobe-domain",
+    "@zingodelivery/domain": "file:../../packages/zingodelivery-domain",
     "@expo/vector-icons": "^15.0.2",
     "@supabase/supabase-js": "^2.49.0",
     "@zingo/design-system": "file:../../packages/zingo-design-system",

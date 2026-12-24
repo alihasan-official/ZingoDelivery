@@ -7,7 +7,7 @@ const config = getDefaultConfig(projectRoot);
 
 config.watchFolders = [
   ...(config.watchFolders ?? []),
-  path.resolve(workspaceRoot, "packages/deliveryhobe-domain"),
+  path.resolve(workspaceRoot, "packages/zingodelivery-domain"),
   path.resolve(workspaceRoot, "packages/zingo-design-system"),
 ];
 
@@ -18,9 +18,9 @@ config.resolver.nodeModulesPaths = [
 
 config.resolver.extraNodeModules = {
   ...(config.resolver.extraNodeModules ?? {}),
-  "@deliveryhobe/domain": path.resolve(
+  "@zingodelivery/domain": path.resolve(
     workspaceRoot,
-    "packages/deliveryhobe-domain/src/index.ts",
+    "packages/zingodelivery-domain/src/index.ts",
   ),
   "@zingo/design-system": path.resolve(
     workspaceRoot,

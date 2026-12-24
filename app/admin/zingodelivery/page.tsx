@@ -2,38 +2,38 @@ import type { Metadata } from "next";
 
 import PageHeader from "@/components/admin/PageHeader";
 import { requireAdmin } from "@/lib/auth/require-admin";
-import { listDeliveryHobeOrders } from "@/lib/deliveryhobe/admin";
+import { listZingoDeliveryOrders } from "@/lib/zingodelivery/admin";
 import { adminCard } from "@/lib/ui/admin";
 import { formatBdt, formatDhakaDateTime } from "@/lib/utils/format";
 
 export const metadata: Metadata = {
-  title: "DeliveryHobe orders · Zingo Admin",
+  title: "ZingoDelivery orders · Zingo Admin",
   description:
-    "Read-only Phase 6A view of orders in the shared DeliveryHobe platform schema.",
+    "Read-only Phase 6A view of orders in the legacy dh_* platform schema.",
 };
 
-export default async function AdminDeliveryHobeOrdersPage() {
+export default async function AdminZingoDeliveryOrdersPage() {
   const { supabase } = await requireAdmin();
-  const { rows, error } = await listDeliveryHobeOrders(supabase);
+  const { rows, error } = await listZingoDeliveryOrders(supabase);
 
   return (
     <div>
       <PageHeader
-        eyebrow="DeliveryHobe platform"
-        title="DeliveryHobe orders"
-        description="Read-only compatibility view backed by the shared dh_orders table and shared domain status labels. The legacy storefront order desk at /admin/orders remains unchanged."
+        eyebrow="ZingoDelivery platform"
+        title="ZingoDelivery orders"
+        description="Read-only compatibility view backed by the dh_orders table and shared domain status labels. The main storefront order desk at /admin/orders remains unchanged."
       />
 
       {error && (
         <div className={`${adminCard} mb-4 p-4 text-sm text-red-700 dark:text-red-300`}>
-          Could not load DeliveryHobe orders: {error}
+          Could not load ZingoDelivery orders: {error}
         </div>
       )}
 
       {!error && rows.length === 0 && (
         <div className={`${adminCard} p-6 text-sm text-muted`}>
-          No DeliveryHobe orders have been created yet. Apply migrations
-          053–056 to enable this view against the shared schema.
+          No Phase 6A orders have been created yet. Apply migrations
+          053–056 to enable this view against the legacy schema.
         </div>
       )}
 

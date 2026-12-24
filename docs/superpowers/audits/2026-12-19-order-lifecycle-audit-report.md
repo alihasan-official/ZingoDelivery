@@ -113,7 +113,7 @@ Terminal: delivered, cancelled
 | Web quote (`lib/delivery/fees.ts`, `app/checkout/quote.ts`) | `30`, `30 + 5*(km-3)`, 2-decimal rounding, 5 BDT platform fee, `free_delivery_min` waiver. |
 | Web/RPC placement (9-arg `place_cod_order`) | Confirmed in live DB: `30 + 5 * (v_distance - 3)`, `platform_fee=5`, `status='pending'`, no obsolete pricing call. |
 | Rider/admin/customer displays | Read stored `zone_base_fee + distance_surcharge` and `platform_fee`; no recalculation. |
-| DeliveryHobe module | Dormant `per_km_fee=15` and domain `perKmFee=15`; not used by main storefront checkout. |
+| ZingoDelivery module | Dormant `per_km_fee=15` and domain `perKmFee=15`; not used by main storefront checkout. |
 | Zone settings / `platform_settings` | Dormant legacy fields remain; obsolete RPCs revoked. |
 
 **No active 15 BDT/km or ceil-per-started-km pricing path remains.**
@@ -237,7 +237,7 @@ Terminal: delivered, cancelled
 2. **Medium:** 22 older migration files have branch-specific content drift; main lacks production-applied `057/059/060/061` files.
 3. **Medium:** `distance_km=0` at checkout is per spec C2 until pickup stops become a first-class order input; distance surcharge is therefore not exercised by current checkout.
 4. **Medium:** no checkout idempotency key; replayed submissions could duplicate orders.
-5. **Low:** stale `per_km_rate` admin/checkout text; overlapping `rider_locations` RLS policies; dormant DeliveryHobe 15/km model.
+5. **Low:** stale `per_km_rate` admin/checkout text; overlapping `rider_locations` RLS policies; dormant ZingoDelivery 15/km model.
 6. **Untested:** real-device GPS/realtime/concurrency/network-failure behavior; automated test suite absent.
 7. **Historical data:** old orders with `platform_fee=0`, obsolete surcharge, or missing pin remain unchanged by design.
 8. **Medium (new):** `preferred_store_ids` is stored on orders, but pickup-stop creation for note-referenced stores is still pending; the TS parser and SQL parser are in place but the rider flow does not yet create stops from them.

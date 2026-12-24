@@ -1,4 +1,4 @@
--- DeliveryHobe Phase 6A local PostgreSQL RLS/RPC tests.
+-- ZingoDelivery Phase 6A local PostgreSQL RLS/RPC tests.
 -- Run only against a disposable local database after 00_stub_schema.sql and
 -- migrations 053-056. These tests never connect to production.
 
@@ -339,7 +339,7 @@ BEGIN
     IF SQLERRM NOT LIKE 'DH_ORDER_NOT_ASSIGNED_TO_RIDER%' THEN RAISE; END IF;
   END;
 END $$;
--- Admin can see all DeliveryHobe orders.
+-- Admin can see all ZingoDelivery orders.
 DO $$
 DECLARE n int;
 BEGIN
@@ -591,4 +591,4 @@ BEGIN
 END $$;
 RESET ROLE;
 
-\echo '== ALL DELIVERYHOBE LOCAL SQL TESTS PASSED =='
+\echo '== ALL ZINGODELIVERY LOCAL SQL TESTS PASSED =='

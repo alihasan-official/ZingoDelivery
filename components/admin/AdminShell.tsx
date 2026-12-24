@@ -39,7 +39,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
       { href: "/admin/orders", label: "Orders", icon: ClipboardList },
-      { href: "/admin/deliveryhobe", label: "DeliveryHobe orders", icon: Truck },
+      { href: "/admin/zingodelivery", label: "ZingoDelivery orders", icon: Truck },
     ],
   },
   {
