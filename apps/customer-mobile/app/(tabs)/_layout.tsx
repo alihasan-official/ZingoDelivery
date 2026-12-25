@@ -24,6 +24,12 @@ const TABS: ReadonlyArray<{
 }> = [
   { name: "index", title: "Home", icon: "home-outline", activeIcon: "home" },
   {
+    name: "shop",
+    title: "Shop",
+    icon: "storefront-outline",
+    activeIcon: "storefront",
+  },
+  {
     name: "orders",
     title: "Orders",
     icon: "receipt-outline",

@@ -3,7 +3,7 @@ name: Build Zingo Customer APK
 # Builds the Customer Android app with Expo prebuild + Gradle, signs it with the
 # production release key from GitHub Actions Secrets, verifies the APK, tests
 # installation and launch on a stock Android 15 emulator, and only then
-# publishes the verified APK and checksum to the customer-v0.2.0 GitHub Release.
+# publishes the verified APK and checksum to the customer-v0.3.0 GitHub Release.
 #
 # The public Supabase URL and publishable key are inlined at bundle time. They
 # are safe to ship in the client; never add a service-role or sb_secret key.
@@ -37,7 +37,7 @@ jobs:
       EXPO_NO_TELEMETRY: "1"
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL || 'https://igdmsrigpymmdtbbwaih.supabase.co' }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_vX2dIbAO4T5csoNfkf2hxA_ZuA0Lshk' }}
-      RELEASE_TAG: customer-v0.2.0
+      RELEASE_TAG: customer-v0.3.0
       APK_NAME: Zingo-Customer-Android15-Release.apk
     steps:
       - uses: actions/checkout@v4
@@ -256,7 +256,7 @@ jobs:
           badging = Path(badging_path).read_text()
           manifest = Path(manifest_path).read_text()
 
-          if "package: name='com.zingodelivery.customer' versionCode='2' versionName='0.2.0'" not in badging:
+          if "package: name='com.zingodelivery.customer' versionCode='3' versionName='0.3.0'" not in badging:
               raise SystemExit("unexpected package/version metadata")
           if "minSdkVersion:'24'" not in badging and "sdkVersion:'24'" not in badging:
               raise SystemExit("unexpected minSdkVersion")
@@ -267,10 +267,10 @@ jobs:
                   raise SystemExit(f"missing ABI in badging: {abi}")
           if "application-debuggable" in badging:
               raise SystemExit("release APK is debuggable")
-          if not re.search(r"android:versionCode\([^)]*\)=2\b", manifest):
-              raise SystemExit("manifest versionCode is not 2")
-          if 'android:versionName(0x0101021c)="0.2.0"' not in manifest:
-              raise SystemExit("manifest versionName is not 0.2.0")
+          if not re.search(r"android:versionCode\([^)]*\)=3\b", manifest):
+              raise SystemExit("manifest versionCode is not 3")
+          if 'android:versionName(0x0101021c)="0.3.0"' not in manifest:
+              raise SystemExit("manifest versionName is not 0.3.0")
           if not re.search(r"android:extractNativeLibs\([^)]*\)=true\b", manifest):
               raise SystemExit("extractNativeLibs is not true")
 
@@ -346,7 +346,7 @@ jobs:
             echo "Size: $APK_SIZE bytes"
             echo "SHA-256: $APK_HASH"
             echo "Package: com.zingodelivery.customer"
-            echo "Version: 0.2.0 (versionCode 2)"
+            echo "Version: 0.3.0 (versionCode 3)"
             echo "minSdkVersion: 24"
             echo "targetSdkVersion: 36"
             echo "Native ABIs: arm64-v8a, armeabi-v7a, x86_64"
@@ -423,25 +423,25 @@ jobs:
           APK_SIZE="$(stat -c %s "$APK")"
           CERT_SHA="$(awk -F': ' '/Signing certificate SHA-256:/{print $2; exit}' "$REPORT")"
           cat > "$NOTES" <<EOF
-          Zingo Customer v0.2.0 — production-signed Android 15 release.
+          Zingo Customer v0.3.0 — production-signed Android 15 release.
 
           - APK: \`$APK_NAME\` ($APK_SIZE bytes)
           - SHA-256: \`$APK_HASH\`
-          - Package: \`com.zingodelivery.customer\` (versionCode 2, versionName 0.2.0)
+          - Package: \`com.zingodelivery.customer\` (versionCode 3, versionName 0.3.0)
           - Signing certificate SHA-256: \`$CERT_SHA\`
           - Signed with v1 + v2 + v3 schemes using the production release key stored in GitHub Actions Secrets.
           - Verified in CI: archive integrity, 16 KB zipalign, Android 15 signature verification, native ELF 16 KB alignment, and installation + launch on an Android 15 emulator.
 
-          **Installing over an older build:** v0.2.0 changes the Android package ID from `com.deliveryhobe.customer` to `com.zingodelivery.customer`, so uninstall any older Zingo Customer app first and install this APK fresh. Future `com.zingodelivery.customer` builds keep this release signing identity and can update in place.
+          **Installing over an older build:** v0.3.0 adds the native Shop catalogue, cart and cash-on-delivery checkout, and installs in place over v0.2.0 (`com.zingodelivery.customer`). If you are still on the legacy `com.deliveryhobe.customer` app, uninstall it first and install this APK fresh.
 
           Verify the downloaded file before installing: its SHA-256 must equal the hash above. Do not install if the file size or checksum differs.
           EOF
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" "$APK" "${APK}.sha256" "$REPORT" \
-              --title "Zingo Customer v0.2.0 (Android 15 Production Release)" \
+              --title "Zingo Customer v0.3.0 (Android 15 Production Release)" \
               --notes-file "$NOTES"
           else
-            gh release edit "$RELEASE_TAG" --title "Zingo Customer v0.2.0 (Android 15 Production Release)" --notes-file "$NOTES"
+            gh release edit "$RELEASE_TAG" --title "Zingo Customer v0.3.0 (Android 15 Production Release)" --notes-file "$NOTES"
             gh release upload "$RELEASE_TAG" "$APK" "${APK}.sha256" "$REPORT" --clobber
           fi
 

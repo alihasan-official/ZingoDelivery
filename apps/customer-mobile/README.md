@@ -4,7 +4,7 @@ Expo SDK 57 / expo-router Android target for ZingoDelivery customers, styled wit
 the shared `@zingo/design-system` iOS-inspired mobile primitives.
 
 - App name: `Zingo Customer`
-- Version: `0.2.0` (versionCode `2`)
+- Version: `0.3.0` (versionCode `3`)
 - Android package: `com.zingodelivery.customer`
 - Deep link scheme: `dhcustomer` (example: `dhcustomer://orders/<orderId>`)
 - Shared rules: `@zingodelivery/domain` (`packages/zingodelivery-domain`)
@@ -15,9 +15,11 @@ the shared `@zingo/design-system` iOS-inspired mobile primitives.
   brand mint accent `#22E58A`).
 
 > **Upgrading from `com.deliveryhobe.customer`:** the Android application ID
-> changed to `com.zingodelivery.customer`. Android treats this as a new app, so
-> uninstall the old customer app before installing `0.2.0`. Session data is not
-> migrated; sign in again after installing.
+> changed to `com.zingodelivery.customer` in `0.2.0`. Android treats this as a
+> new app, so uninstall the old customer app before installing. Session data is
+> not migrated; sign in again after installing. Builds from `0.2.0` onward
+> (`0.3.0` included) share the same package and release signing identity, so
+> they update in place.
 
 ## Setup
 
@@ -39,6 +41,18 @@ the shared `@zingo/design-system` iOS-inspired mobile primitives.
   persisted with SecureStore and refreshed automatically.
 - **Home**: greeting, active-delivery card, quick actions, rolling stats and
   recent deliveries with pull-to-refresh.
+- **Shop**: native product catalogue reading the same storefront tables as the
+  website — active `categories`, `public_products_view` (live price, stock and
+  published status) and open `zones`. Search, category filter chips, paginated
+  product grid (`2` columns on phones, `4` on tablets), product detail with
+  quantity stepper, and a cart persisted locally with `expo-secure-store` that
+  refreshes prices and stock on focus. Checkout is cash on delivery: it uses a
+  saved `dh_customer_addresses` row (including its pinned latitude/longitude),
+  an open zone, recipient name/phone defaults from the profile, and calls the
+  existing `place_cod_order` RPC so pricing, stock reservation and order
+  creation match the web checkout. **My shop orders** lists the signed-in
+  customer's `orders` and `order_items` with live status. No new dependencies
+  were added.
 - **New delivery**: pick saved pickup and drop-off addresses, package category,
   description, optional weight, cash-on-delivery amount (up to ৳5,000) and
   rider notes. Distance comes from `/api/geo/route` when configured (OSRM) or a
@@ -63,5 +77,10 @@ the shared `@zingo/design-system` iOS-inspired mobile primitives.
 - Payments are cash on delivery only in this build.
 - The database RLS policies and RPCs are the security boundary; client-side
   checks are for UX. Historical `dh_*` migrations 053–056 are unchanged.
+- Parcel deliveries (`dh_orders`, Home → New delivery) and storefront shop
+  orders (`orders` / `order_items`, Shop tab) use separate tables and flows;
+  both remain available.
+- Product images load directly from the product's `image_url`; the cart stores
+  only `{ id, quantity }` in secure storage and reloads live product data.
 - Live rider tracking map, push notifications, password reset and phone OTP
   are not implemented.
