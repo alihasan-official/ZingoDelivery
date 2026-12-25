@@ -187,7 +187,7 @@ jobs:
               raise SystemExit("release buildType debug-signing block not found exactly once")
           text = text.replace(release_block_old, release_block_new, 1)
 
-          if "signingConfig signingConfigs.debug" not in text:
+          if text.count("signingConfig signingConfigs.debug") != 1:
               raise SystemExit("release build still references debug signing or debug block was altered")
           if "enableV1Signing true" not in text or "enableV3Signing true" not in text:
               raise SystemExit("APK signature scheme flags were not applied")
@@ -337,7 +337,7 @@ jobs:
           (cd dist && sha256sum "$APK_NAME") > "${APK}.sha256"
           APK_HASH="$(awk '{print $1}' "${APK}.sha256")"
           APK_SIZE="$(stat -c %s "$APK")"
-          CERT_DN="$(awk -F': ' '/Signer.*certificate DN:/{print $2; exit}' "$REPORT")"
+          CERT_DN="$(awk -F': ' '/Signer.*certificate DN:/{print $2; exit}' "$RUNNER_TEMP/apksigner.txt")"
           {
             echo "Zingo Customer Android 15 release verification"
             echo "Generated (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"

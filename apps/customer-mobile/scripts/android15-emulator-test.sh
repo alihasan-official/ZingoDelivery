@@ -10,10 +10,10 @@ set -euo pipefail
 : "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
 
 readonly PACKAGE_NAME="com.zingodelivery.customer"
-readonly APK="$GITHUB_WORKSPACE/dist/Zingo-Customer-Android15-Release.apk"
-readonly REPORT="$GITHUB_WORKSPACE/dist/Zingo-Customer-Android15-Verification.txt"
-readonly LOGCAT="$GITHUB_WORKSPACE/dist/android15-emulator-logcat.txt"
-readonly INSTALL_LOG="$GITHUB_WORKSPACE/dist/android15-install.log"
+readonly APK="$GITHUB_WORKSPACE/apps/customer-mobile/dist/Zingo-Customer-Android15-Release.apk"
+readonly REPORT="$GITHUB_WORKSPACE/apps/customer-mobile/dist/Zingo-Customer-Android15-Verification.txt"
+readonly LOGCAT="$GITHUB_WORKSPACE/apps/customer-mobile/dist/android15-emulator-logcat.txt"
+readonly INSTALL_LOG="$GITHUB_WORKSPACE/apps/customer-mobile/dist/android15-install.log"
 
 if [ ! -f "$APK" ]; then
   echo "Android 15 emulator install: FAIL (APK not found: $APK)" >> "$REPORT"
