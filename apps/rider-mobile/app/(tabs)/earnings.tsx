@@ -8,6 +8,7 @@ import {
   ZingoNotice,
   ZingoFlex,
   ZingoText,
+  useIsHandset,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
@@ -41,6 +42,7 @@ export default function EarningsScreen() {
     showToast,
   } = useRider();
   const { colors } = useZingoTheme();
+  const isHandset = useIsHandset();
   const router = useRouter();
   const riderId = session?.user.id ?? null;
 
@@ -103,17 +105,15 @@ export default function EarningsScreen() {
           style={{
             backgroundColor: colors.brand900,
             borderRadius: 18,
-            padding: 14,
+            padding: isHandset ? 14 : 18,
             gap: 10,
           }}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-            }}
+          <ZingoFlex
+            direction="row"
+            spacing={8}
+            alignItems="center"
+            justifyContent="space-between"
           >
             <ZingoText variant="eyebrow" tone="onDarkMuted">
               TODAY&apos;S EARNINGS
@@ -122,7 +122,7 @@ export default function EarningsScreen() {
               {earnings.today.count}{" "}
               {earnings.today.count === 1 ? "delivery" : "deliveries"}
             </ZingoBadge>
-          </View>
+          </ZingoFlex>
           <ZingoText variant="title1" tone="onDark">
             {formatBdt(earnings.today.earnings)}
           </ZingoText>
@@ -279,7 +279,7 @@ export default function EarningsScreen() {
           />
         </View>
 
-        <View style={{ gap: 8 }}>
+        <ZingoFlex direction="column" spacing={8}>
           <SectionTitle
             title="Recent deliveries"
             subtitle="Latest completed deliveries and rider earnings"
@@ -370,7 +370,7 @@ export default function EarningsScreen() {
             icon="time-outline"
             onPress={() => router.push("/earnings/history")}
           />
-        </View>
+        </ZingoFlex>
       </ScreenScroll>
     </View>
   );
@@ -386,7 +386,7 @@ function Period({
   count: number;
 }) {
   return (
-    <View style={{ flex: 1, gap: 1 }}>
+    <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
       <ZingoText variant="caption" tone="onDarkMuted">
         {label}
       </ZingoText>
@@ -396,6 +396,6 @@ function Period({
       <ZingoText variant="caption" tone="onDarkMuted">
         {count} delivered
       </ZingoText>
-    </View>
+    </ZingoFlex>
   );
 }

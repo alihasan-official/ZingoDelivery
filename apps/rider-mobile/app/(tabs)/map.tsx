@@ -14,6 +14,7 @@ import {
   ZingoNotice,
   ZingoFlex,
   ZingoText,
+  useIsHandset,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
@@ -84,6 +85,7 @@ export default function MapScreen() {
     showToast,
   } = useRider();
   const { colors } = useZingoTheme();
+  const isHandset = useIsHandset();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const router = useRouter();
@@ -161,7 +163,10 @@ export default function MapScreen() {
     router.push({ pathname: "/orders/[id]", params: { id: order.id } });
   }
 
-  const sheetScrollMax = Math.max(220, Math.round(height * 0.5));
+  const sheetScrollMax = Math.max(
+    220,
+    Math.round(height * (isHandset ? 0.5 : 0.62)),
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
@@ -507,12 +512,12 @@ export default function MapScreen() {
               />
             ) : (
               <>
-                <View style={{ gap: 6 }}>
+                <ZingoFlex direction="column" spacing={6}>
                   <ZingoText variant="label" tone="muted">
                     SEARCH RADIUS
                   </ZingoText>
                   <RadiusPicker />
-                </View>
+                </ZingoFlex>
 
                 {!location.coords ? (
                   <ToggleRow
@@ -551,7 +556,7 @@ export default function MapScreen() {
                 </ZingoFlex>
 
                 {activeCount > 0 ? (
-                  <View style={{ gap: 6 }}>
+                  <ZingoFlex direction="column" spacing={6}>
                     <ZingoText variant="label" tone="muted">
                       ACTIVE WORK
                     </ZingoText>
@@ -659,10 +664,10 @@ export default function MapScreen() {
                         />
                       </Pressable>
                     ))}
-                  </View>
+                  </ZingoFlex>
                 ) : null}
 
-                <View style={{ gap: 6 }}>
+                <ZingoFlex direction="column" spacing={6}>
                   <ZingoText variant="label" tone="muted">
                     NEARBY ORDERS
                   </ZingoText>
@@ -724,7 +729,7 @@ export default function MapScreen() {
                       />
                     ))
                   )}
-                </View>
+                </ZingoFlex>
 
                 <PillButton
                   label={`View all orders (${pool.length})`}

@@ -7,6 +7,7 @@ import {
   ZingoButton,
   ZingoFlex,
   ZingoText,
+  useIsTablet,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
@@ -16,6 +17,7 @@ import {
   HeaderIconButton,
   Icon,
   LinkRow,
+  ListSkeleton,
   ScreenHeader,
   ScreenScroll,
   SectionTitle,
@@ -33,11 +35,13 @@ export default function ProfileScreen() {
     prefs,
     location,
     unreadCount,
+    loading,
     refreshing,
     refresh,
     showToast,
   } = useRider();
   const { colors } = useZingoTheme();
+  const isTablet = useIsTablet();
   const router = useRouter();
 
   const online = profile?.is_available === true;
@@ -111,8 +115,11 @@ export default function ProfileScreen() {
         contentStyle={{ paddingTop: 4, paddingBottom: 28, gap: 12 }}
       >
         {/* Identity card */}
+        {loading && !profile ? (
+          <ListSkeleton count={2} />
+        ) : (
         <Card style={{ gap: 10 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 11 }}>
+          <ZingoFlex direction="row" spacing={11} alignItems="center">
             <View
               accessibilityLabel={`${displayName} initials`}
               style={{
@@ -137,7 +144,11 @@ export default function ProfileScreen() {
                 {initialsOf(profile?.full_name)}
               </ZingoText>
             </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+            <ZingoFlex
+              direction="column"
+              spacing={3}
+              style={{ flex: 1, minWidth: 0 }}
+            >
               <ZingoText variant="title2" numberOfLines={1}>
                 {displayName}
               </ZingoText>
@@ -145,16 +156,20 @@ export default function ProfileScreen() {
                 {profile?.phone?.trim() || "Phone not set"}
                 {session?.user.email ? ` · ${session.user.email}` : ""}
               </ZingoText>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
+              <ZingoFlex
+                direction="row"
+                spacing={5}
+                style={{ flexWrap: "wrap" }}
+              >
                 <ZingoBadge tone={profile?.is_active ? "success" : "danger"}>
                   {profile?.is_active ? "Account active" : "Inactive account"}
                 </ZingoBadge>
                 <ZingoBadge tone={online ? "success" : "neutral"}>
                   {online ? "On duty" : "Off duty"}
                 </ZingoBadge>
-              </View>
-            </View>
-          </View>
+              </ZingoFlex>
+            </ZingoFlex>
+          </ZingoFlex>
 
           <View
             style={{
@@ -163,42 +178,43 @@ export default function ProfileScreen() {
             }}
           />
 
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            <View style={{ flexGrow: 1, flexBasis: "44%" }}>
+          <ZingoFlex direction="row" spacing={10} style={{ flexWrap: "wrap" }}>
+            <View style={{ flexGrow: 1, flexBasis: isTablet ? "22%" : "44%" }}>
               <Field
                 label="Phone number"
                 icon="call-outline"
                 value={profile?.phone?.trim() || "Not set"}
               />
             </View>
-            <View style={{ flexGrow: 1, flexBasis: "44%" }}>
+            <View style={{ flexGrow: 1, flexBasis: isTablet ? "22%" : "44%" }}>
               <Field
                 label="Default zone"
                 icon="location-outline"
                 value={zoneName ?? "Not assigned"}
               />
             </View>
-            <View style={{ flexGrow: 1, flexBasis: "44%" }}>
+            <View style={{ flexGrow: 1, flexBasis: isTablet ? "22%" : "44%" }}>
               <Field
                 label="Sign-in email"
                 icon="mail-outline"
                 value={session?.user.email ?? "Unknown"}
               />
             </View>
-            <View style={{ flexGrow: 1, flexBasis: "44%" }}>
+            <View style={{ flexGrow: 1, flexBasis: isTablet ? "22%" : "44%" }}>
               <Field
                 label="Rider ID"
                 icon="finger-print-outline"
                 value={profile?.id ?? "—"}
               />
             </View>
-          </View>
+          </ZingoFlex>
 
           <ZingoText variant="caption" tone="subtle">
             Name, phone, zone, duty status and account activation are managed by
             the Zingo admin team. Contact them if any detail needs updating.
           </ZingoText>
         </Card>
+        )}
 
         <SectionTitle
           title="Settings"

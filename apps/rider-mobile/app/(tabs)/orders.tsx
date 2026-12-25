@@ -25,6 +25,7 @@ import {
   ZingoNotice,
   ZingoFlex,
   ZingoText,
+  useIsTablet,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
 
@@ -220,6 +221,7 @@ export default function OrdersScreen() {
   } = useRider();
   const { session } = useAuth();
   const { colors } = useZingoTheme();
+  const isTablet = useIsTablet();
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
   const tabParam = typeof params.tab === "string" ? params.tab : undefined;
@@ -602,7 +604,7 @@ export default function OrdersScreen() {
   );
 
   const listHeader = (
-    <View style={{ gap: 10 }}>
+    <ZingoFlex direction="column" spacing={10}>
       {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
       {actionError ? (
         <ZingoNotice tone="danger">{actionError}</ZingoNotice>
@@ -634,11 +636,11 @@ export default function OrdersScreen() {
               nearby ones.
             </ZingoNotice>
           ) : null}
-          <View
+          <ZingoFlex
+            direction="row"
+            spacing={8}
+            alignItems="center"
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
               borderRadius: 12,
               borderWidth: 1,
               borderColor: colors.line,
@@ -680,7 +682,7 @@ export default function OrdersScreen() {
               accessibilityLabel="Open the map tab"
               onPress={() => router.push("/(tabs)/map")}
             />
-          </View>
+          </ZingoFlex>
 
           <ZingoFlex direction="row" spacing={8} alignItems="center">
             <View style={{ flex: 1 }}>
@@ -704,7 +706,7 @@ export default function OrdersScreen() {
           </ZingoFlex>
         </>
       ) : null}
-    </View>
+    </ZingoFlex>
   );
 
   const renderEmpty = () => {
@@ -766,7 +768,7 @@ export default function OrdersScreen() {
                 : "New Zingo website orders placed near you will appear here automatically and alert you while you are online."
             }
             action={
-              <View style={{ gap: 8 }}>
+              <ZingoFlex direction="column" spacing={8}>
                 {rawPoolCount > 0 && prefs.radiusKm < 12 ? (
                   <ZingoButton
                     title="Widen search radius"
@@ -779,7 +781,7 @@ export default function OrdersScreen() {
                   variant="ghost"
                   onPress={() => void handleRefresh()}
                 />
-              </View>
+              </ZingoFlex>
             }
           />
         );
@@ -898,7 +900,7 @@ export default function OrdersScreen() {
         }
       />
 
-      <View style={{ paddingHorizontal: 14, paddingBottom: 6 }}>
+      <View style={{ paddingHorizontal: isTablet ? 24 : 14, paddingBottom: 6 }}>
         <ChipTabs<OrdersTab>
           options={tabOptions}
           value={tab}
@@ -919,7 +921,7 @@ export default function OrdersScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingHorizontal: 14,
+          paddingHorizontal: isTablet ? 24 : 14,
           paddingTop: 8,
           paddingBottom: 24,
         }}
