@@ -1,6 +1,6 @@
 import { View } from "react-native";
 
-import { ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
+import { ZingoFlex, ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
 
 import { RadiusPicker } from "@/components/RadiusPicker";
 import { Card, ScreenScroll, ToggleRow } from "@/components/ui";
@@ -47,13 +47,13 @@ export default function NotificationSettingsScreen() {
       </Card>
 
       <Card style={{ gap: 10 }}>
-        <View style={{ gap: 1 }}>
+        <ZingoFlex direction="column" spacing={1}>
           <ZingoText variant="cardTitle">Search radius</ZingoText>
           <ZingoText variant="caption" tone="muted">
             A website order is offered when its nearest pickup stop or drop-off
             point is within {prefs.radiusKm} km of your GPS position.
           </ZingoText>
-        </View>
+        </ZingoFlex>
         <RadiusPicker />
       </Card>
 

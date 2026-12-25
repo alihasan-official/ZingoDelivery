@@ -1,9 +1,8 @@
 import { memo } from "react";
-import { View } from "react-native";
-
 import {
   ZingoBadge,
   ZingoButton,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -27,58 +26,55 @@ export const ActiveTripCard = memo(function ActiveTripCard({
   ).length;
 
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={9}
       style={{
         backgroundColor: colors.brand900,
         borderRadius: 16,
         padding: 12,
-        gap: 9,
       }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
+      <ZingoFlex
+        direction="row"
+        spacing={8}
+        alignItems="center"
+        justifyContent="space-between"
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <ZingoFlex direction="row" spacing={6} alignItems="center">
           <Icon name="git-network-outline" size={16} color={colors.white} />
           <ZingoText variant="cardTitle" tone="onDark">
             Active trip · {trip.stops.length} stops
           </ZingoText>
-        </View>
+        </ZingoFlex>
         <ZingoBadge tone="warning">{trip.zone_name}</ZingoBadge>
-      </View>
+      </ZingoFlex>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-        <View style={{ gap: 1 }}>
+      <ZingoFlex direction="row" spacing={12} style={{ flexWrap: "wrap" }}>
+        <ZingoFlex direction="column" spacing={1}>
           <ZingoText variant="caption" tone="onDarkMuted">
             Payout
           </ZingoText>
           <ZingoText variant="cardTitle" tone="onDark">
             {formatBdt(trip.total_payout)}
           </ZingoText>
-        </View>
-        <View style={{ gap: 1 }}>
+        </ZingoFlex>
+        <ZingoFlex direction="column" spacing={1}>
           <ZingoText variant="caption" tone="onDarkMuted">
             COD remaining
           </ZingoText>
           <ZingoText variant="cardTitle" tone="onDark">
             {formatBdt(trip.total_cod_remaining)}
           </ZingoText>
-        </View>
-      </View>
+        </ZingoFlex>
+      </ZingoFlex>
 
-      <View style={{ gap: 4 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
+      <ZingoFlex direction="column" spacing={4}>
+        <ZingoFlex
+          direction="row"
+          spacing={8}
+          alignItems="center"
+          justifyContent="space-between"
         >
           <ZingoText variant="caption" tone="onDarkMuted">
             Stops completed
@@ -86,18 +82,19 @@ export const ActiveTripCard = memo(function ActiveTripCard({
           <ZingoText variant="caption" tone="onDark">
             {completedCount}/{trip.stops.length}
           </ZingoText>
-        </View>
+        </ZingoFlex>
         <ProgressBar value={completedCount} max={trip.stops.length} />
-      </View>
+      </ZingoFlex>
 
       {nextStop ? (
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={2}
           style={{
             borderRadius: 12,
             backgroundColor: "rgba(255,255,255,0.08)",
             paddingHorizontal: 10,
             paddingVertical: 8,
-            gap: 2,
           }}
         >
           <ZingoText variant="eyebrow" tone="onDarkMuted">
@@ -111,7 +108,7 @@ export const ActiveTripCard = memo(function ActiveTripCard({
               {[nextStop.address, nextStop.area].filter(Boolean).join(", ")}
             </ZingoText>
           ) : null}
-        </View>
+        </ZingoFlex>
       ) : (
         <ZingoText variant="caption" tone="onDarkMuted">
           All trip stops are resolved. Open the trip to sync the final status.
@@ -125,6 +122,6 @@ export const ActiveTripCard = memo(function ActiveTripCard({
         accessibilityLabel="Open active trip stop list"
         onPress={onOpen}
       />
-    </View>
+    </ZingoFlex>
   );
 });

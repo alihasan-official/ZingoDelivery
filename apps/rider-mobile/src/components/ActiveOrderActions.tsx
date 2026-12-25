@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 
 import {
+  ZingoFlex,
   ZingoNotice,
   ZingoText,
   useZingoTheme,
@@ -178,14 +179,12 @@ export function PickupChecklist({
   const total = order.items.length;
 
   return (
-    <View style={{ gap: 8 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
+    <ZingoFlex direction="column" spacing={8}>
+      <ZingoFlex
+        direction="row"
+        spacing={8}
+        alignItems="center"
+        justifyContent="space-between"
       >
         <ZingoText variant="label" tone="muted">
           {flow.pickedItemCount}/{total} collected
@@ -195,7 +194,7 @@ export function PickupChecklist({
             Pickup confirmed
           </ZingoText>
         ) : null}
-      </View>
+      </ZingoFlex>
 
       {total > 0 ? (
         <ProgressBar value={flow.pickedItemCount} max={total} />
@@ -279,7 +278,7 @@ export function PickupChecklist({
       ) : null}
 
       {flow.allItemsPicked && !flow.pickupDone ? (
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <ZingoFlex direction="row" spacing={8}>
           <View style={{ flex: 1 }}>
             <PillButton
               label="Navigate to customer"
@@ -312,9 +311,9 @@ export function PickupChecklist({
               />
             </View>
           ) : null}
-        </View>
+        </ZingoFlex>
       ) : null}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -331,31 +330,37 @@ export function DeliveryCashCard({
   const darkAmber = "#92400E";
 
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={8}
       style={{
         backgroundColor: "#FFFBEB",
         borderRadius: 16,
         borderWidth: 1,
         borderColor: "#FDE68A",
         padding: 12,
-        gap: 8,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <ZingoFlex direction="row" spacing={6} alignItems="center">
         <Icon name="cash-outline" size={17} color={amber} />
         <ZingoText variant="eyebrow" style={{ color: darkAmber }}>
           CASH ON DELIVERY
         </ZingoText>
-      </View>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "flex-end",
-          justifyContent: "space-between",
-          gap: 10,
-        }}
+      </ZingoFlex>
+      <ZingoFlex
+        direction="row"
+        spacing={10}
+        alignItems="flex-end"
+        justifyContent="space-between"
       >
-        <View style={{ gap: 2, flex: 1, minWidth: 0 }}>
+        <ZingoFlex
+          direction="column"
+          spacing={2}
+          style={{
+            flex: 1,
+            minWidth: 0,
+          }}
+        >
           <ZingoText variant="title1" style={{ color: darkAmber }}>
             {formatBdt(order.total_payable)}
           </ZingoText>
@@ -364,16 +369,16 @@ export function DeliveryCashCard({
               ? "Collect this exact amount before completing delivery. It is added to your COD ledger."
               : "Nothing to collect. Complete the handover below."}
           </ZingoText>
-        </View>
-        <View style={{ alignItems: "flex-end", gap: 2 }}>
+        </ZingoFlex>
+        <ZingoFlex direction="column" spacing={2} alignItems="flex-end">
           <ZingoText variant="caption" style={{ color: amber }}>
             Your earning
           </ZingoText>
           <ZingoText variant="cardTitle" style={{ color: colors.brand800 }}>
             {formatBdt(order.rider_cost)}
           </ZingoText>
-        </View>
-      </View>
+        </ZingoFlex>
+      </ZingoFlex>
 
       {flow.codDue ? (
         <Pressable
@@ -420,7 +425,7 @@ export function DeliveryCashCard({
           </ZingoText>
         </Pressable>
       ) : null}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -440,22 +445,24 @@ export function DeliveryContactCard({
       : mapsSearchUrl(order.delivery_address);
 
   return (
-    <View style={{ gap: 7 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+    <ZingoFlex direction="column" spacing={7}>
+      <ZingoFlex direction="row" spacing={6} alignItems="center">
         <Icon name="person-outline" size={15} color={colors.muted} />
         <ZingoText variant="bodySmall" style={{ fontWeight: "800", flex: 1 }}>
           {order.customer_name || "Customer"}
           {order.customer_phone ? ` · ${order.customer_phone}` : ""}
         </ZingoText>
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
+      </ZingoFlex>
+      <ZingoFlex direction="row" spacing={6} alignItems="flex-start">
         <Icon name="location-outline" size={15} color={colors.muted} />
         <ZingoText variant="bodySmall" style={{ flex: 1 }}>
           {order.delivery_address}
         </ZingoText>
-      </View>
+      </ZingoFlex>
       {order.delivery_note ? (
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={2}
           style={{
             borderRadius: 12,
             backgroundColor: colors.warningBackground,
@@ -463,7 +470,6 @@ export function DeliveryContactCard({
             borderColor: colors.warningBorder,
             paddingHorizontal: 10,
             paddingVertical: 8,
-            gap: 2,
           }}
         >
           <ZingoText
@@ -475,10 +481,10 @@ export function DeliveryContactCard({
           <ZingoText variant="bodySmall" style={{ color: colors.warningForeground }}>
             {order.delivery_note}
           </ZingoText>
-        </View>
+        </ZingoFlex>
       ) : null}
       {showActions ? (
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <ZingoFlex direction="row" spacing={8}>
           <View style={{ flex: 1 }}>
             <PillButton
               label="Navigate"
@@ -508,9 +514,9 @@ export function DeliveryContactCard({
               />
             </View>
           ) : null}
-        </View>
+        </ZingoFlex>
       ) : null}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -524,7 +530,7 @@ export function ActiveOrderConfirmAction({
 
   if (flow.pickupDone) {
     return (
-      <View style={{ gap: 6 }}>
+      <ZingoFlex direction="column" spacing={6}>
         {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
         <HoldToConfirmButton
           title="Hold to complete delivery"
@@ -541,12 +547,12 @@ export function ActiveOrderConfirmAction({
           }
           onConfirm={() => void flow.confirmDelivery()}
         />
-      </View>
+      </ZingoFlex>
     );
   }
 
   return (
-    <View style={{ gap: 6 }}>
+    <ZingoFlex direction="column" spacing={6}>
       {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
       <HoldToConfirmButton
         title="Hold to confirm pickup"
@@ -566,6 +572,6 @@ export function ActiveOrderConfirmAction({
         }
         onConfirm={() => void flow.confirmPickup()}
       />
-    </View>
+    </ZingoFlex>
   );
 }

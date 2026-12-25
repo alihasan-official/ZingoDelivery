@@ -6,6 +6,7 @@ import { Linking, Pressable, View } from "react-native";
 import {
   ZingoBadge,
   ZingoButton,
+  ZingoFlex,
   ZingoInput,
   ZingoNotice,
   ZingoText,
@@ -147,63 +148,62 @@ export function ActiveTripPanel() {
   }
 
   return (
-    <View style={{ gap: spacing.md }}>
-      <View
+    <ZingoFlex direction="column" spacing={spacing.md}>
+      <ZingoFlex
+        direction="column"
+        spacing={10}
         style={{
           backgroundColor: colors.brand900,
           borderRadius: 20,
           padding: spacing.md,
-          gap: 10,
         }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
+        <ZingoFlex
+          direction="row"
+          spacing={8}
+          alignItems="center"
+          justifyContent="space-between"
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+          <ZingoFlex direction="row" spacing={7} alignItems="center">
             <Icon name="git-network-outline" size={18} color={colors.white} />
             <ZingoText variant="cardTitle" tone="onDark">
               Active delivery trip
             </ZingoText>
-          </View>
+          </ZingoFlex>
           <ZingoBadge tone="warning">{trip.zone_name}</ZingoBadge>
-        </View>
+        </ZingoFlex>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
-          <View style={{ gap: 1 }}>
+        <ZingoFlex direction="row" spacing={14} style={{ flexWrap: "wrap" }}>
+          <ZingoFlex direction="column" spacing={1}>
             <ZingoText variant="caption" tone="onDarkMuted">
               Payout
             </ZingoText>
             <ZingoText variant="cardTitle" tone="onDark">
               {formatBdt(trip.total_payout)}
             </ZingoText>
-          </View>
-          <View style={{ gap: 1 }}>
+          </ZingoFlex>
+          <ZingoFlex direction="column" spacing={1}>
             <ZingoText variant="caption" tone="onDarkMuted">
               COD remaining
             </ZingoText>
             <ZingoText variant="cardTitle" tone="onDark">
               {formatBdt(trip.total_cod_remaining)}
             </ZingoText>
-          </View>
-          <View style={{ gap: 1 }}>
+          </ZingoFlex>
+          <ZingoFlex direction="column" spacing={1}>
             <ZingoText variant="caption" tone="onDarkMuted">
               Stops done
             </ZingoText>
             <ZingoText variant="cardTitle" tone="onDark">
               {completedCount}/{trip.stops.length}
             </ZingoText>
-          </View>
-        </View>
+          </ZingoFlex>
+        </ZingoFlex>
 
         <ZingoText variant="caption" tone="onDarkMuted">
           Complete each stop in sequence. Pickups must be ticked before a drop.
         </ZingoText>
-      </View>
+      </ZingoFlex>
 
       {trip.stops.map((stop, index) => {
         const isNext = stop.is_next;
@@ -211,26 +211,30 @@ export function ActiveTripPanel() {
         const completed = stop.status === "completed";
         const failed = stop.status === "failed";
         return (
-          <View
+          <ZingoFlex
             key={stop.id}
+            direction="column"
+            spacing={9}
             style={{
               backgroundColor: colors.surface,
               borderRadius: 18,
               borderWidth: isNext ? 1.5 : 1,
               borderColor: isNext ? colors.brand600 : colors.line,
               padding: spacing.md,
-              gap: 9,
             }}
           >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-              }}
+            <ZingoFlex
+              direction="row"
+              spacing={8}
+              alignItems="center"
+              justifyContent="space-between"
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+              <ZingoFlex
+                direction="row"
+                spacing={8}
+                alignItems="center"
+                style={{ flex: 1 }}
+              >
                 <View
                   style={{
                     width: 26,
@@ -265,10 +269,10 @@ export function ActiveTripPanel() {
                 <ZingoBadge tone={tripStopStatusTone(stop.status)}>
                   {tripStopStatusLabel(stop.status)}
                 </ZingoBadge>
-              </View>
-            </View>
+              </ZingoFlex>
+            </ZingoFlex>
 
-            <View style={{ gap: 2 }}>
+            <ZingoFlex direction="column" spacing={2}>
               <ZingoText variant="cardTitle">{stop.label}</ZingoText>
               {stop.address || stop.area ? (
                 <ZingoText variant="bodySmall" tone="muted">
@@ -284,10 +288,10 @@ export function ActiveTripPanel() {
                   ? `~${stop.eta_minutes} min`
                   : "ETA pending"}
               </ZingoText>
-            </View>
+            </ZingoFlex>
 
             {stop.orders.length > 0 ? (
-              <View style={{ gap: 5 }}>
+              <ZingoFlex direction="column" spacing={5}>
                 {stop.orders.map((order) => (
                   <Pressable
                     key={`${stop.id}:${order.order_id}`}
@@ -310,7 +314,7 @@ export function ActiveTripPanel() {
                     }}
                   >
                     <Icon name="cube-outline" size={14} color={colors.brand700} />
-                    <View style={{ flex: 1, gap: 1 }}>
+                    <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
                       <ZingoText variant="label" tone="brand">
                         {order.order_number}
                       </ZingoText>
@@ -319,11 +323,11 @@ export function ActiveTripPanel() {
                           .map((item) => `${item.name} ×${item.quantity}`)
                           .join(", ") || "Items listed in order"}
                       </ZingoText>
-                    </View>
+                    </ZingoFlex>
                     <Icon name="chevron-forward" size={15} color={colors.subtle} />
                   </Pressable>
                 ))}
-              </View>
+              </ZingoFlex>
             ) : null}
 
             {stop.cod_amount !== null && stop.cod_amount > 0 ? (
@@ -360,8 +364,8 @@ export function ActiveTripPanel() {
             ) : null}
 
             {isNext && open ? (
-              <View style={{ gap: 10 }}>
-                <View style={{ flexDirection: "row", gap: 8 }}>
+              <ZingoFlex direction="column" spacing={10}>
+                <ZingoFlex direction="row" spacing={8}>
                   <View style={{ flex: 1 }}>
                     <PillButton
                       label="Navigate"
@@ -379,7 +383,7 @@ export function ActiveTripPanel() {
                       />
                     </View>
                   ) : null}
-                </View>
+                </ZingoFlex>
 
                 <HoldToConfirmButton
                   title={
@@ -398,9 +402,10 @@ export function ActiveTripPanel() {
                 />
 
                 {exceptionStopId === stop.id ? (
-                  <View
+                  <ZingoFlex
+                    direction="column"
+                    spacing={8}
                     style={{
-                      gap: 8,
                       borderRadius: 14,
                       borderWidth: 1,
                       borderColor: "#FDE68A",
@@ -414,7 +419,11 @@ export function ActiveTripPanel() {
                     >
                       What went wrong at this stop?
                     </ZingoText>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    <ZingoFlex
+                      direction="row"
+                      spacing={8}
+                      style={{ flexWrap: "wrap" }}
+                    >
                       {EXCEPTIONS.map((option) => {
                         const selected = exceptionType === option.value;
                         return (
@@ -447,7 +456,7 @@ export function ActiveTripPanel() {
                           </Pressable>
                         );
                       })}
-                    </View>
+                    </ZingoFlex>
                     <ZingoInput
                       label="Details (optional)"
                       value={exceptionDetail}
@@ -461,7 +470,7 @@ export function ActiveTripPanel() {
                     {exceptionError ? (
                       <ZingoNotice tone="danger">{exceptionError}</ZingoNotice>
                     ) : null}
-                    <View style={{ flexDirection: "row", gap: 8 }}>
+                    <ZingoFlex direction="row" spacing={8}>
                       <View style={{ flex: 1 }}>
                         <ZingoButton
                           title={exceptionBusy ? "Sending…" : "Send issue"}
@@ -481,8 +490,8 @@ export function ActiveTripPanel() {
                           }}
                         />
                       </View>
-                    </View>
-                  </View>
+                    </ZingoFlex>
+                  </ZingoFlex>
                 ) : (
                   <PillButton
                     label="Report an issue at this stop"
@@ -495,9 +504,9 @@ export function ActiveTripPanel() {
                     }}
                   />
                 )}
-              </View>
+              </ZingoFlex>
             ) : null}
-          </View>
+          </ZingoFlex>
         );
       })}
 
@@ -507,6 +516,6 @@ export function ActiveTripPanel() {
           final stop is synced.
         </ZingoNotice>
       ) : null}
-    </View>
+    </ZingoFlex>
   );
 }

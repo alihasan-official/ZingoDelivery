@@ -214,11 +214,11 @@ export default function MapScreen() {
           gap: 8,
         }}
       >
-        <View
+        <ZingoFlex
+          direction="row"
+          spacing={6}
+          alignItems="center"
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
             minHeight: 36,
             borderRadius: 999,
             borderWidth: 1,
@@ -242,7 +242,7 @@ export default function MapScreen() {
           >
             {online ? "Online" : "Offline"} · {prefs.radiusKm} km
           </ZingoText>
-        </View>
+        </ZingoFlex>
 
         <Pressable
           accessibilityRole="button"
@@ -331,15 +331,13 @@ export default function MapScreen() {
               backgroundColor: colors.line,
             }}
           />
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
-              minHeight: 40,
-            }}
+          <ZingoFlex
+            direction="row"
+            spacing={10}
+            alignItems="center"
+            style={{ minHeight: 40 }}
           >
-            <View style={{ flex: 1, gap: 1 }}>
+            <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
               <ZingoText
                 variant="body"
                 numberOfLines={1}
@@ -358,7 +356,7 @@ export default function MapScreen() {
                   location.accuracy_meters,
                 )}
               </ZingoText>
-            </View>
+            </ZingoFlex>
             {activeCount > 0 ? (
               <ZingoBadge tone="success">{activeCount} live</ZingoBadge>
             ) : null}
@@ -367,7 +365,7 @@ export default function MapScreen() {
               size={18}
               color={colors.muted}
             />
-          </View>
+          </ZingoFlex>
           <ZingoText
             variant="caption"
             tone="subtle"
@@ -378,7 +376,14 @@ export default function MapScreen() {
         </Pressable>
 
         {!expanded ? (
-          <View style={{ paddingHorizontal: 14, paddingBottom: 12, gap: 8 }}>
+          <ZingoFlex
+            direction="column"
+            spacing={8}
+            style={{
+              paddingHorizontal: 14,
+              paddingBottom: 12,
+            }}
+          >
             {nearest && online ? (
               <Pressable
                 accessibilityRole="button"
@@ -411,7 +416,14 @@ export default function MapScreen() {
                 >
                   <Icon name="storefront" size={15} color="#B45309" />
                 </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 0 }}>
+                <ZingoFlex
+                  direction="column"
+                  spacing={0}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                  }}
+                >
                   <ZingoText
                     variant="eyebrow"
                     tone="brand"
@@ -427,7 +439,7 @@ export default function MapScreen() {
                     {nearest.customer_name || "Customer"} ·{" "}
                     {formatKm(nearest.nearest_distance_km)} away
                   </ZingoText>
-                </View>
+                </ZingoFlex>
                 <ZingoText
                   variant="label"
                   style={{ color: colors.brand700, fontWeight: "800" }}
@@ -436,13 +448,11 @@ export default function MapScreen() {
                 </ZingoText>
               </Pressable>
             ) : (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 8,
-                  paddingBottom: 2,
-                }}
+              <ZingoFlex
+                direction="row"
+                spacing={8}
+                alignItems="center"
+                style={{ paddingBottom: 2 }}
               >
                 <Icon
                   name={online ? "bicycle-outline" : "moon-outline"}
@@ -461,9 +471,9 @@ export default function MapScreen() {
                       : "Find your GPS position to load nearby orders"
                     : "Go online to see nearby orders on the map"}
                 </ZingoText>
-              </View>
+              </ZingoFlex>
             )}
-          </View>
+          </ZingoFlex>
         ) : (
           <ScrollView
             style={{ maxHeight: sheetScrollMax }}
@@ -786,7 +796,7 @@ function MapOrderRow({
       >
         <Icon name="storefront" size={15} color="#B45309" />
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+      <ZingoFlex direction="column" spacing={1} style={{ flex: 1, minWidth: 0 }}>
         <ZingoFlex direction="row" spacing={6} alignItems="center">
           <ZingoText variant="eyebrow" tone="brand" numberOfLines={1}>
             {order.order_number}
@@ -799,15 +809,15 @@ function MapOrderRow({
           {order.customer_name || "Customer"} ·{" "}
           {order.delivery_address || "Drop-off pin shared after claim"}
         </ZingoText>
-      </View>
-      <View style={{ alignItems: "flex-end", gap: 1 }}>
+      </ZingoFlex>
+      <ZingoFlex direction="column" spacing={1} alignItems="flex-end">
         <ZingoText variant="label" style={{ color: colors.brand700 }}>
           {formatBdt(order.rider_cost)}
         </ZingoText>
         <ZingoText variant="caption" tone="subtle" numberOfLines={1}>
           {formatKm(order.nearest_distance_km)}
         </ZingoText>
-      </View>
+      </ZingoFlex>
     </Pressable>
   );
 }

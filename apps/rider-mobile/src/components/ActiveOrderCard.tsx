@@ -1,9 +1,8 @@
 import { memo } from "react";
-import { View } from "react-native";
-
 import {
   ZingoBadge,
   ZingoButton,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -31,31 +30,28 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({
   const nextStop = order.pickup_stops.find((stop) => !stop.completed);
 
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={8}
       style={{
         backgroundColor: colors.surface,
         borderRadius: 16,
         borderWidth: 1,
         borderColor: colors.brand200,
         padding: 12,
-        gap: 8,
       }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
+      <ZingoFlex
+        direction="row"
+        spacing={8}
+        alignItems="center"
+        justifyContent="space-between"
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            flexShrink: 1,
-          }}
+        <ZingoFlex
+          direction="row"
+          spacing={6}
+          alignItems="center"
+          style={{ flexShrink: 1 }}
         >
           <ZingoText variant="eyebrow" tone="brand" numberOfLines={1}>
             {order.order_number}
@@ -63,13 +59,13 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({
           <ZingoBadge tone={orderStatusTone(order.status)}>
             {orderStatusLabel(order.status)}
           </ZingoBadge>
-        </View>
+        </ZingoFlex>
         <ZingoText variant="caption" tone="subtle">
           {formatKm(order.distance_km)} route
         </ZingoText>
-      </View>
+      </ZingoFlex>
 
-      <View style={{ gap: 1 }}>
+      <ZingoFlex direction="column" spacing={1}>
         <ZingoText
           variant="body"
           numberOfLines={1}
@@ -80,15 +76,13 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({
         <ZingoText variant="caption" tone="muted" numberOfLines={1}>
           {order.delivery_address || "Drop-off address not recorded"}
         </ZingoText>
-      </View>
+      </ZingoFlex>
 
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: 8,
-        }}
+      <ZingoFlex
+        direction="row"
+        spacing={8}
+        alignItems="center"
+        style={{ flexWrap: "wrap" }}
       >
         <Meta
           icon="wallet-outline"
@@ -105,16 +99,14 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({
             label={`${stage.collectedItems}/${order.items.length} items`}
           />
         ) : null}
-      </View>
+      </ZingoFlex>
 
-      <View style={{ gap: 4 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
+      <ZingoFlex direction="column" spacing={4}>
+        <ZingoFlex
+          direction="row"
+          spacing={8}
+          alignItems="center"
+          justifyContent="space-between"
         >
           <ZingoText variant="label" style={{ color: colors.brand700 }}>
             {stage.index + 1}. {stage.label}
@@ -128,15 +120,15 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({
               Drop-off · {order.customer_name || "Customer"}
             </ZingoText>
           )}
-        </View>
+        </ZingoFlex>
         {!stage.pickupDone && order.items.length > 0 ? (
           <ProgressBar value={stage.collectedItems} max={order.items.length} />
         ) : null}
-        <View
+        <ZingoFlex
+          direction="row"
+          spacing={6}
+          alignItems="flex-start"
           style={{
-            flexDirection: "row",
-            alignItems: "flex-start",
-            gap: 6,
             borderRadius: 10,
             backgroundColor: colors.brand50,
             paddingHorizontal: 9,
@@ -151,8 +143,8 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({
           >
             {stage.nextAction}
           </ZingoText>
-        </View>
-      </View>
+        </ZingoFlex>
+      </ZingoFlex>
 
       <ZingoButton
         title={stage.pickupDone ? "Complete delivery" : "Continue delivery"}
@@ -163,7 +155,7 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({
         }`}
         onPress={onOpen}
       />
-    </View>
+    </ZingoFlex>
   );
 });
 
@@ -178,7 +170,7 @@ function Meta({
 }) {
   const { colors } = useZingoTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+    <ZingoFlex direction="row" spacing={4} alignItems="center">
       <Icon
         name={icon}
         size={12}
@@ -194,6 +186,6 @@ function Meta({
       >
         {label}
       </ZingoText>
-    </View>
+    </ZingoFlex>
   );
 }

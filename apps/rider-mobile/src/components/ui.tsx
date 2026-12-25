@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -50,18 +51,18 @@ export function ScreenHeader({
   const insets = useSafeAreaInsets();
   const { colors } = useZingoTheme();
   return (
-    <View
+    <ZingoFlex
+      direction="row"
+      spacing={10}
+      alignItems="center"
       style={{
         paddingTop: insets.top + 8,
         paddingHorizontal: 16,
         paddingBottom: 10,
         backgroundColor: colors.canvas,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
       }}
     >
-      <View style={{ flex: 1, gap: 1 }}>
+      <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
         {eyebrow ? (
           <ZingoText
             variant="eyebrow"
@@ -80,9 +81,9 @@ export function ScreenHeader({
             {subtitle}
           </ZingoText>
         ) : null}
-      </View>
+      </ZingoFlex>
       {right}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -245,24 +246,22 @@ export function SectionTitle({
   action?: ReactNode;
 }) {
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 10,
-      }}
+    <ZingoFlex
+      direction="row"
+      spacing={10}
+      alignItems="center"
+      justifyContent="space-between"
     >
-      <View style={{ flex: 1, gap: 1 }}>
+      <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
         <ZingoText variant="cardTitle">{title}</ZingoText>
         {subtitle ? (
           <ZingoText variant="caption" tone="muted">
             {subtitle}
           </ZingoText>
         ) : null}
-      </View>
+      </ZingoFlex>
       {action}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -354,7 +353,7 @@ export function StatTile({
         style,
       ]}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <ZingoFlex direction="row" spacing={4} alignItems="center">
         {icon ? <Icon name={icon} size={13} color={palette.iconColor} /> : null}
         <ZingoText
           variant="caption"
@@ -364,7 +363,7 @@ export function StatTile({
         >
           {label}
         </ZingoText>
-      </View>
+      </ZingoFlex>
       <ZingoText
         variant="price"
         numberOfLines={1}
@@ -397,13 +396,13 @@ export function Field({
 }) {
   const { colors } = useZingoTheme();
   return (
-    <View style={{ gap: 2 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+    <ZingoFlex direction="column" spacing={2}>
+      <ZingoFlex direction="row" spacing={5} alignItems="center">
         {icon ? <Icon name={icon} size={13} color={colors.subtle} /> : null}
         <ZingoText variant="caption" tone="muted">
           {label}
         </ZingoText>
-      </View>
+      </ZingoFlex>
       {typeof value === "string" ? (
         <ZingoText variant="bodySmall" style={{ fontWeight: "600" }}>
           {value}
@@ -411,7 +410,7 @@ export function Field({
       ) : (
         value
       )}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -428,10 +427,11 @@ export function EmptyState({
 }) {
   const { colors } = useZingoTheme();
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={8}
+      alignItems="center"
       style={{
-        alignItems: "center",
-        gap: 8,
         paddingVertical: 22,
         paddingHorizontal: 16,
         backgroundColor: colors.surface,
@@ -465,7 +465,7 @@ export function EmptyState({
       {action ? (
         <View style={{ marginTop: 4, alignSelf: "stretch" }}>{action}</View>
       ) : null}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -522,13 +522,13 @@ export function SegmentedControl<T extends string>({
 }) {
   const { colors } = useZingoTheme();
   return (
-    <View
+    <ZingoFlex
+      direction="row"
+      spacing={3}
       style={{
-        flexDirection: "row",
         backgroundColor: colors.surface2,
         borderRadius: 12,
         padding: 3,
-        gap: 3,
       }}
     >
       {options.map((option) => {
@@ -580,7 +580,7 @@ export function SegmentedControl<T extends string>({
           </Pressable>
         );
       })}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -741,7 +741,7 @@ export function CollapsibleSection({
             <Icon name={icon} size={17} color={iconColor} />
           </View>
         ) : null}
-        <View style={{ flex: 1, gap: 1 }}>
+        <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
           <ZingoText variant="body" style={{ fontWeight: "800", fontSize: 14 }}>
             {title}
           </ZingoText>
@@ -750,7 +750,7 @@ export function CollapsibleSection({
               {subtitle}
             </ZingoText>
           ) : null}
-        </View>
+        </ZingoFlex>
         {value ? (
           <ZingoText variant="caption" tone="muted" numberOfLines={1}>
             {value}
@@ -763,18 +763,19 @@ export function CollapsibleSection({
         />
       </Pressable>
       {open ? (
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={8}
           style={{
             borderTopWidth: 1,
             borderTopColor: colors.line,
             paddingHorizontal: 12,
             paddingTop: 10,
             paddingBottom: 12,
-            gap: 8,
           }}
         >
           {children}
-        </View>
+        </ZingoFlex>
       ) : null}
     </View>
   );
@@ -831,13 +832,11 @@ export function Sheet({
             gap: 12,
           }}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-            }}
+          <ZingoFlex
+            direction="row"
+            spacing={10}
+            alignItems="center"
+            justifyContent="space-between"
           >
             <ZingoText variant="cardTitle">{title}</ZingoText>
             <Pressable
@@ -856,7 +855,7 @@ export function Sheet({
             >
               <Icon name="close" size={18} color={colors.content} />
             </Pressable>
-          </View>
+          </ZingoFlex>
           <ScrollView
             bounces={false}
             showsVerticalScrollIndicator={false}
@@ -882,7 +881,9 @@ export function StickyFooter({
   const { colors } = useZingoTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={4}
       style={{
         backgroundColor: colors.surface,
         borderTopWidth: 1,
@@ -890,7 +891,6 @@ export function StickyFooter({
         paddingHorizontal: 14,
         paddingTop: 8,
         paddingBottom: Math.max(insets.bottom, 10),
-        gap: 4,
       }}
     >
       {hint ? (
@@ -899,7 +899,7 @@ export function StickyFooter({
         </ZingoText>
       ) : null}
       {children}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -955,14 +955,15 @@ export function Skeleton({
 export function SkeletonCard() {
   const { colors } = useZingoTheme();
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={8}
       style={{
         borderRadius: 16,
         borderWidth: 1,
         borderColor: colors.line,
         backgroundColor: colors.surface,
         padding: 12,
-        gap: 8,
       }}
     >
       <View
@@ -979,17 +980,17 @@ export function SkeletonCard() {
       <Skeleton width="86%" height={12} />
       <Skeleton width="64%" height={12} />
       <Skeleton width="100%" height={44} radius={22} />
-    </View>
+    </ZingoFlex>
   );
 }
 
 export function ListSkeleton({ count = 2 }: { count?: number }) {
   return (
-    <View style={{ gap: 10 }}>
+    <ZingoFlex direction="column" spacing={10}>
       {Array.from({ length: count }).map((_, index) => (
         <SkeletonCard key={index} />
       ))}
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -1008,18 +1009,18 @@ export function ToggleRow({
 }) {
   const { colors } = useZingoTheme();
   return (
-    <View
+    <ZingoFlex
+      direction="row"
+      spacing={12}
+      alignItems="center"
+      justifyContent="space-between"
       style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 12,
         paddingVertical: 8,
         minHeight: 48,
         opacity: disabled ? 0.55 : 1,
       }}
     >
-      <View style={{ flex: 1, gap: 1 }}>
+      <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
         <ZingoText variant="body" style={{ fontWeight: "700", fontSize: 14 }}>
           {label}
         </ZingoText>
@@ -1028,7 +1029,7 @@ export function ToggleRow({
             {description}
           </ZingoText>
         ) : null}
-      </View>
+      </ZingoFlex>
       <Switch
         accessibilityLabel={label}
         value={value}
@@ -1037,7 +1038,7 @@ export function ToggleRow({
         trackColor={{ false: colors.line, true: colors.brand600 }}
         thumbColor={colors.white}
       />
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -1091,7 +1092,7 @@ export function LinkRow({
           color={tone === "amber" ? "#B45309" : colors.brand700}
         />
       </View>
-      <View style={{ flex: 1, gap: 1 }}>
+      <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
         <ZingoText variant="body" style={{ fontWeight: "700", fontSize: 14 }}>
           {title}
         </ZingoText>
@@ -1100,7 +1101,7 @@ export function LinkRow({
             {subtitle}
           </ZingoText>
         ) : null}
-      </View>
+      </ZingoFlex>
       {badge ? (
         <View
           style={{

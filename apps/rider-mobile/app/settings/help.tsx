@@ -4,6 +4,7 @@ import { Linking, View } from "react-native";
 
 import {
   ZingoButton,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -62,12 +63,12 @@ export default function HelpScreen() {
       />
       <Card style={{ gap: 0, paddingVertical: 4 }}>
         {STEPS.map((item, index) => (
-          <View
+          <ZingoFlex
             key={item.step}
+            direction="row"
+            spacing={10}
+            alignItems="flex-start"
             style={{
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: 10,
               paddingHorizontal: 8,
               paddingVertical: 9,
               borderTopWidth: index === 0 ? 0 : 1,
@@ -91,15 +92,15 @@ export default function HelpScreen() {
                 {item.step}
               </ZingoText>
             </View>
-            <View style={{ flex: 1, gap: 1 }}>
+            <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
               <ZingoText variant="body" style={{ fontWeight: "800", fontSize: 13.5 }}>
                 {item.title}
               </ZingoText>
               <ZingoText variant="caption" tone="muted">
                 {item.body}
               </ZingoText>
-            </View>
-          </View>
+            </ZingoFlex>
+          </ZingoFlex>
         ))}
       </Card>
 

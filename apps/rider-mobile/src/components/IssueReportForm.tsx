@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 
 import {
   ZingoButton,
+  ZingoFlex,
   ZingoInput,
   ZingoNotice,
   ZingoText,
@@ -104,14 +105,15 @@ export function IssueReportForm({
       </Pressable>
 
       {open ? (
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={10}
           style={{
             paddingHorizontal: spacing.md,
             paddingBottom: spacing.md,
-            gap: 10,
           }}
         >
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <ZingoFlex direction="row" spacing={8} style={{ flexWrap: "wrap" }}>
             {CATEGORIES.map((item) => {
               const active = category === item.value;
               return (
@@ -142,7 +144,7 @@ export function IssueReportForm({
                 </Pressable>
               );
             })}
-          </View>
+          </ZingoFlex>
 
           <ZingoInput
             label="Details (optional)"
@@ -164,7 +166,7 @@ export function IssueReportForm({
             disabled={busy}
             onPress={() => void submit()}
           />
-        </View>
+        </ZingoFlex>
       ) : null}
     </View>
   );

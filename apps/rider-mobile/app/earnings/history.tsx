@@ -167,7 +167,7 @@ export default function EarningsHistoryScreen() {
           }
         />
       ) : (
-        <View style={{ gap: 8 }}>
+        <ZingoFlex direction="column" spacing={8}>
           {visible.map((row) => (
             <HistoryCard
               key={row.id}
@@ -180,7 +180,7 @@ export default function EarningsHistoryScreen() {
               }
             />
           ))}
-        </View>
+        </ZingoFlex>
       )}
     </ScreenScroll>
   );
@@ -233,7 +233,7 @@ function HistoryCard({
           color={isCancelled ? colors.danger : colors.brand700}
         />
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+      <ZingoFlex direction="column" spacing={1} style={{ flex: 1, minWidth: 0 }}>
         <ZingoFlex direction="row" spacing={6} alignItems="center">
           <ZingoText
             variant="eyebrow"
@@ -256,7 +256,7 @@ function HistoryCard({
             : formatDateTime(row.delivered_at)}{" "}
           · COD {formatBdt(row.total_payable)}
         </ZingoText>
-      </View>
+      </ZingoFlex>
       <ZingoText
         variant="label"
         style={{ color: isCancelled ? colors.muted : colors.brand700 }}

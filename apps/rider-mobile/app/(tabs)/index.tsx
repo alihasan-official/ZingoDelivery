@@ -129,7 +129,7 @@ export default function HomeScreen() {
             : `${APP_IDENTITY.roleLabel} · ${online ? "On duty" : "Off duty"}`
         }
         right={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <ZingoFlex direction="row" spacing={8} alignItems="center">
             <HeaderIconButton
               icon="notifications-outline"
               label="Notifications"
@@ -160,7 +160,7 @@ export default function HomeScreen() {
                 {initialsOf(profile?.full_name)}
               </ZingoText>
             </View>
-          </View>
+          </ZingoFlex>
         }
       />
 
@@ -170,7 +170,9 @@ export default function HomeScreen() {
         contentStyle={{ paddingTop: 4, paddingBottom: 20, gap: 10 }}
       >
         {/* Duty switch */}
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={8}
           style={{
             backgroundColor: online ? colors.brand900 : colors.surface,
             borderRadius: 18,
@@ -178,22 +180,19 @@ export default function HomeScreen() {
             borderColor: colors.line,
             paddingHorizontal: 14,
             paddingVertical: 11,
-            gap: 8,
           }}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-            }}
+          <ZingoFlex
+            direction="row"
+            spacing={10}
+            alignItems="center"
+            justifyContent="space-between"
           >
-            <View
+            <ZingoFlex
+              direction="row"
+              spacing={9}
+              alignItems="center"
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 9,
                 flex: 1,
                 minWidth: 0,
               }}
@@ -206,7 +205,14 @@ export default function HomeScreen() {
                   backgroundColor: online ? "#22E58A" : colors.subtle,
                 }}
               />
-              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+              <ZingoFlex
+                direction="column"
+                spacing={1}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                }}
+              >
                 <ZingoText
                   variant="title2"
                   tone={online ? "onDark" : "content"}
@@ -223,8 +229,8 @@ export default function HomeScreen() {
                     ? `Orders within ${prefs.radiusKm} km · ${pool.length} nearby`
                     : "Go online to receive nearby orders"}
                 </ZingoText>
-              </View>
-            </View>
+              </ZingoFlex>
+            </ZingoFlex>
             <Pressable
               accessibilityRole="switch"
               accessibilityLabel={
@@ -251,15 +257,9 @@ export default function HomeScreen() {
                 thumbColor={online ? colors.brandAccent : colors.white}
               />
             </Pressable>
-          </View>
+          </ZingoFlex>
 
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-            }}
-          >
+          <ZingoFlex direction="row" spacing={8} alignItems="center">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -316,11 +316,13 @@ export default function HomeScreen() {
                   ? "Status saved to your rider profile"
                   : "Orders only reach you while online"}
             </ZingoText>
-          </View>
-        </View>
+          </ZingoFlex>
+        </ZingoFlex>
 
         {/* Compact earnings strip */}
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={6}
           style={{
             backgroundColor: colors.surface,
             borderRadius: 16,
@@ -328,11 +330,17 @@ export default function HomeScreen() {
             borderColor: colors.line,
             paddingHorizontal: 12,
             paddingVertical: 10,
-            gap: 6,
           }}
         >
           <ZingoFlex direction="row" spacing={10} alignItems="flex-end">
-            <View style={{ flex: 1.25, minWidth: 0, gap: 1 }}>
+            <ZingoFlex
+              direction="column"
+              spacing={1}
+              style={{
+                flex: 1.25,
+                minWidth: 0,
+              }}
+            >
               <ZingoText
                 variant="caption"
                 tone="muted"
@@ -348,8 +356,15 @@ export default function HomeScreen() {
               >
                 {formatBdt(todayEarnings)}
               </ZingoText>
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            </ZingoFlex>
+            <ZingoFlex
+              direction="column"
+              spacing={1}
+              style={{
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
               <ZingoText
                 variant="caption"
                 tone="muted"
@@ -365,8 +380,15 @@ export default function HomeScreen() {
               >
                 {summaryReady ? String(todayCount) : "—"}
               </ZingoText>
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            </ZingoFlex>
+            <ZingoFlex
+              direction="column"
+              spacing={1}
+              style={{
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
               <ZingoText
                 variant="caption"
                 tone="muted"
@@ -386,7 +408,7 @@ export default function HomeScreen() {
                     : "New"
                   : "—"}
               </ZingoText>
-            </View>
+            </ZingoFlex>
           </ZingoFlex>
           <ZingoText
             variant="caption"
@@ -402,7 +424,7 @@ export default function HomeScreen() {
                 }`
               : ""}
           </ZingoText>
-        </View>
+        </ZingoFlex>
 
         {/* Active delivery summary */}
         {activeCount > 0 && (activeTrip || firstActive) ? (
@@ -444,7 +466,14 @@ export default function HomeScreen() {
               >
                 <Icon name="navigate" size={18} color={colors.white} />
               </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+              <ZingoFlex
+                direction="column"
+                spacing={1}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                }}
+              >
                 <ZingoText
                   variant="body"
                   numberOfLines={1}
@@ -480,14 +509,12 @@ export default function HomeScreen() {
                     {activeStage.nextAction}
                   </ZingoText>
                 ) : null}
-              </View>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 4,
-                  paddingLeft: 2,
-                }}
+              </ZingoFlex>
+              <ZingoFlex
+                direction="row"
+                spacing={4}
+                alignItems="center"
+                style={{ paddingLeft: 2 }}
               >
                 <ZingoText
                   variant="label"
@@ -496,7 +523,7 @@ export default function HomeScreen() {
                   Continue
                 </ZingoText>
                 <Icon name="chevron-forward" size={15} color={colors.brand700} />
-              </View>
+              </ZingoFlex>
             </Pressable>
           </View>
         ) : null}
@@ -512,12 +539,12 @@ export default function HomeScreen() {
               overflow: "hidden",
             }}
           >
-            <View
+            <ZingoFlex
+              direction="row"
+              spacing={8}
+              alignItems="center"
+              justifyContent="space-between"
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
                 paddingLeft: 12,
                 paddingRight: 8,
                 paddingTop: 6,
@@ -536,7 +563,7 @@ export default function HomeScreen() {
                 accessibilityLabel={`View all ${pool.length} nearby orders`}
                 onPress={() => router.push("/(tabs)/orders")}
               />
-            </View>
+            </ZingoFlex>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Nearest order ${nearest.order_number}, ${formatBdt(
@@ -573,7 +600,14 @@ export default function HomeScreen() {
               >
                 <Icon name="storefront" size={16} color="#B45309" />
               </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+              <ZingoFlex
+                direction="column"
+                spacing={1}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                }}
+              >
                 <ZingoText
                   variant="bodySmall"
                   numberOfLines={1}
@@ -591,8 +625,8 @@ export default function HomeScreen() {
                   {formatKm(nearest.nearest_distance_km)} away ·{" "}
                   {nearest.delivery_address || "Drop-off shared after claim"}
                 </ZingoText>
-              </View>
-              <View style={{ alignItems: "flex-end", gap: 1 }}>
+              </ZingoFlex>
+              <ZingoFlex direction="column" spacing={1} alignItems="flex-end">
                 <ZingoText
                   variant="label"
                   style={{ color: colors.brand700, fontWeight: "800" }}
@@ -604,7 +638,7 @@ export default function HomeScreen() {
                     ? `up to ${formatBdt(maxFee)}`
                     : "nearest"}
                 </ZingoText>
-              </View>
+              </ZingoFlex>
             </Pressable>
           </View>
         ) : (
@@ -641,7 +675,14 @@ export default function HomeScreen() {
             >
               <Icon name="bicycle-outline" size={19} color="#B45309" />
             </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            <ZingoFlex
+              direction="column"
+              spacing={1}
+              style={{
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
               <ZingoText
                 variant="body"
                 numberOfLines={1}
@@ -659,10 +700,8 @@ export default function HomeScreen() {
                   ? "Go online to unlock the delivery pool"
                   : `Nothing inside ${prefs.radiusKm} km right now`}
               </ZingoText>
-            </View>
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 2 }}
-            >
+            </ZingoFlex>
+            <ZingoFlex direction="row" spacing={2} alignItems="center">
               <ZingoText
                 variant="label"
                 style={{ color: colors.brand700, fontSize: 11.5 }}
@@ -670,7 +709,7 @@ export default function HomeScreen() {
                 Orders
               </ZingoText>
               <Icon name="chevron-forward" size={15} color={colors.brand700} />
-            </View>
+            </ZingoFlex>
           </Pressable>
         )}
 

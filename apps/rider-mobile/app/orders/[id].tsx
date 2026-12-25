@@ -274,25 +274,21 @@ export default function RiderOrderDetailScreen() {
             icon="person-outline"
             defaultOpen
           >
-            <View style={{ gap: 8 }}>
+            <ZingoFlex direction="column" spacing={8}>
               {tripOrder.customer_phone ? (
-                <View
-                  style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-                >
+                <ZingoFlex direction="row" spacing={6} alignItems="center">
                   <Icon name="call-outline" size={14} color={colors.muted} />
                   <ZingoText variant="bodySmall">
                     {tripOrder.customer_phone}
                   </ZingoText>
-                </View>
+                </ZingoFlex>
               ) : null}
-              <View
-                style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}
-              >
+              <ZingoFlex direction="row" spacing={6} alignItems="flex-start">
                 <Icon name="location-outline" size={15} color={colors.muted} />
                 <ZingoText variant="bodySmall" style={{ flex: 1 }}>
                   {tripOrder.delivery_address}
                 </ZingoText>
-              </View>
+              </ZingoFlex>
               <ZingoText variant="caption" tone="muted">
                 Route distance {formatKm(tripOrder.distance_km)}
               </ZingoText>
@@ -326,7 +322,7 @@ export default function RiderOrderDetailScreen() {
                   </View>
                 ) : null}
               </ZingoFlex>
-            </View>
+            </ZingoFlex>
           </CollapsibleSection>
 
           {riderId ? (
@@ -423,14 +419,15 @@ function ActiveOrderDetail({
           />
         </ZingoFlex>
 
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={9}
           style={{
             backgroundColor: colors.surface,
             borderRadius: 16,
             borderWidth: 1,
             borderColor: colors.line,
             padding: 12,
-            gap: 9,
           }}
         >
           <WorkflowStepper
@@ -438,11 +435,11 @@ function ActiveOrderDetail({
             currentIndex={singleOrderStepIndex(order)}
             accessibilityLabel={`${order.order_number} delivery progress`}
           />
-          <View
+          <ZingoFlex
+            direction="row"
+            spacing={7}
+            alignItems="flex-start"
             style={{
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: 7,
               borderRadius: 10,
               backgroundColor: colors.brand50,
               borderWidth: 1,
@@ -456,7 +453,7 @@ function ActiveOrderDetail({
               size={17}
               color={colors.brand700}
             />
-            <View style={{ flex: 1, gap: 1 }}>
+            <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
               <ZingoText
                 variant="caption"
                 style={{ color: colors.brand800, fontWeight: "800" }}
@@ -469,9 +466,9 @@ function ActiveOrderDetail({
               >
                 {stage.nextAction}
               </ZingoText>
-            </View>
-          </View>
-        </View>
+            </ZingoFlex>
+          </ZingoFlex>
+        </ZingoFlex>
 
         {flow.pickupDone ? (
           <>
@@ -589,13 +586,11 @@ function OrderSummaryHeader({
   status: OrderStatus;
 }) {
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 8,
-      }}
+    <ZingoFlex
+      direction="row"
+      spacing={8}
+      alignItems="center"
+      justifyContent="space-between"
     >
       <View style={{ flex: 1, minWidth: 0 }}>
         <ZingoText variant="eyebrow" tone="brand">
@@ -611,7 +606,7 @@ function OrderSummaryHeader({
       <ZingoBadge tone={orderStatusTone(status)}>
         {orderStatusLabel(status)}
       </ZingoBadge>
-    </View>
+    </ZingoFlex>
   );
 }
 
@@ -721,11 +716,11 @@ function PoolOrderDetail({
           />
         </ZingoFlex>
 
-        <View
+        <ZingoFlex
+          direction="row"
+          spacing={6}
+          alignItems="center"
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
             borderRadius: 12,
             borderWidth: 1,
             borderColor: colors.line,
@@ -752,7 +747,7 @@ function PoolOrderDetail({
               ? ` · pickup ${formatKm(order.pickup_distance_km)}`
               : ""}
           </ZingoText>
-        </View>
+        </ZingoFlex>
 
         <CollapsibleSection
           title="Items & stores"
@@ -777,20 +772,18 @@ function PoolOrderDetail({
             </ZingoText>
           ) : (
             order.items.map((item, index) => (
-              <View
+              <ZingoFlex
                 key={`${item.name}:${index}`}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                }}
+                direction="row"
+                spacing={10}
+                alignItems="center"
+                justifyContent="space-between"
               >
                 <ZingoText variant="bodySmall" style={{ flex: 1 }}>
                   {item.name}
                 </ZingoText>
                 <ZingoBadge tone="neutral">×{item.quantity}</ZingoBadge>
-              </View>
+              </ZingoFlex>
             ))
           )}
         </CollapsibleSection>
@@ -801,15 +794,13 @@ function PoolOrderDetail({
           icon="location-outline"
           value={order.customer_name || "Customer"}
         >
-          <View style={{ gap: 8 }}>
-            <View
-              style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}
-            >
+          <ZingoFlex direction="column" spacing={8}>
+            <ZingoFlex direction="row" spacing={6} alignItems="flex-start">
               <Icon name="location-outline" size={15} color={colors.muted} />
               <ZingoText variant="bodySmall" style={{ flex: 1 }}>
                 {order.delivery_address || "Drop-off address hidden until claim"}
               </ZingoText>
-            </View>
+            </ZingoFlex>
             <ZingoText variant="caption" tone="muted">
               {order.customer_name || "Customer"}
               {order.delivery_distance_km !== null
@@ -829,7 +820,7 @@ function PoolOrderDetail({
             <ZingoText variant="caption" tone="subtle">
               The customer phone number is shown after you claim the order.
             </ZingoText>
-          </View>
+          </ZingoFlex>
         </CollapsibleSection>
 
         <CollapsibleSection
@@ -918,13 +909,11 @@ function HistoryOrderDetail({ row }: { row: RiderHistoryRow }) {
 
   return (
     <>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
+      <ZingoFlex
+        direction="row"
+        spacing={8}
+        alignItems="center"
+        justifyContent="space-between"
       >
         <View style={{ flex: 1, minWidth: 0 }}>
           <ZingoText variant="eyebrow" tone="brand">
@@ -942,7 +931,7 @@ function HistoryOrderDetail({ row }: { row: RiderHistoryRow }) {
         <ZingoBadge tone={orderStatusTone(row.status)}>
           {orderStatusLabel(row.status)}
         </ZingoBadge>
-      </View>
+      </ZingoFlex>
 
       <ZingoFlex direction="row" spacing={8}>
         <StatTile
@@ -960,14 +949,15 @@ function HistoryOrderDetail({ row }: { row: RiderHistoryRow }) {
         />
       </ZingoFlex>
 
-      <View
+      <ZingoFlex
+        direction="column"
+        spacing={6}
         style={{
           backgroundColor: colors.surface,
           borderRadius: 16,
           borderWidth: 1,
           borderColor: colors.line,
           padding: 12,
-          gap: 6,
         }}
       >
         <ZingoText variant="cardTitle">Drop-off</ZingoText>
@@ -979,7 +969,7 @@ function HistoryOrderDetail({ row }: { row: RiderHistoryRow }) {
             ? "This order was cancelled and is kept in your history for reference. Contact the Zingo admin team if you need help with it."
             : "This delivery is complete and stored in your history. It can no longer be changed."}
         </ZingoText>
-      </View>
+      </ZingoFlex>
     </>
   );
 }
@@ -987,21 +977,20 @@ function HistoryOrderDetail({ row }: { row: RiderHistoryRow }) {
 function StopCard({ stop, index }: { stop: PickupStop; index: number }) {
   const { colors } = useZingoTheme();
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={3}
       style={{
         borderRadius: 12,
         backgroundColor: colors.surface2,
         padding: 9,
-        gap: 3,
       }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
+      <ZingoFlex
+        direction="row"
+        spacing={8}
+        alignItems="center"
+        justifyContent="space-between"
       >
         <ZingoText
           variant="bodySmall"
@@ -1013,7 +1002,7 @@ function StopCard({ stop, index }: { stop: PickupStop; index: number }) {
         {stop.completed ? (
           <ZingoBadge tone="success">Collected</ZingoBadge>
         ) : null}
-      </View>
+      </ZingoFlex>
       <ZingoText variant="caption" tone="muted">
         Pickup stop
         {stop.area ? ` · ${stop.area}` : ""}
@@ -1023,6 +1012,6 @@ function StopCard({ stop, index }: { stop: PickupStop; index: number }) {
           {stop.items.map((item) => `${item.name} ×${item.quantity}`).join(", ")}
         </ZingoText>
       ) : null}
-    </View>
+    </ZingoFlex>
   );
 }

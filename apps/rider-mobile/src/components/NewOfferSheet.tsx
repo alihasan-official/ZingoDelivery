@@ -6,6 +6,7 @@ import { Modal, Pressable, View } from "react-native";
 import {
   ZingoBadge,
   ZingoButton,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -155,32 +156,29 @@ function OfferModal({
           justifyContent: "flex-end",
         }}
       >
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={spacing.md}
           style={{
             backgroundColor: colors.canvas,
             borderTopLeftRadius: 26,
             borderTopRightRadius: 26,
             padding: spacing.lg,
             paddingBottom: spacing["2xl"],
-            gap: spacing.md,
             maxHeight: "92%",
           }}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-            }}
+          <ZingoFlex
+            direction="row"
+            spacing={10}
+            alignItems="center"
+            justifyContent="space-between"
           >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                flex: 1,
-              }}
+            <ZingoFlex
+              direction="row"
+              spacing={8}
+              alignItems="center"
+              style={{ flex: 1 }}
             >
               <View
                 style={{
@@ -194,19 +192,19 @@ function OfferModal({
               >
                 <Icon name="notifications" size={18} color="#B45309" />
               </View>
-              <View style={{ gap: 1, flex: 1 }}>
+              <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
                 <ZingoText variant="cardTitle">New nearby delivery</ZingoText>
                 <ZingoText variant="caption" tone="muted">
                   {queueLength > 1
                     ? `Offer ${queuePosition} of ${queueLength} · place is held while you decide`
                     : "A Zingo website order is placed near you"}
                 </ZingoText>
-              </View>
-            </View>
+              </ZingoFlex>
+            </ZingoFlex>
             <ZingoBadge tone={secondsLeft <= 10 ? "danger" : "warning"}>
               {secondsLeft}s
             </ZingoBadge>
-          </View>
+          </ZingoFlex>
 
           <View
             style={{
@@ -235,7 +233,7 @@ function OfferModal({
             </ZingoText>
           ) : null}
 
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          <ZingoFlex direction="row" spacing={spacing.sm}>
             <View style={{ flex: 1 }}>
               <ZingoButton
                 title="Decline"
@@ -252,7 +250,7 @@ function OfferModal({
                 onPress={() => void handleAccept()}
               />
             </View>
-          </View>
+          </ZingoFlex>
 
           <Pressable
             accessibilityRole="button"
@@ -264,7 +262,7 @@ function OfferModal({
               Declining keeps the order in Available for other riders.
             </ZingoText>
           </Pressable>
-        </View>
+        </ZingoFlex>
       </View>
     </Modal>
   );

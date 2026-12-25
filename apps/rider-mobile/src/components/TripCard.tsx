@@ -4,6 +4,7 @@ import { View } from "react-native";
 import {
   ZingoBadge,
   ZingoButton,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -33,48 +34,43 @@ export const TripCard = memo(function TripCard({
 }) {
   const { colors } = useZingoTheme();
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={9}
       style={{
         backgroundColor: colors.surface,
         borderRadius: 16,
         borderWidth: fresh ? 2 : 1,
         borderColor: fresh ? colors.brand500 : colors.line,
         padding: 12,
-        gap: 9,
       }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
+      <ZingoFlex
+        direction="row"
+        spacing={8}
+        alignItems="center"
+        justifyContent="space-between"
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            flexShrink: 1,
-          }}
+        <ZingoFlex
+          direction="row"
+          spacing={6}
+          alignItems="center"
+          style={{ flexShrink: 1 }}
         >
           <Icon name="git-network-outline" size={15} color={colors.brand700} />
           <ZingoText variant="eyebrow" tone="brand" numberOfLines={1}>
             TRIP · {trip.order_count} ORDERS
           </ZingoText>
           {fresh ? <ZingoBadge tone="warning">New</ZingoBadge> : null}
-        </View>
+        </ZingoFlex>
         <ZingoBadge tone="brand">{trip.zone_name}</ZingoBadge>
-      </View>
+      </ZingoFlex>
 
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 10,
-        }}
+      <ZingoFlex
+        direction="row"
+        spacing={10}
+        alignItems="center"
+        justifyContent="space-between"
       >
         <View style={{ flex: 1, minWidth: 0 }}>
           <ZingoText variant="caption" tone="muted">
@@ -88,23 +84,17 @@ export const TripCard = memo(function TripCard({
             {formatBdt(trip.total_payout)}
           </ZingoText>
         </View>
-        <View style={{ alignItems: "flex-end", gap: 1 }}>
+        <ZingoFlex direction="column" spacing={1} alignItems="flex-end">
           <ZingoText variant="label" style={{ color: colors.brand700 }}>
             {formatKm(trip.distance_km ?? trip.estimated_distance_km)}
           </ZingoText>
           <ZingoText variant="caption" tone="subtle">
             {formatMinutes(trip.estimated_duration_min)} route
           </ZingoText>
-        </View>
-      </View>
+        </ZingoFlex>
+      </ZingoFlex>
 
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: 5,
-        }}
-      >
+      <ZingoFlex direction="row" spacing={5} style={{ flexWrap: "wrap" }}>
         <Chip icon="location-outline" label={`${trip.stop_count} stops`} />
         <Chip
           icon="time-outline"
@@ -114,14 +104,16 @@ export const TripCard = memo(function TripCard({
           icon="cash-outline"
           label={`COD ${formatBdt(trip.total_cod)}`}
         />
-      </View>
+      </ZingoFlex>
 
       {trip.orders.length > 0 ? (
-        <View style={{ gap: 3 }}>
+        <ZingoFlex direction="column" spacing={3}>
           {trip.orders.slice(0, 2).map((order) => (
-            <View
+            <ZingoFlex
               key={order.id}
-              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+              direction="row"
+              spacing={6}
+              alignItems="center"
             >
               <View
                 style={{
@@ -142,14 +134,14 @@ export const TripCard = memo(function TripCard({
               <ZingoText variant="caption" tone="subtle">
                 {formatTime(order.created_at)}
               </ZingoText>
-            </View>
+            </ZingoFlex>
           ))}
           {trip.orders.length > 2 ? (
             <ZingoText variant="caption" tone="subtle">
               +{trip.orders.length - 2} more orders in this trip
             </ZingoText>
           ) : null}
-        </View>
+        </ZingoFlex>
       ) : null}
 
       <ZingoButton
@@ -167,7 +159,7 @@ export const TripCard = memo(function TripCard({
         )}`}
         onPress={onClaim}
       />
-    </View>
+    </ZingoFlex>
   );
 });
 
@@ -180,11 +172,11 @@ function Chip({
 }) {
   const { colors } = useZingoTheme();
   return (
-    <View
+    <ZingoFlex
+      direction="row"
+      spacing={4}
+      alignItems="center"
       style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
         borderRadius: 999,
         borderWidth: 1,
         borderColor: colors.line,
@@ -196,6 +188,6 @@ function Chip({
       <ZingoText variant="caption" tone="muted" style={{ fontSize: 10.5 }}>
         {label}
       </ZingoText>
-    </View>
+    </ZingoFlex>
   );
 }

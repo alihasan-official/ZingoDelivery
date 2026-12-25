@@ -15,7 +15,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 
-import { ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
+import { ZingoFlex, ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
 
 import { Icon } from "@/components/ui";
 import type { Coords } from "@/rider/types";
@@ -419,7 +419,11 @@ export function TileMap({
 
   if (!activeCenter) {
     return (
-      <View
+      <ZingoFlex
+        direction="column"
+        spacing={8}
+        alignItems="center"
+        justifyContent="center"
         style={{
           minHeight: fill ? 240 : height,
           flex: fill ? 1 : undefined,
@@ -428,9 +432,6 @@ export function TileMap({
           borderColor: colors.line,
           backgroundColor: colors.surface2,
           padding: spacing.lg,
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 8,
         }}
       >
         <Icon name="map-outline" size={26} color={colors.brand700} />
@@ -449,7 +450,7 @@ export function TileMap({
             {emptyAction}
           </View>
         ) : null}
-      </View>
+      </ZingoFlex>
     );
   }
 
@@ -575,12 +576,13 @@ export function TileMap({
         </View>
       ) : null}
 
-      <View
+      <ZingoFlex
+        direction="column"
+        spacing={6}
         style={{
           position: "absolute",
           right: 8,
           top: controlsTop,
-          gap: 6,
         }}
       >
         <MapControl
@@ -599,7 +601,7 @@ export function TileMap({
           disabled={!center}
           onPress={recenter}
         />
-      </View>
+      </ZingoFlex>
 
       {showAttribution ? (
         <View

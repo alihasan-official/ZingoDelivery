@@ -1,6 +1,6 @@
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
 
-import { ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
+import { ZingoFlex, ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
 
 import { RIDER_DEFAULTS } from "@/config";
 import { useRider } from "@/rider/RiderProvider";
@@ -9,7 +9,7 @@ export function RadiusPicker() {
   const { colors } = useZingoTheme();
   const { prefs, updatePrefs } = useRider();
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+    <ZingoFlex direction="row" spacing={8} style={{ flexWrap: "wrap" }}>
       {RIDER_DEFAULTS.radiusOptions.map((radius) => {
         const active = Math.abs(prefs.radiusKm - radius) < 0.01;
         return (
@@ -43,6 +43,6 @@ export function RadiusPicker() {
           </Pressable>
         );
       })}
-    </View>
+    </ZingoFlex>
   );
 }

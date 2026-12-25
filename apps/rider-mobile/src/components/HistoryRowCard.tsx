@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { Pressable, View } from "react-native";
 
-import { ZingoBadge, ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
+import { ZingoBadge, ZingoFlex, ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
 
 import { Icon } from "@/components/ui";
 import {
@@ -64,8 +64,8 @@ export const HistoryRowCard = memo(function HistoryRowCard({
           color={isCancelled ? colors.danger : colors.brand700}
         />
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <ZingoFlex direction="column" spacing={1} style={{ flex: 1, minWidth: 0 }}>
+        <ZingoFlex direction="row" spacing={6} alignItems="center">
           <ZingoText
             variant="eyebrow"
             tone={isCancelled ? "muted" : "brand"}
@@ -76,7 +76,7 @@ export const HistoryRowCard = memo(function HistoryRowCard({
           <ZingoBadge tone={orderStatusTone(status)}>
             {orderStatusLabel(status)}
           </ZingoBadge>
-        </View>
+        </ZingoFlex>
         <ZingoText variant="caption" tone="muted" numberOfLines={1}>
           {row.delivery_address ||
             (isCancelled ? "Cancelled order" : "Delivered order")}
@@ -87,7 +87,7 @@ export const HistoryRowCard = memo(function HistoryRowCard({
             : formatDateTime(row.delivered_at)}{" "}
           · COD {formatBdt(row.total_payable)}
         </ZingoText>
-      </View>
+      </ZingoFlex>
       <ZingoText
         variant="label"
         style={{ color: isCancelled ? colors.muted : colors.brand700 }}

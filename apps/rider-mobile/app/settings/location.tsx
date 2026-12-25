@@ -68,13 +68,11 @@ export default function LocationSettingsScreen() {
   return (
     <ScreenScroll contentStyle={{ gap: 10, paddingBottom: 32 }}>
       <Card style={{ gap: 10 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
+        <ZingoFlex
+          direction="row"
+          spacing={8}
+          alignItems="center"
+          justifyContent="space-between"
         >
           <ZingoFlex direction="row" spacing={7} alignItems="center">
             <Icon name="location-outline" size={18} color={colors.brand700} />
@@ -83,7 +81,7 @@ export default function LocationSettingsScreen() {
             </ZingoText>
           </ZingoFlex>
           <ZingoBadge tone={locationTone}>{locationText}</ZingoBadge>
-        </View>
+        </ZingoFlex>
 
         <ZingoText variant="bodySmall" tone="muted">
           While you are on duty, your GPS position is used on this device to
@@ -117,7 +115,7 @@ export default function LocationSettingsScreen() {
           </ZingoText>
         ) : null}
 
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <ZingoFlex direction="row" spacing={8}>
           <View style={{ flex: 1 }}>
             <PillButton
               label={
@@ -140,13 +138,13 @@ export default function LocationSettingsScreen() {
               />
             </View>
           ) : (
-            <View
+            <ZingoFlex
+              direction="row"
+              spacing={5}
+              alignItems="center"
+              justifyContent="center"
               style={{
                 flex: 1,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 5,
                 minHeight: 44,
               }}
             >
@@ -158,9 +156,9 @@ export default function LocationSettingsScreen() {
               <ZingoText variant="caption" style={{ color: colors.brand700 }}>
                 Background on
               </ZingoText>
-            </View>
+            </ZingoFlex>
           )}
-        </View>
+        </ZingoFlex>
       </Card>
 
       <Card style={{ gap: 6 }}>

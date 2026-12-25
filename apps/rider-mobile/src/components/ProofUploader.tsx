@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, Image, View } from "react-native";
 
 import {
+  ZingoFlex,
   ZingoNotice,
   ZingoText,
   useZingoTheme,
@@ -104,7 +105,9 @@ export function ProofUploader({
   }
 
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={8}
       style={{
         borderWidth: 1,
         borderStyle: "dashed",
@@ -112,10 +115,9 @@ export function ProofUploader({
         borderRadius: 16,
         backgroundColor: colors.surface2,
         padding: spacing.md,
-        gap: 8,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <ZingoFlex direction="row" spacing={6} alignItems="center">
         <Icon name="camera-outline" size={17} color={colors.brand700} />
         <ZingoText variant="body" style={{ fontWeight: "800", flex: 1 }}>
           Proof of delivery photo
@@ -123,7 +125,7 @@ export function ProofUploader({
         <ZingoText variant="caption" tone="muted">
           Optional
         </ZingoText>
-      </View>
+      </ZingoFlex>
       <ZingoText variant="caption" tone="muted">
         Snap the handover so the customer and admin can confirm it. Delivery
         still works without a photo.
@@ -143,7 +145,7 @@ export function ProofUploader({
         />
       ) : null}
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <ZingoFlex direction="row" spacing={8}>
         <View style={{ flex: 1 }}>
           <PillButton
             label={busy ? "Uploading…" : "Take photo"}
@@ -161,21 +163,21 @@ export function ProofUploader({
             onPress={() => void pick("library")}
           />
         </View>
-      </View>
+      </ZingoFlex>
 
       {busy ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <ZingoFlex direction="row" spacing={8} alignItems="center">
           <ActivityIndicator size="small" color={colors.brand700} />
           <ZingoText variant="caption" tone="muted">
             Uploading proof photo…
           </ZingoText>
-        </View>
+        </ZingoFlex>
       ) : null}
 
       {uploaded && notice ? (
         <ZingoNotice tone="success">{notice}</ZingoNotice>
       ) : null}
       {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
-    </View>
+    </ZingoFlex>
   );
 }

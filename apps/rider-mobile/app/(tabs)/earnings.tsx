@@ -101,12 +101,13 @@ export default function EarningsScreen() {
       >
         {error ? <ZingoNotice tone="danger">{error}</ZingoNotice> : null}
 
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={10}
           style={{
             backgroundColor: colors.brand900,
             borderRadius: 18,
             padding: isHandset ? 14 : 18,
-            gap: 10,
           }}
         >
           <ZingoFlex
@@ -131,10 +132,10 @@ export default function EarningsScreen() {
             customers.
           </ZingoText>
 
-          <View
+          <ZingoFlex
+            direction="row"
+            spacing={12}
             style={{
-              flexDirection: "row",
-              gap: 12,
               borderTopWidth: 1,
               borderTopColor: "rgba(255,255,255,0.12)",
               paddingTop: 10,
@@ -150,8 +151,8 @@ export default function EarningsScreen() {
               amount={mine.earnings.month}
               count={mine.earnings.deliveries_month}
             />
-          </View>
-        </View>
+          </ZingoFlex>
+        </ZingoFlex>
 
         <ZingoFlex direction="row" spacing={8}>
           <StatTile
@@ -181,23 +182,22 @@ export default function EarningsScreen() {
           />
         </ZingoFlex>
 
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={8}
           style={{
             backgroundColor: colors.warningBackground,
             borderRadius: 16,
             borderWidth: 1,
             borderColor: colors.warningBorder,
             padding: 12,
-            gap: 8,
           }}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-            }}
+          <ZingoFlex
+            direction="row"
+            spacing={8}
+            alignItems="center"
+            justifyContent="space-between"
           >
             <ZingoText
               variant="eyebrow"
@@ -206,14 +206,12 @@ export default function EarningsScreen() {
               COD CASH IN HAND
             </ZingoText>
             <ZingoBadge tone="warning">Not earnings</ZingoBadge>
-          </View>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "flex-end",
-              justifyContent: "space-between",
-              gap: 10,
-            }}
+          </ZingoFlex>
+          <ZingoFlex
+            direction="row"
+            spacing={10}
+            alignItems="flex-end"
+            justifyContent="space-between"
           >
             <ZingoText
               variant="title1"
@@ -227,7 +225,7 @@ export default function EarningsScreen() {
             >
               Limit {formatBdt(cashLimit)}
             </ZingoText>
-          </View>
+          </ZingoFlex>
           <ProgressBar value={pendingCash} max={cashLimit} tone={cashTone} />
           <ZingoText
             variant="caption"
@@ -245,16 +243,17 @@ export default function EarningsScreen() {
             tone="brand"
             onPress={() => router.push("/earnings/deposit")}
           />
-        </View>
+        </ZingoFlex>
 
-        <View
+        <ZingoFlex
+          direction="column"
+          spacing={8}
           style={{
             backgroundColor: colors.surface,
             borderRadius: 16,
             borderWidth: 1,
             borderColor: colors.line,
             padding: 12,
-            gap: 8,
           }}
         >
           <SectionTitle
@@ -277,7 +276,7 @@ export default function EarningsScreen() {
             disabled={feeBusy || !riderId}
             onPress={() => void handleSubmitPlatformFee()}
           />
-        </View>
+        </ZingoFlex>
 
         <ZingoFlex direction="column" spacing={8}>
           <SectionTitle
@@ -308,12 +307,12 @@ export default function EarningsScreen() {
               }}
             >
               {recentDeliveries.map((delivery, index) => (
-                <View
+                <ZingoFlex
                   key={`${delivery.order_number}:${delivery.delivered_at ?? index}`}
+                  direction="row"
+                  spacing={9}
+                  alignItems="center"
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 9,
                     paddingHorizontal: 12,
                     paddingVertical: 10,
                     borderTopWidth: index === 0 ? 0 : 1,
@@ -336,7 +335,14 @@ export default function EarningsScreen() {
                       color={colors.brand700}
                     />
                   </View>
-                  <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                  <ZingoFlex
+                    direction="column"
+                    spacing={1}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                    }}
+                  >
                     <ZingoText
                       variant="body"
                       numberOfLines={1}
@@ -354,14 +360,14 @@ export default function EarningsScreen() {
                         : ""}
                       {timeAgo(delivery.delivered_at)}
                     </ZingoText>
-                  </View>
+                  </ZingoFlex>
                   <ZingoText
                     variant="label"
                     style={{ color: colors.brand700 }}
                   >
                     +{formatBdt(delivery.earnings)}
                   </ZingoText>
-                </View>
+                </ZingoFlex>
               ))}
             </View>
           )}

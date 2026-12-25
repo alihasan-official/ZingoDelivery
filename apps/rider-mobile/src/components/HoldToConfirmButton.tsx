@@ -5,12 +5,15 @@ import {
   ActivityIndicator,
   Animated,
   Pressable,
-  View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 
-import { ZingoText, useZingoTheme } from "@zingo/design-system/react-native";
+import {
+  ZingoFlex,
+  ZingoText,
+  useZingoTheme,
+} from "@zingo/design-system/react-native";
 
 import type { IconName } from "@/components/ui";
 
@@ -88,7 +91,7 @@ export function HoldToConfirmButton({
   });
 
   return (
-    <View style={[{ gap: 6 }, style]}>
+    <ZingoFlex direction="column" spacing={6} style={style}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={title}
@@ -150,6 +153,6 @@ export function HoldToConfirmButton({
           {hint}
         </ZingoText>
       ) : null}
-    </View>
+    </ZingoFlex>
   );
 }

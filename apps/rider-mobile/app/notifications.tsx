@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 
 import {
   ZingoButton,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -83,16 +84,14 @@ export default function NotificationsScreen() {
       onRefresh={() => void handleRefresh()}
       contentStyle={{ gap: 10, paddingBottom: 32 }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 10,
-          minHeight: 44,
-        }}
+      <ZingoFlex
+        direction="row"
+        spacing={10}
+        alignItems="center"
+        justifyContent="space-between"
+        style={{ minHeight: 44 }}
       >
-        <View style={{ flex: 1, gap: 1 }}>
+        <ZingoFlex direction="column" spacing={1} style={{ flex: 1 }}>
           <ZingoText variant="body" style={{ fontWeight: "800", fontSize: 14 }}>
             {unreadCount > 0
               ? `${unreadCount} unread ${
@@ -103,7 +102,7 @@ export default function NotificationsScreen() {
           <ZingoText variant="caption" tone="muted">
             Delivery updates, payout notices and admin messages
           </ZingoText>
-        </View>
+        </ZingoFlex>
         {unreadCount > 0 ? (
           <ZingoButton
             title={markingAll ? "Marking…" : "Mark all read"}
@@ -114,7 +113,7 @@ export default function NotificationsScreen() {
             onPress={() => void handleMarkAll()}
           />
         ) : null}
-      </View>
+      </ZingoFlex>
 
       {notifications.length === 0 ? (
         <EmptyState
@@ -123,7 +122,7 @@ export default function NotificationsScreen() {
           body="Delivery assignments, payout updates and messages from the Zingo admin team will appear here."
         />
       ) : (
-        <View style={{ gap: 8 }}>
+        <ZingoFlex direction="column" spacing={8}>
           {notifications.map((notification) => (
             <Pressable
               key={notification.id}
@@ -168,14 +167,19 @@ export default function NotificationsScreen() {
                   color={colors.brand700}
                 />
               </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                  }}
+              <ZingoFlex
+                direction="column"
+                spacing={2}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                }}
+              >
+                <ZingoFlex
+                  direction="row"
+                  spacing={8}
+                  alignItems="center"
+                  justifyContent="space-between"
                 >
                   <ZingoText
                     variant="body"
@@ -198,19 +202,17 @@ export default function NotificationsScreen() {
                       }}
                     />
                   ) : null}
-                </View>
+                </ZingoFlex>
                 {notification.body ? (
                   <ZingoText variant="bodySmall" tone="muted">
                     {notification.body}
                   </ZingoText>
                 ) : null}
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    marginTop: 1,
-                  }}
+                <ZingoFlex
+                  direction="row"
+                  spacing={6}
+                  alignItems="center"
+                  style={{ marginTop: 1 }}
                 >
                   <ZingoText variant="caption" tone="subtle">
                     {timeAgo(notification.created_at)}
@@ -225,11 +227,11 @@ export default function NotificationsScreen() {
                       </ZingoText>
                     </>
                   ) : null}
-                </View>
-              </View>
+                </ZingoFlex>
+              </ZingoFlex>
             </Pressable>
           ))}
-        </View>
+        </ZingoFlex>
       )}
     </ScreenScroll>
   );

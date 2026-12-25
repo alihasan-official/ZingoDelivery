@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import {
   ZingoBadge,
   ZingoButton,
+  ZingoFlex,
   ZingoText,
   useZingoTheme,
 } from "@zingo/design-system/react-native";
@@ -54,14 +55,15 @@ export const OrderCard = memo(function OrderCard({
   const hiddenItems = order.items.length - 2;
 
   return (
-    <View
+    <ZingoFlex
+      direction="column"
+      spacing={8}
       style={{
         backgroundColor: colors.surface,
         borderRadius: 16,
         borderWidth: fresh ? 2 : 1,
         borderColor: fresh ? colors.brand500 : colors.line,
         padding: 12,
-        gap: 8,
       }}
     >
       <Pressable
@@ -80,39 +82,33 @@ export const OrderCard = memo(function OrderCard({
         onPress={onOpen}
         style={{ gap: 8 }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
+        <ZingoFlex
+          direction="row"
+          spacing={8}
+          alignItems="center"
+          justifyContent="space-between"
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              flexShrink: 1,
-            }}
+          <ZingoFlex
+            direction="row"
+            spacing={6}
+            alignItems="center"
+            style={{ flexShrink: 1 }}
           >
             <ZingoText variant="eyebrow" tone="brand" numberOfLines={1}>
               {order.order_number}
             </ZingoText>
             {fresh ? <ZingoBadge tone="warning">New</ZingoBadge> : null}
-          </View>
+          </ZingoFlex>
           <ZingoBadge tone={orderStatusTone(order.status)}>
             {orderStatusLabel(order.status)}
           </ZingoBadge>
-        </View>
+        </ZingoFlex>
 
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 10,
-          }}
+        <ZingoFlex
+          direction="row"
+          spacing={10}
+          alignItems="center"
+          justifyContent="space-between"
         >
           <View style={{ flex: 1, minWidth: 0 }}>
             <ZingoText variant="caption" tone="muted">
@@ -126,13 +122,13 @@ export const OrderCard = memo(function OrderCard({
               {formatBdt(order.rider_cost)}
             </ZingoText>
           </View>
-          <View style={{ alignItems: "flex-end", gap: 2 }}>
+          <ZingoFlex direction="column" spacing={2} alignItems="flex-end">
             {order.nearest_distance_km !== null ? (
-              <View
+              <ZingoFlex
+                direction="row"
+                spacing={4}
+                alignItems="center"
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 4,
                   borderRadius: 999,
                   backgroundColor: colors.brand50,
                   borderWidth: 1,
@@ -145,22 +141,16 @@ export const OrderCard = memo(function OrderCard({
                 <ZingoText variant="caption" style={{ color: colors.brand700 }}>
                   {formatKm(order.nearest_distance_km)} away
                 </ZingoText>
-              </View>
+              </ZingoFlex>
             ) : null}
             <ZingoText variant="caption" tone="subtle" numberOfLines={1}>
               {order.zone_name}
             </ZingoText>
-          </View>
-        </View>
+          </ZingoFlex>
+        </ZingoFlex>
 
-        <View style={{ gap: 5 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: 7,
-            }}
-          >
+        <ZingoFlex direction="column" spacing={5}>
+          <ZingoFlex direction="row" spacing={7} alignItems="flex-start">
             <View
               style={{
                 width: 22,
@@ -173,7 +163,7 @@ export const OrderCard = memo(function OrderCard({
             >
               <Icon name="storefront" size={12} color="#B45309" />
             </View>
-            <View style={{ flex: 1, gap: 0 }}>
+            <ZingoFlex direction="column" spacing={0} style={{ flex: 1 }}>
               <ZingoText
                 variant="bodySmall"
                 style={{ fontWeight: "800", fontSize: 12.5 }}
@@ -188,12 +178,10 @@ export const OrderCard = memo(function OrderCard({
                   {pickupNames}
                 </ZingoText>
               ) : null}
-            </View>
-          </View>
+            </ZingoFlex>
+          </ZingoFlex>
 
-          <View
-            style={{ flexDirection: "row", alignItems: "flex-start", gap: 7 }}
-          >
+          <ZingoFlex direction="row" spacing={7} alignItems="flex-start">
             <View
               style={{
                 width: 22,
@@ -206,7 +194,7 @@ export const OrderCard = memo(function OrderCard({
             >
               <Icon name="location" size={12} color={colors.danger} />
             </View>
-            <View style={{ flex: 1, gap: 0 }}>
+            <ZingoFlex direction="column" spacing={0} style={{ flex: 1 }}>
               <ZingoText
                 variant="bodySmall"
                 numberOfLines={2}
@@ -220,11 +208,11 @@ export const OrderCard = memo(function OrderCard({
                   ? ` · ${formatKm(order.delivery_distance_km)} from you`
                   : ""}
               </ZingoText>
-            </View>
-          </View>
-        </View>
+            </ZingoFlex>
+          </ZingoFlex>
+        </ZingoFlex>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
+        <ZingoFlex direction="row" spacing={5} style={{ flexWrap: "wrap" }}>
           <MetaChip
             icon="cash-outline"
             label={`COD ${formatBdt(order.total_payable)}`}
@@ -239,7 +227,7 @@ export const OrderCard = memo(function OrderCard({
             icon="time-outline"
             label={formatTime(order.created_at)}
           />
-        </View>
+        </ZingoFlex>
 
         {itemPreview ? (
           <ZingoText variant="caption" tone="muted" numberOfLines={1}>
@@ -266,7 +254,7 @@ export const OrderCard = memo(function OrderCard({
           onPress={onClaim}
         />
       ) : null}
-    </View>
+    </ZingoFlex>
   );
 });
 
@@ -279,11 +267,11 @@ function MetaChip({
 }) {
   const { colors } = useZingoTheme();
   return (
-    <View
+    <ZingoFlex
+      direction="row"
+      spacing={4}
+      alignItems="center"
       style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
         borderRadius: 999,
         borderWidth: 1,
         borderColor: colors.line,
@@ -295,6 +283,6 @@ function MetaChip({
       <ZingoText variant="caption" tone="muted" style={{ fontSize: 10.5 }}>
         {label}
       </ZingoText>
-    </View>
+    </ZingoFlex>
   );
 }

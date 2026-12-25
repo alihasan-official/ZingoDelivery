@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, View } from "react-native";
+import { KeyboardAvoidingView, Platform } from "react-native";
 
 import {
   ZingoBadge,
@@ -281,19 +281,26 @@ export default function DepositScreen() {
       ) : (
         <Card style={{ gap: 0, padding: 0 }}>
           {deposits.map((deposit, index) => (
-            <View
+            <ZingoFlex
               key={deposit.id}
+              direction="row"
+              spacing={10}
+              alignItems="center"
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10,
                 paddingHorizontal: 12,
                 paddingVertical: 10,
                 borderTopWidth: index === 0 ? 0 : 1,
                 borderTopColor: colors.line,
               }}
             >
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <ZingoFlex
+                direction="column"
+                spacing={2}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                }}
+              >
                 <ZingoText variant="body" style={{ fontWeight: "800" }}>
                   {formatBdt(deposit.amount)}
                 </ZingoText>
@@ -301,11 +308,11 @@ export default function DepositScreen() {
                   {formatDateTime(deposit.created_at)}
                   {deposit.note ? ` · ${deposit.note}` : ""}
                 </ZingoText>
-              </View>
+              </ZingoFlex>
               <ZingoBadge tone={depositStatusTone(deposit.status)}>
                 {depositStatusLabel(deposit.status)}
               </ZingoBadge>
-            </View>
+            </ZingoFlex>
           ))}
         </Card>
       )}
